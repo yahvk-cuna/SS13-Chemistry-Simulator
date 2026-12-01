@@ -1911,6 +1911,112 @@ fieldset.sub-box {
   border: 1px solid rgba(56, 189, 248, 0.35);
 }
 
+.dnd-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: grab;
+  touch-action: none;
+  flex-shrink: 0;
+  transition: color 0.14s, background 0.14s;
+}
+
+.dnd-handle:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.dnd-handle:active {
+  cursor: grabbing;
+  color: var(--accent);
+}
+
+.dnd-dragging-source {
+  opacity: 0.38;
+}
+
+.dnd-merge-target {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.55), inset 0 0 0 999px rgba(56, 189, 248, 0.08);
+}
+
+.dnd-insert-before,
+.dnd-insert-after {
+  position: relative;
+}
+
+.dnd-insert-before::before,
+.dnd-insert-after::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.85);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.dnd-insert-before::before {
+  top: -2px;
+}
+
+.dnd-insert-after::after {
+  bottom: -2px;
+}
+
+.dnd-eject-zone {
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--border-strong);
+  background: rgba(15, 23, 42, 0.45);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  text-align: center;
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+
+.dnd-eject-zone.active {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.14);
+  color: #bae6fd;
+}
+
+.dnd-overlay-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(17, 26, 36, 0.96);
+  border: 1px solid rgba(56, 189, 248, 0.65);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.dnd-overlay-action {
+  font-size: 11px;
+  font-weight: 500;
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.16);
+  border-radius: 4px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
 .dose-name-btn {
   display: flex;
   align-items: center;

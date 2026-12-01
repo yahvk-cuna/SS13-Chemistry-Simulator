@@ -17,8 +17,8 @@ import {
   createOrUpdateSavedRegimen,
   formatRegimenPlainText,
   parseRegimensJson,
+  sanitizeDoseEvent,
   serializeRegimensJson,
-  autoPackPatchGroups,
 } from '../regimenStorage';
 import {
   REAGENT_SHARE_ORDER,
@@ -251,13 +251,19 @@ describe('Tianguan13 Pharmacology Simulator', () => {
 
     const blank = createBlankScenario();
     const blankPayload = encodeScenarioPayload(blank);
-    expect(blankPayload).toBe('Ag');
+    expect(blankPayload).toBe('Aw');
     expect(blankPayload.length).toBeLessThanOrEqual(4);
     const decodedBlank = decodeScenarioPayload(blankPayload);
     expect(decodedBlank.patient).toEqual(blank.patient);
     expect(decodedBlank.doses).toEqual([]);
     expect(decodedBlank.durationSeconds).toBe(0);
     expect(decodedBlank.rngMode).toBe('expected');
+
+    // Legacy v2 blank payload ('Ag') decodes cleanly to 0 (auto) duration
+    const decodedLegacyV2Blank = decodeScenarioPayload('Ag');
+    expect(decodedLegacyV2Blank.patient).toEqual(blank.patient);
+    expect(decodedLegacyV2Blank.doses).toEqual([]);
+    expect(decodedLegacyV2Blank.durationSeconds).toBe(0);
 
     // Legacy v1 blank payload ('AQ') still decodes cleanly to 180s fixed duration
     const decodedLegacyBlank = decodeScenarioPayload('AQ');
@@ -268,8 +274,8 @@ describe('Tianguan13 Pharmacology Simulator', () => {
     const typical: SimScenario = {
       patient: makeBasePatient({ brute: 55, burn: 45, tox: 20, oxy: 15 }),
       doses: [
-        dose('libital', 15, { method: 'PATCH', startTime: 0, purity: 1.0, patchGroup: 1 }),
-        dose('lenturi', 15, { method: 'PATCH', startTime: 0, purity: 1.0, patchGroup: 1 }),
+        dose('libital', 15, { method: 'PATCH', startTime: 0, purity: 1.0, groupId: 1 }),
+        dose('lenturi', 15, { method: 'PATCH', startTime: 0, purity: 1.0, groupId: 1 }),
         dose('multiver', 10, { method: 'INGEST', startTime: 0, purity: 0.75 }),
       ],
       durationSeconds: 180,
@@ -307,10 +313,10 @@ describe('Tianguan13 Pharmacology Simulator', () => {
         organs: { liver: 25, heart: 10, lungs: 15, stomach: 5, brain: 30, eyes: 12, ears: 8 },
       }),
       doses: [
-        dose('sal_acid', 15, { method: 'PATCH', startTime: 0, purity: 1.0, enabled: true, patchGroup: 1 }),
-        dose('atropine', 10, { method: 'PATCH', startTime: 0, purity: 1.0, enabled: true, patchGroup: 1 }),
+        dose('sal_acid', 15, { method: 'PATCH', startTime: 0, purity: 1.0, enabled: true, groupId: 1 }),
+        dose('atropine', 10, { method: 'PATCH', startTime: 0, purity: 1.0, enabled: true, groupId: 1 }),
         dose('seiver', 10, { method: 'INJECT', startTime: 6, purity: 0.75, temp: 220, enabled: false }),
-        dose('syriniver', 20, { method: 'IV_DRIP', startTime: 4, purity: 0.75, ivRate: 1.5, enabled: true }),
+        dose('syriniver', 20, { method: 'IV_DRIP', startTime: 4, purity: 0.75, ivRate: 1.5, enabled: true, groupId: 3 }),
       ],
       durationSeconds: 300,
       rngMode: 'random',
@@ -331,11 +337,59 @@ describe('Tianguan13 Pharmacology Simulator', () => {
     expect(parsedFromFullUrl.doses.length).toBe(4);
     expect(parsedFromFullUrl.doses[0].method).toBe('PATCH');
     expect(parsedFromFullUrl.doses[0].purity).toBe(1);
-    expect(parsedFromFullUrl.doses[0].patchGroup).toBe(1);
-    expect(parsedFromFullUrl.doses[1].patchGroup).toBe(1);
+    expect(parsedFromFullUrl.doses[0].groupId).toBe(1);
+    expect(parsedFromFullUrl.doses[1].groupId).toBe(1);
     expect(parsedFromFullUrl.doses[2].temp).toBe(220);
     expect(parsedFromFullUrl.doses[2].enabled).toBe(false);
     expect(parsedFromFullUrl.doses[3].ivRate).toBe(1.5);
+    expect(parsedFromFullUrl.doses[3].groupId).toBe(3);
+
+    // Also verify v3 groupId across INGEST, INJECT, TOUCH, VAPOR, default-rate grouped IV_DRIP, and ungrouped custom IV_DRIP
+    const ivCheck = decodeScenarioPayload(
+      encodeScenarioPayload({
+        ...createBlankScenario(),
+        doses: [
+          dose('salglu_solution', 50, { method: 'IV_DRIP', ivRate: 5, groupId: 7 }),
+          dose('epinephrine', 15, { method: 'IV_DRIP', ivRate: 2.5 }),
+          dose('multiver', 15, { method: 'INGEST', groupId: 2 }),
+          dose('libital', 10, { method: 'INJECT', groupId: 4 }),
+          dose('synthflesh', 15, { method: 'TOUCH', groupId: 5 }),
+          dose('cryoxadone', 10, { method: 'VAPOR', groupId: 6 }),
+        ],
+      }),
+    );
+    expect(ivCheck.doses[0].groupId).toBe(7);
+    expect(ivCheck.doses[0].ivRate).toBe(5);
+    expect(ivCheck.doses[1].groupId).toBeUndefined();
+    expect(ivCheck.doses[1].ivRate).toBe(2.5);
+    expect(ivCheck.doses[2].groupId).toBe(2);
+    expect(ivCheck.doses[3].groupId).toBe(4);
+    expect(ivCheck.doses[4].groupId).toBe(5);
+    expect(ivCheck.doses[5].groupId).toBe(6);
+
+    // Legacy v2 payload (PATCH with patchGroup=1, IV_DRIP with ivRate=1.5) decodes cleanly
+    const legacyV2Bytes = [0x12, 0x02, 0x20, 0x00, 0x1e, 0x01, 0x23, 0x24, 0x28, 0xad, 0x02];
+    const legacyV2Payload = btoa(String.fromCharCode(...legacyV2Bytes))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    const decodedV2 = decodeScenarioPayload(legacyV2Payload);
+    expect(decodedV2.durationSeconds).toBe(0);
+    expect(decodedV2.doses).toHaveLength(2);
+    expect(decodedV2.doses[0].method).toBe('PATCH');
+    expect(decodedV2.doses[0].groupId).toBe(1);
+    expect(decodedV2.doses[1].method).toBe('IV_DRIP');
+    expect(decodedV2.doses[1].ivRate).toBe(1.5);
+    expect(decodedV2.doses[1].groupId).toBeUndefined();
+
+    // Legacy JSON dose object with patchGroup normalizes into groupId
+    const migratedDose = sanitizeDoseEvent({
+      reagentId: 'libital',
+      method: 'PATCH',
+      volume: 15,
+      patchGroup: 3,
+    });
+    expect(migratedDose?.groupId).toBe(3);
 
     const hashRead = tryReadScenarioFromHash(new URL(shareUrl).hash);
     expect(hashRead.error).toBeNull();
@@ -369,8 +423,8 @@ describe('Tianguan13 Pharmacology Simulator', () => {
     const groupedRes = runSimulation(
       makeBasePatient({ brute: 30, burn: 30 }),
       [
-        dose('libital', 15, { method: 'PATCH', purity: 1.0, patchGroup: 1 }),
-        dose('lenturi', 15, { method: 'PATCH', purity: 1.0, patchGroup: 1 }),
+        dose('libital', 15, { method: 'PATCH', purity: 1.0, groupId: 1 }),
+        dose('lenturi', 15, { method: 'PATCH', purity: 1.0, groupId: 1 }),
       ],
       { durationSeconds: 6, rngMode: 'expected', seed: 1 },
     );
@@ -397,8 +451,8 @@ describe('Tianguan13 Pharmacology Simulator', () => {
     const stasisRes = runSimulation(
       makeBasePatient({ brute: 30, burn: 30, inStasis: true }),
       [
-        dose('libital', 15, { method: 'PATCH', purity: 1.0, patchGroup: 1 }),
-        dose('lenturi', 15, { method: 'PATCH', purity: 1.0, patchGroup: 1 }),
+        dose('libital', 15, { method: 'PATCH', purity: 1.0, groupId: 1 }),
+        dose('lenturi', 15, { method: 'PATCH', purity: 1.0, groupId: 1 }),
       ],
       { durationSeconds: 6, rngMode: 'expected', seed: 1 },
     );
@@ -406,24 +460,59 @@ describe('Tianguan13 Pharmacology Simulator', () => {
     expect(stasisRes.snapshots[1].bloodReagents).toEqual([]);
   });
 
-  it('auto-packs patches ≤40u cleanly and avoids explosive penthrite combinations', () => {
-    const packed = autoPackPatchGroups([
-      dose('libital', 25, { method: 'PATCH', startTime: 0, purity: 1.0 }),
-      dose('lenturi', 15, { method: 'PATCH', startTime: 0, purity: 1.0 }),
-      dose('aiuri', 20, { method: 'PATCH', startTime: 0, purity: 1.0 }),
-      dose('penthrite', 10, { method: 'PATCH', startTime: 10, purity: 0.75 }),
-      dose('epinephrine', 10, { method: 'PATCH', startTime: 10, purity: 1.0 }),
-      dose('sal_acid', 15, { method: 'INJECT', startTime: 0, purity: 1.0 }),
-    ]);
+  it('simulates proportional shared pump rate for grouped IV_DRIP and continues in stasis', () => {
+    const groupedIv = runSimulation(
+      makeBasePatient({ brute: 30 }),
+      [
+        dose('salglu_solution', 30, { method: 'IV_DRIP', ivRate: 4, purity: 1.0, groupId: 1 }),
+        dose('libital', 10, { method: 'IV_DRIP', ivRate: 4, purity: 1.0, groupId: 1 }),
+      ],
+      { durationSeconds: 6, rngMode: 'expected', seed: 1 },
+    );
 
-    // t=0: 25 + 15 = 40u grouped as #1; 20u cannot fit and stays single -> ungrouped
-    expect(packed[0].patchGroup).toBe(1);
-    expect(packed[1].patchGroup).toBe(1);
-    expect(packed[2].patchGroup).toBeUndefined();
-    // t=10: penthrite + epinephrine must NOT share a patch
-    expect(packed[3].patchGroup).toBeUndefined();
-    expect(packed[4].patchGroup).toBeUndefined();
-    expect(packed[5].patchGroup).toBeUndefined();
+    const s1 = groupedIv.snapshots[1];
+    // 30u + 10u share 4u/t -> 3.0u salglu (metab 0.2u -> 2.8u) + 1.0u libital (metab 0.2u -> 0.8u)
+    expect(s1.activeTransfers).toHaveLength(1);
+    expect(s1.activeTransfers[0].remaining).toBeCloseTo(36, 2);
+    expect(s1.bloodReagents.find((r) => r.id === 'salglu_solution')?.volume).toBeCloseTo(2.8, 2);
+    expect(s1.bloodReagents.find((r) => r.id === 'libital')?.volume).toBeCloseTo(0.8, 2);
+
+    // Compare with standalone IV_DRIP (4u each = 8u/t total -> 3.8u libital left after 0.2u metabolism)
+    const separateIv = runSimulation(
+      makeBasePatient({ brute: 30 }),
+      [
+        dose('salglu_solution', 30, { method: 'IV_DRIP', ivRate: 4, purity: 1.0 }),
+        dose('libital', 10, { method: 'IV_DRIP', ivRate: 4, purity: 1.0 }),
+      ],
+      { durationSeconds: 6, rngMode: 'expected', seed: 1 },
+    );
+    expect(separateIv.snapshots[1].activeTransfers).toHaveLength(2);
+    expect(separateIv.snapshots[1].bloodReagents.find((r) => r.id === 'libital')?.volume).toBeCloseTo(3.8, 2);
+
+    // Grouped IV_DRIP does NOT pause in stasis
+    const stasisIv = runSimulation(
+      makeBasePatient({ brute: 30, inStasis: true }),
+      [
+        dose('salglu_solution', 30, { method: 'IV_DRIP', ivRate: 4, purity: 1.0, groupId: 1 }),
+        dose('libital', 10, { method: 'IV_DRIP', ivRate: 4, purity: 1.0, groupId: 1 }),
+      ],
+      { durationSeconds: 6, rngMode: 'expected', seed: 1 },
+    );
+    expect(stasisIv.snapshots[1].activeTransfers[0].remaining).toBeCloseTo(36, 2);
+    expect(stasisIv.snapshots[1].bloodReagents.find((r) => r.id === 'libital')?.volume).toBeCloseTo(1.0, 2);
+
+    // Auto-duration waits for delayed grouped IV_DRIP to start and finish before stopping
+    const delayedAuto = runSimulation(
+      makeBasePatient({ brute: 20 }),
+      [
+        dose('salglu_solution', 12, { method: 'IV_DRIP', startTime: 40, ivRate: 4, purity: 1.0, groupId: 2 }),
+        dose('libital', 4, { method: 'IV_DRIP', startTime: 40, ivRate: 4, purity: 1.0, groupId: 2 }),
+      ],
+      { durationSeconds: 0, rngMode: 'expected', seed: 1 },
+    );
+    expect(delayedAuto.summary.stopReason).toBe('steady');
+    expect(delayedAuto.summary.actualDurationSeconds).toBeGreaterThanOrEqual(56);
+    expect(delayedAuto.events.some((e) => e.time === 40 && e.title.includes('混合静脉滴注 #2'))).toBe(true);
   });
 
   it('exports recipe-style plain text with container packing and conditional timestamps', () => {
@@ -455,14 +544,16 @@ describe('Tianguan13 Pharmacology Simulator', () => {
     expect(singleCompact).toContain('[复合贴片#1 30/40u]');
     expect(singleCompact).toContain('[复合药丸#1 45/50u]');
 
-    // Multi-step plan + explicit patch group + over-50u pill split + incompatible container avoidance
+    // Multi-step plan + explicit container groups + incompatible container avoidance
     const multiStepDoses: DoseEvent[] = [
       dose('penthrite', 10, { method: 'PATCH', startTime: 0, purity: 0.75, enabled: true }),
       dose('epinephrine', 10, { method: 'PATCH', startTime: 0, purity: 1.0, enabled: true }),
       dose('seiver', 10, { method: 'INJECT', startTime: 8, purity: 0.75, temp: 220, enabled: true }),
       dose('syriniver', 20, { method: 'IV_DRIP', startTime: 8, purity: 0.75, ivRate: 1.5, enabled: true }),
-      dose('libital', 15, { method: 'PATCH', startTime: 12, purity: 1.0, patchGroup: 2, enabled: true }),
-      dose('aiuri', 15, { method: 'PATCH', startTime: 12, purity: 1.0, patchGroup: 2, enabled: true }),
+      dose('salglu_solution', 60, { method: 'IV_DRIP', startTime: 10, purity: 1.0, ivRate: 2.5, groupId: 1, enabled: true }),
+      dose('atropine', 20, { method: 'IV_DRIP', startTime: 10, purity: 1.0, ivRate: 2.5, groupId: 1, enabled: true }),
+      dose('libital', 15, { method: 'PATCH', startTime: 12, purity: 1.0, groupId: 2, enabled: true }),
+      dose('aiuri', 15, { method: 'PATCH', startTime: 12, purity: 1.0, groupId: 2, enabled: true }),
       dose('lenturi', 12, { method: 'INGEST', startTime: 4, purity: 0.85, enabled: false }),
     ];
 
@@ -473,12 +564,27 @@ describe('Tianguan13 Pharmacology Simulator', () => {
     expect(multiRecipe).toContain('配制与施药步骤：');
     expect(multiRecipe).toContain('第 1 步 [t=0s]');
     expect(multiRecipe).toContain('第 2 步 [t=8s]');
-    expect(multiRecipe).toContain('第 3 步 [t=12s]');
+    expect(multiRecipe).toContain('第 3 步 [t=10s]');
+    expect(multiRecipe).toContain('第 4 步 [t=12s]');
     expect(multiRecipe).toContain('复合贴片 #3（30/40u）：利比特 15u（100%） + 艾尤里 15u（100%）');
     expect(multiRecipe).toContain('静脉滴注（20u · 1.5u/t）：木泰尔 20u（75%）');
+    expect(multiRecipe).toContain('混合静脉滴注 #1（80u · 2.5u/t）：盐水葡萄糖溶液 60u（100%） + 阿托品 20u（100%）');
     expect(multiRecipe).not.toContain('伦图里');
     // Penthrite and Epinephrine must stay in separate patches (#1 and #2)
     expect(multiRecipe).not.toMatch(/复合贴片 #1.*彭斯莱特.*肾上腺素/);
+
+    // Explicit INGEST and INJECT container groups
+    const explicitPillAndInject = formatRegimenPlainText(
+      [
+        dose('multiver', 25, { method: 'INGEST', purity: 1.0, groupId: 1 }),
+        dose('nutriment', 20, { method: 'INGEST', purity: 1.0, groupId: 1 }),
+        dose('libital', 10, { method: 'INJECT', purity: 1.0, groupId: 2 }),
+        dose('lenturi', 10, { method: 'INJECT', purity: 1.0, groupId: 2 }),
+      ],
+      { format: 'multiline' },
+    );
+    expect(explicitPillAndInject).toContain('复合药丸 #1（45/50u）');
+    expect(explicitPillAndInject).toContain('混合注射 #2（20u，超15u针管）');
 
     const compactAll = formatRegimenPlainText(multiStepDoses, {
       format: 'compact',

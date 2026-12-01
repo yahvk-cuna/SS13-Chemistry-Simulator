@@ -56,7 +56,7 @@ describe('scenarioStorage', () => {
           method: 'PATCH',
           volume: 15,
           purity: 0.75,
-          patchGroup: 1,
+          groupId: 1,
         },
         {
           ...createDefaultDose(REAGENTS.epinephrine),

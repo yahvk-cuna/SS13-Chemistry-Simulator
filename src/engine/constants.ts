@@ -29,6 +29,9 @@ export const STOMACH_DEFAULT_EFFICIENCY = 0.05;
 export const PATCH_TRANSFER_PER_TICK = 0.75; // transfer_per_second = 0.75 passed per Life tick
 export const PATCH_MAX_VOLUME = 40; // /obj/item/reagent_containers/applicator/patch::volume
 export const PILL_MAX_VOLUME = 50; // /obj/item/reagent_containers/applicator/pill::volume
+export const SYRINGE_MAX_VOLUME = 15; // /obj/item/reagent_containers/syringe::volume
+export const IV_CHEM_PACK_MAX_VOLUME = 100; // /obj/item/reagent_containers/chem_pack::volume
+export const IV_BLOOD_PACK_MAX_VOLUME = 200; // /obj/item/reagent_containers/blood::volume
 
 export const MAX_HEALTH = 100;
 export const HEALTH_THRESHOLD_CRIT = 0;

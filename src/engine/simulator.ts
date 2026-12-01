@@ -635,18 +635,25 @@ export function runSimulation(
   const activeDoses = doses.filter((d) => d.enabled && d.volume > 0 && REAGENTS[d.reagentId]);
   const firedDoseIds = new Set<string>();
   const groupedPatches = new Map<number, DoseEvent[]>();
+  const groupedIvDrips = new Map<number, DoseEvent[]>();
   const standaloneDoses: DoseEvent[] = [];
   for (const d of activeDoses) {
-    if (d.method === 'PATCH' && d.patchGroup !== undefined) {
-      const list = groupedPatches.get(d.patchGroup) ?? [];
+    if (d.method === 'PATCH' && d.groupId !== undefined) {
+      const list = groupedPatches.get(d.groupId) ?? [];
       list.push(d);
-      groupedPatches.set(d.patchGroup, list);
+      groupedPatches.set(d.groupId, list);
+    } else if (d.method === 'IV_DRIP' && d.groupId !== undefined) {
+      const list = groupedIvDrips.get(d.groupId) ?? [];
+      list.push(d);
+      groupedIvDrips.set(d.groupId, list);
     } else {
       standaloneDoses.push(d);
     }
   }
   const sortedPatchGroupIds = Array.from(groupedPatches.keys()).sort((a, b) => a - b);
   const firedPatchGroups = new Set<number>();
+  const sortedIvGroupIds = Array.from(groupedIvDrips.keys()).sort((a, b) => a - b);
+  const firedIvGroups = new Set<number>();
 
   const ALLERGY_ORGAN_POOL: ReadonlyArray<OrganSlot | 'appendix'> = [
     'brain',
@@ -660,6 +667,7 @@ export function runSimulation(
   function evaluateAutoStopState(coreTempDelta: number): 'steady' | 'dead' | null {
     // 1. Drug & delivery activity precondition
     if (firedPatchGroups.size < sortedPatchGroupIds.length) return null;
+    if (firedIvGroups.size < sortedIvGroupIds.length) return null;
     if (firedDoseIds.size < standaloneDoses.length) return null;
     if (state.activeTransfers.some((tr) => tr.method !== 'PATCH' || !state.inStasis)) return null;
     if (
@@ -756,14 +764,7 @@ export function runSimulation(
     const tickBlockedAllergenNames = new Set<string>();
     const tickAllergyStateById = new Map<string, 'active' | 'blocked'>();
 
-    // 1. Scheduled dose delivery (at startTime <= time)
-    for (const groupId of sortedPatchGroupIds) {
-      if (firedPatchGroups.has(groupId)) continue;
-      const groupDoses = groupedPatches.get(groupId)!;
-      const groupStartTime = Math.min(...groupDoses.map((d) => d.startTime));
-      if (groupStartTime > time) continue;
-      firedPatchGroups.add(groupId);
-
+    const mergeGroupComponents = (groupDoses: DoseEvent[]) => {
       const compMap = new Map<string, ActiveTransferComponent>();
       for (const d of groupDoses) {
         const existing = compMap.get(d.reagentId);
@@ -784,6 +785,22 @@ export function runSimulation(
       const components = Array.from(compMap.values());
       const totalVol = components.reduce((sum, c) => sum + c.remaining, 0);
       const compNames = components.map((c) => REAGENTS[c.reagentId]?.zhName ?? c.reagentId);
+      const detailParts = components.map(
+        (c) =>
+          `${REAGENTS[c.reagentId]?.zhName ?? c.reagentId} ${Number(c.remaining.toFixed(2))}u (${Math.round(c.purity * 100)}%)`,
+      );
+      return { components, totalVol, compNames, detailParts };
+    };
+
+    // 1. Scheduled dose delivery (at startTime <= time)
+    for (const groupId of sortedPatchGroupIds) {
+      if (firedPatchGroups.has(groupId)) continue;
+      const groupDoses = groupedPatches.get(groupId)!;
+      const groupStartTime = Math.min(...groupDoses.map((d) => d.startTime));
+      if (groupStartTime > time) continue;
+      firedPatchGroups.add(groupId);
+
+      const { components, totalVol, compNames, detailParts } = mergeGroupComponents(groupDoses);
       const label =
         components.length > 1
           ? `复合贴片 #${groupId} (${compNames.join('+')})`
@@ -799,15 +816,43 @@ export function runSimulation(
         method: 'PATCH',
         components,
       });
-      const detailParts = components.map(
-        (c) =>
-          `${REAGENTS[c.reagentId]?.zhName ?? c.reagentId} ${Number(c.remaining.toFixed(2))}u (${Math.round(c.purity * 100)}%)`,
-      );
       addEvent(
         'info',
         'dose',
         `贴附${components.length > 1 ? '复合' : '缓释'}贴片 #${groupId}：${compNames.join(' + ')}`,
         `总量 ${Number(totalVol.toFixed(2))}u（${detailParts.join('，')}），按比例共享总计 0.75u/tick。`,
+      );
+    }
+
+    for (const groupId of sortedIvGroupIds) {
+      if (firedIvGroups.has(groupId)) continue;
+      const groupDoses = groupedIvDrips.get(groupId)!;
+      const groupStartTime = Math.min(...groupDoses.map((d) => d.startTime));
+      if (groupStartTime > time) continue;
+      firedIvGroups.add(groupId);
+
+      const { components, totalVol, compNames, detailParts } = mergeGroupComponents(groupDoses);
+      const groupIvRate = Math.max(0.5, groupDoses[0].ivRate);
+      const label =
+        components.length > 1
+          ? `混合静滴 #${groupId} (${compNames.join('+')})`
+          : `${compNames[0]} 静滴 #${groupId}`;
+      state.activeTransfers.push({
+        id: `iv-group-${groupId}`,
+        label,
+        reagentId: components[0].reagentId,
+        remaining: totalVol,
+        ratePerTick: groupIvRate,
+        purity: components[0].purity,
+        temp: components[0].temp,
+        method: 'INJECT',
+        components,
+      });
+      addEvent(
+        'info',
+        'dose',
+        `连接${components.length > 1 ? '混合' : ''}静脉滴注 #${groupId}：${compNames.join(' + ')}`,
+        `总量 ${Number(totalVol.toFixed(2))}u（${detailParts.join('，')}），按比例共享总计 ${groupIvRate}u/tick。`,
       );
     }
 

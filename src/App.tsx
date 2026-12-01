@@ -12,7 +12,7 @@ import { SummaryStrip } from './components/SummaryStrip';
 import { TickInspector } from './components/TickInspector';
 import { TimelineCharts } from './components/TimelineCharts';
 import { MOB_STAT_ZH } from './engine/constants';
-import { createDefaultDose } from './engine/regimenStorage';
+import { createDefaultDose, getContainerMeta } from './engine/regimenStorage';
 import {
   buildScenarioShareUrl,
   createBlankScenario,
@@ -106,6 +106,7 @@ export function App() {
   const [playSpeed, setPlaySpeed] = useState<number>(4);
   const [handbookOpen, setHandbookOpen] = useState<boolean>(false);
   const [handbookQuery, setHandbookQuery] = useState<string>('');
+  const [handbookTargetGroupId, setHandbookTargetGroupId] = useState<number | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState<boolean>(false);
   const [aboutOpen, setAboutOpen] = useState<boolean>(false);
   const [scenarioVersion, setScenarioVersion] = useState<number>(0);
@@ -352,8 +353,35 @@ export function App() {
   };
 
   const handleAddReagent = (def: ReagentDef) => {
-    setDoses((prev) => [...prev, createDefaultDose(def)]);
+    setDoses((prev) => {
+      const base = createDefaultDose(def);
+      if (handbookTargetGroupId !== null) {
+        const template = prev.find((d) => d.groupId === handbookTargetGroupId);
+        if (template) {
+          return [
+            ...prev,
+            {
+              ...base,
+              groupId: template.groupId,
+              method: template.method,
+              startTime: template.startTime,
+              ivRate: template.ivRate,
+            },
+          ];
+        }
+      }
+      return [...prev, base];
+    });
   };
+
+  const handbookTargetLabel = useMemo(() => {
+    if (handbookTargetGroupId === null) return undefined;
+    const template = doses.find((d) => d.groupId === handbookTargetGroupId);
+    if (!template) return undefined;
+    const meta = getContainerMeta(template.method);
+    const ratePart = template.method === 'IV_DRIP' ? ` · ${template.ivRate}u/t` : '';
+    return `${meta.groupLabel} #${template.groupId} · t=${template.startTime}s${ratePart}`;
+  }, [handbookTargetGroupId, doses]);
 
   const currentSnap =
     result.snapshots[Math.min(result.snapshots.length - 1, Math.max(0, Math.round(selectedTime / 2)))] ??
@@ -384,6 +412,7 @@ export function App() {
         onOpenShare={handleOpenShare}
         onResetScenario={handleResetScenario}
         onOpenHandbook={() => {
+          setHandbookTargetGroupId(null);
           setHandbookQuery('');
           setHandbookOpen(true);
         }}
@@ -401,11 +430,13 @@ export function App() {
             hasChemicalAllergy={patient.chemicalAllergy}
             scenarioVersion={scenarioVersion}
             onNotify={setBannerNotice}
-            onOpenReagentLibrary={() => {
+            onOpenReagentLibrary={(targetGroupId) => {
+              setHandbookTargetGroupId(targetGroupId ?? null);
               setHandbookQuery('');
               setHandbookOpen(true);
             }}
             onInspectReagent={(def) => {
+              setHandbookTargetGroupId(null);
               setHandbookQuery(def.zhName);
               setHandbookOpen(true);
             }}
@@ -527,10 +558,14 @@ export function App() {
 
       <HandbookModal
         open={handbookOpen}
-        onClose={() => setHandbookOpen(false)}
+        onClose={() => {
+          setHandbookOpen(false);
+          setHandbookTargetGroupId(null);
+        }}
         initialQuery={handbookQuery}
         onAddReagent={handleAddReagent}
         addedCounts={doseCountsByReagent}
+        targetGroupLabel={handbookTargetLabel}
         patientAllergies={patient.allergies}
         hasChemicalAllergy={patient.chemicalAllergy}
       />

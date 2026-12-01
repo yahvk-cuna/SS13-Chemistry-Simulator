@@ -19,6 +19,7 @@ interface HandbookModalProps {
   onClose: () => void;
   onAddReagent?: (reagent: ReagentDef) => void;
   addedCounts?: Record<string, number>;
+  targetGroupLabel?: string;
   initialQuery?: string;
   patientAllergies?: string[];
   hasChemicalAllergy?: boolean;
@@ -31,6 +32,7 @@ export function HandbookModal({
   onClose,
   onAddReagent,
   addedCounts = {},
+  targetGroupLabel,
   initialQuery,
   patientAllergies = [],
   hasChemicalAllergy = false,
@@ -161,7 +163,8 @@ export function HandbookModal({
           <h2 id="handbook-modal-title" className="panel-title" style={{ margin: 0 }}>
             天关13 药品图鉴与选药库（源码精确参数）
           </h2>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {targetGroupLabel && <span className="handbook-target-pill">添加至：{targetGroupLabel}</span>}
             {justAddedName && <span className="tag-chip good">已加入方案：{justAddedName}</span>}
             {onAddReagent && (
               <label

@@ -1,6 +1,77 @@
-import { MAX_DURATION_SECONDS, PATCH_MAX_VOLUME, PILL_MAX_VOLUME, clamp } from './constants';
+import {
+  IV_BLOOD_PACK_MAX_VOLUME,
+  MAX_DURATION_SECONDS,
+  PATCH_MAX_VOLUME,
+  PILL_MAX_VOLUME,
+  SYRINGE_MAX_VOLUME,
+  clamp,
+} from './constants';
 import { REAGENTS } from './reagents';
 import type { DeliveryMethod, DoseEvent, ReagentDef, SavedRegimen } from './types';
+
+export interface ContainerMeta {
+  groupLabel: string;
+  singleLabel: string;
+  maxVolume: number | null;
+  softCap: boolean;
+  sharedRate: boolean;
+  capNote: string;
+}
+
+const CONTAINER_META: Record<DeliveryMethod, ContainerMeta> = {
+  PATCH: {
+    groupLabel: '复合贴片',
+    singleLabel: '贴片',
+    maxVolume: PATCH_MAX_VOLUME,
+    softCap: false,
+    sharedRate: true,
+    capNote: '超40u上限',
+  },
+  IV_DRIP: {
+    groupLabel: '混合静滴',
+    singleLabel: '静滴',
+    maxVolume: IV_BLOOD_PACK_MAX_VOLUME,
+    softCap: true,
+    sharedRate: true,
+    capNote: '超200u血袋',
+  },
+  INGEST: {
+    groupLabel: '复合药丸',
+    singleLabel: '药丸',
+    maxVolume: PILL_MAX_VOLUME,
+    softCap: false,
+    sharedRate: false,
+    capNote: '超50u上限',
+  },
+  INJECT: {
+    groupLabel: '混合注射',
+    singleLabel: '注射',
+    maxVolume: SYRINGE_MAX_VOLUME,
+    softCap: true,
+    sharedRate: false,
+    capNote: '超15u针管',
+  },
+  TOUCH: {
+    groupLabel: '混合泼洒',
+    singleLabel: '泼洒',
+    maxVolume: null,
+    softCap: true,
+    sharedRate: false,
+    capNote: '',
+  },
+  VAPOR: {
+    groupLabel: '混合蒸气',
+    singleLabel: '蒸气',
+    maxVolume: null,
+    softCap: true,
+    sharedRate: false,
+    capNote: '',
+  },
+};
+
+export function getContainerMeta(method: DeliveryMethod): ContainerMeta {
+  return CONTAINER_META[method];
+}
 
 export const SAVED_REGIMENS_STORAGE_KEY = 'ss13_chem_sim_saved_regimens_v1';
 
@@ -68,11 +139,12 @@ export function sanitizeDoseEvent(raw: unknown, idx = 0): DoseEvent | null {
   const tempNum = typeof obj.temp === 'number' && Number.isFinite(obj.temp) ? obj.temp : 300;
   const ivRateNum = typeof obj.ivRate === 'number' && Number.isFinite(obj.ivRate) ? obj.ivRate : 5;
   const enabled = typeof obj.enabled === 'boolean' ? obj.enabled : true;
-  let patchGroup: number | undefined;
-  if (method === 'PATCH' && typeof obj.patchGroup === 'number' && Number.isFinite(obj.patchGroup)) {
-    const rounded = Math.round(obj.patchGroup);
+  let groupId: number | undefined;
+  const rawGroup = obj.groupId ?? obj.patchGroup;
+  if (typeof rawGroup === 'number' && Number.isFinite(rawGroup)) {
+    const rounded = Math.round(rawGroup);
     if (rounded >= 1 && rounded <= 99) {
-      patchGroup = rounded;
+      groupId = rounded;
     }
   }
 
@@ -86,7 +158,7 @@ export function sanitizeDoseEvent(raw: unknown, idx = 0): DoseEvent | null {
     temp: Math.round(clamp(tempNum, 5, 1200)),
     ivRate: Number(clamp(ivRateNum, 0.5, 20).toFixed(2)),
     enabled,
-    ...(patchGroup !== undefined ? { patchGroup } : {}),
+    ...(groupId !== undefined ? { groupId } : {}),
   };
 }
 
@@ -263,72 +335,6 @@ export function areReagentsContainerIncompatible(aId: string, bId: string): bool
   );
 }
 
-/**
- * Auto-pack enabled PATCH doses occurring at the same startTime into ≤40u composite patches,
- * avoiding explosive pairs. Multi-dose bins get sequential patchGroup IDs (1, 2, ...).
- */
-export function autoPackPatchGroups(doses: DoseEvent[]): DoseEvent[] {
-  const patchIndicesByTime = new Map<number, number[]>();
-  doses.forEach((d, idx) => {
-    if (!d.enabled || d.method !== 'PATCH' || d.volume <= 0 || !REAGENTS[d.reagentId]) return;
-    const t = Math.round(clamp(d.startTime, 0, MAX_DURATION_SECONDS));
-    const list = patchIndicesByTime.get(t) ?? [];
-    list.push(idx);
-    patchIndicesByTime.set(t, list);
-  });
-
-  const sortedTimes = Array.from(patchIndicesByTime.keys()).sort((a, b) => a - b);
-  const groupByDoseIdx = new Map<number, number | undefined>();
-  let nextGroupId = 1;
-
-  for (const t of sortedTimes) {
-    const indices = [...(patchIndicesByTime.get(t) ?? [])].sort((ia, ib) => doses[ib].volume - doses[ia].volume);
-    const bins: { total: number; doseIndices: number[]; reagentIds: string[] }[] = [];
-
-    for (const idx of indices) {
-      const d = doses[idx];
-      let placed = false;
-      for (const bin of bins) {
-        if (
-          bin.total + d.volume <= PATCH_MAX_VOLUME + 1e-6 &&
-          !bin.reagentIds.some((rid) => areReagentsContainerIncompatible(rid, d.reagentId))
-        ) {
-          bin.total += d.volume;
-          bin.doseIndices.push(idx);
-          bin.reagentIds.push(d.reagentId);
-          placed = true;
-          break;
-        }
-      }
-      if (!placed) {
-        bins.push({ total: d.volume, doseIndices: [idx], reagentIds: [d.reagentId] });
-      }
-    }
-
-    for (const bin of bins) {
-      if (bin.doseIndices.length >= 2) {
-        const gid = nextGroupId++;
-        for (const idx of bin.doseIndices) {
-          groupByDoseIdx.set(idx, gid);
-        }
-      } else {
-        groupByDoseIdx.set(bin.doseIndices[0], undefined);
-      }
-    }
-  }
-
-  return doses.map((d, idx) => {
-    if (!d.enabled || d.method !== 'PATCH') return { ...d };
-    const patchGroup = groupByDoseIdx.get(idx);
-    if (patchGroup === undefined) {
-      const copy = { ...d };
-      delete copy.patchGroup;
-      return copy;
-    }
-    return { ...d, patchGroup };
-  });
-}
-
 function formatNumberTrim(val: number, decimals = 2): string {
   return Number(val.toFixed(decimals)).toString();
 }
@@ -433,9 +439,22 @@ interface StepEntry {
   compact: string;
 }
 
+function collectExplicitGroups(stepDoses: DoseEvent[], method: DeliveryMethod): [number, DoseEvent[]][] {
+  const map = new Map<number, DoseEvent[]>();
+  for (const d of stepDoses) {
+    if (d.method === method && d.groupId !== undefined) {
+      const arr = map.get(d.groupId) ?? [];
+      arr.push(d);
+      map.set(d.groupId, arr);
+    }
+  }
+  return Array.from(map.entries()).sort(([a], [b]) => a - b);
+}
+
 /**
  * Format doses as a structured medical recipe (multiline checklist or compact single-line summary),
- * grouping composite/auto-packed patches (≤40u) and oral pills (≤50u), and omitting times on single-step plans.
+ * grouping explicit container groups as well as auto-packed ungrouped patches (≤40u) and pills (≤50u),
+ * and omitting times on single-step plans.
  */
 export function formatRegimenPlainText(doses: DoseEvent[], options: PlainTextRecipeOptions): string {
   const includeDisabled = Boolean(options.includeDisabled);
@@ -444,19 +463,20 @@ export function formatRegimenPlainText(doses: DoseEvent[], options: PlainTextRec
 
   const cleanTitle = options.title?.trim() ?? '';
 
-  // Effective delivery time (explicit patchGroup shares its earliest dose time, matching simulator.ts)
-  const groupStartMap = new Map<number, number>();
+  // Effective delivery time (explicit groupId shares its earliest dose time per method, matching simulator.ts)
+  const groupStartMap = new Map<string, number>();
   for (const d of items) {
-    if (d.method === 'PATCH' && d.patchGroup !== undefined) {
+    if (d.groupId !== undefined) {
+      const key = `${d.method}:${d.groupId}`;
       const t = Math.round(d.startTime);
-      const prev = groupStartMap.get(d.patchGroup);
-      if (prev === undefined || t < prev) groupStartMap.set(d.patchGroup, t);
+      const prev = groupStartMap.get(key);
+      if (prev === undefined || t < prev) groupStartMap.set(key, t);
     }
   }
 
   const getEffectiveTime = (d: DoseEvent): number =>
-    d.method === 'PATCH' && d.patchGroup !== undefined
-      ? (groupStartMap.get(d.patchGroup) ?? Math.round(d.startTime))
+    d.groupId !== undefined
+      ? (groupStartMap.get(`${d.method}:${d.groupId}`) ?? Math.round(d.startTime))
       : Math.round(d.startTime);
 
   const distinctTimes = Array.from(new Set(items.map(getEffectiveTime))).sort((a, b) => a - b);
@@ -464,6 +484,10 @@ export function formatRegimenPlainText(doses: DoseEvent[], options: PlainTextRec
 
   let patchCounter = 0;
   let pillCounter = 0;
+  let ivCounter = 0;
+  let injectCounter = 0;
+  let touchCounter = 0;
+  let vaporCounter = 0;
 
   const stepResults: { time: number; entries: StepEntry[] }[] = [];
 
@@ -472,17 +496,7 @@ export function formatRegimenPlainText(doses: DoseEvent[], options: PlainTextRec
     const entries: StepEntry[] = [];
 
     // 1. Explicit composite patch groups
-    const explicitPatchMap = new Map<number, DoseEvent[]>();
-    for (const d of stepDoses) {
-      if (d.method === 'PATCH' && d.patchGroup !== undefined) {
-        const arr = explicitPatchMap.get(d.patchGroup) ?? [];
-        arr.push(d);
-        explicitPatchMap.set(d.patchGroup, arr);
-      }
-    }
-    const explicitGroupIds = Array.from(explicitPatchMap.keys()).sort((a, b) => a - b);
-    for (const gid of explicitGroupIds) {
-      const groupDoses = explicitPatchMap.get(gid) ?? [];
+    for (const [gid, groupDoses] of collectExplicitGroups(stepDoses, 'PATCH')) {
       const merged = mergeIngredients(groupDoses.map(toRecipeIngredient));
       const totalVol = merged.reduce((sum, i) => sum + i.volume, 0);
       const distinctCount = new Set(merged.map((i) => i.reagentId)).size;
@@ -502,7 +516,7 @@ export function formatRegimenPlainText(doses: DoseEvent[], options: PlainTextRec
     }
 
     // 2. Ungrouped patches packed at ≤40u
-    const ungroupedPatches = stepDoses.filter((d) => d.method === 'PATCH' && d.patchGroup === undefined);
+    const ungroupedPatches = stepDoses.filter((d) => d.method === 'PATCH' && d.groupId === undefined);
     if (ungroupedPatches.length > 0) {
       const packedPatches = packStepContainers(ungroupedPatches, PATCH_MAX_VOLUME);
       for (const container of packedPatches) {
@@ -521,10 +535,29 @@ export function formatRegimenPlainText(doses: DoseEvent[], options: PlainTextRec
       }
     }
 
-    // 3. Oral pills packed at ≤50u
-    const ingestDoses = stepDoses.filter((d) => d.method === 'INGEST');
-    if (ingestDoses.length > 0) {
-      const packedPills = packStepContainers(ingestDoses, PILL_MAX_VOLUME);
+    // 3. Explicit oral pill groups & ungrouped oral pills packed at ≤50u
+    for (const [gid, groupDoses] of collectExplicitGroups(stepDoses, 'INGEST')) {
+      const merged = mergeIngredients(groupDoses.map(toRecipeIngredient));
+      const totalVol = merged.reduce((sum, i) => sum + i.volume, 0);
+      const distinctCount = new Set(merged.map((i) => i.reagentId)).size;
+      const pillNo = Math.max(pillCounter + 1, gid);
+      pillCounter = pillNo;
+      const baseLabel = `${distinctCount >= 2 ? '复合药丸' : '药丸'} #${pillNo}`;
+      const compactLabel = `${distinctCount >= 2 ? '复合药丸' : '药丸'}#${pillNo}`;
+      const capStr = `${formatNumberTrim(totalVol)}/${PILL_MAX_VOLUME}u`;
+      const overNote = totalVol > PILL_MAX_VOLUME + 1e-6 ? '，超50u上限' : '';
+      const incompatNote = hasIncompatiblePair(merged) ? '，含禁忌混装' : '';
+      const multiBody = merged.map((m) => formatIngredientText(m, 'multiline')).join(' + ');
+      const compactBody = merged.map((m) => formatIngredientText(m, 'compact')).join(' + ');
+      entries.push({
+        multiline: `${baseLabel}（${capStr}${overNote}${incompatNote}）：${multiBody}`,
+        compact: `[${compactLabel} ${capStr}${overNote}${incompatNote}] ${compactBody}`,
+      });
+    }
+
+    const ungroupedIngests = stepDoses.filter((d) => d.method === 'INGEST' && d.groupId === undefined);
+    if (ungroupedIngests.length > 0) {
+      const packedPills = packStepContainers(ungroupedIngests, PILL_MAX_VOLUME);
       for (const pill of packedPills) {
         pillCounter += 1;
         const totalVol = pill.reduce((sum, i) => sum + i.volume, 0);
@@ -541,8 +574,25 @@ export function formatRegimenPlainText(doses: DoseEvent[], options: PlainTextRec
       }
     }
 
-    // 4. Direct injection, IV drip (grouped by rate), touch, vapor
-    const injectDoses = stepDoses.filter((d) => d.method === 'INJECT');
+    // 4. Direct injection (explicit groups + standalone)
+    for (const [gid, groupDoses] of collectExplicitGroups(stepDoses, 'INJECT')) {
+      const merged = mergeIngredients(groupDoses.map(toRecipeIngredient));
+      const totalVol = merged.reduce((sum, i) => sum + i.volume, 0);
+      const distinctCount = new Set(merged.map((i) => i.reagentId)).size;
+      const injectNo = Math.max(injectCounter + 1, gid);
+      injectCounter = injectNo;
+      const baseLabel = `${distinctCount >= 2 ? '混合注射' : '注射'} #${injectNo}`;
+      const compactLabel = `${distinctCount >= 2 ? '混合注射' : '注射'}#${injectNo}`;
+      const totalStr = `${formatNumberTrim(totalVol)}u`;
+      const overNote = totalVol > SYRINGE_MAX_VOLUME + 1e-6 ? '，超15u针管' : '';
+      const incompatNote = hasIncompatiblePair(merged) ? '，含禁忌混装' : '';
+      entries.push({
+        multiline: `${baseLabel}（${totalStr}${overNote}${incompatNote}）：${merged.map((m) => formatIngredientText(m, 'multiline')).join(' + ')}`,
+        compact: `[${compactLabel} ${totalStr}${overNote}${incompatNote}] ${merged.map((m) => formatIngredientText(m, 'compact')).join(' + ')}`,
+      });
+    }
+
+    const injectDoses = stepDoses.filter((d) => d.method === 'INJECT' && d.groupId === undefined);
     if (injectDoses.length > 0) {
       const merged = mergeIngredients(injectDoses.map(toRecipeIngredient));
       const totalVol = formatNumberTrim(merged.reduce((sum, i) => sum + i.volume, 0));
@@ -552,26 +602,54 @@ export function formatRegimenPlainText(doses: DoseEvent[], options: PlainTextRec
       });
     }
 
-    const ivDoses = stepDoses.filter((d) => d.method === 'IV_DRIP');
-    if (ivDoses.length > 0) {
-      const ivByRate = new Map<string, DoseEvent[]>();
-      for (const d of ivDoses) {
-        const rateKey = formatNumberTrim(d.ivRate);
-        const arr = ivByRate.get(rateKey) ?? [];
-        arr.push(d);
-        ivByRate.set(rateKey, arr);
-      }
-      for (const [rateStr, rateGroup] of ivByRate.entries()) {
-        const merged = mergeIngredients(rateGroup.map(toRecipeIngredient));
-        const totalVol = formatNumberTrim(merged.reduce((sum, i) => sum + i.volume, 0));
-        entries.push({
-          multiline: `静脉滴注（${totalVol}u · ${rateStr}u/t）：${merged.map((m) => formatIngredientText(m, 'multiline')).join(' + ')}`,
-          compact: `[静滴 ${totalVol}u · ${rateStr}u/t] ${merged.map((m) => formatIngredientText(m, 'compact')).join(' + ')}`,
-        });
-      }
+    // 5. IV drip (explicit shared-rate groups + individual standalone drips)
+    for (const [gid, groupDoses] of collectExplicitGroups(stepDoses, 'IV_DRIP')) {
+      const merged = mergeIngredients(groupDoses.map(toRecipeIngredient));
+      const totalVol = merged.reduce((sum, i) => sum + i.volume, 0);
+      const distinctCount = new Set(merged.map((i) => i.reagentId)).size;
+      const ivNo = Math.max(ivCounter + 1, gid);
+      ivCounter = ivNo;
+      const rateStr = formatNumberTrim(Math.max(0.5, groupDoses[0].ivRate));
+      const baseLabel = `${distinctCount >= 2 ? '混合静脉滴注' : '静脉滴注'} #${ivNo}`;
+      const compactLabel = `${distinctCount >= 2 ? '混合静滴' : '静滴'}#${ivNo}`;
+      const totalStr = `${formatNumberTrim(totalVol)}u`;
+      const overNote = totalVol > IV_BLOOD_PACK_MAX_VOLUME + 1e-6 ? '，超200u血袋' : '';
+      const incompatNote = hasIncompatiblePair(merged) ? '，含禁忌混装' : '';
+      entries.push({
+        multiline: `${baseLabel}（${totalStr} · ${rateStr}u/t${overNote}${incompatNote}）：${merged.map((m) => formatIngredientText(m, 'multiline')).join(' + ')}`,
+        compact: `[${compactLabel} ${totalStr} · ${rateStr}u/t${overNote}${incompatNote}] ${merged.map((m) => formatIngredientText(m, 'compact')).join(' + ')}`,
+      });
     }
 
-    const touchDoses = stepDoses.filter((d) => d.method === 'TOUCH');
+    const standaloneIvDoses = stepDoses.filter((d) => d.method === 'IV_DRIP' && d.groupId === undefined);
+    for (const d of standaloneIvDoses) {
+      const rateStr = formatNumberTrim(Math.max(0.5, d.ivRate));
+      const ing = toRecipeIngredient(d);
+      const totalVol = formatNumberTrim(ing.volume);
+      entries.push({
+        multiline: `静脉滴注（${totalVol}u · ${rateStr}u/t）：${formatIngredientText(ing, 'multiline')}`,
+        compact: `[静滴 ${totalVol}u · ${rateStr}u/t] ${formatIngredientText(ing, 'compact')}`,
+      });
+    }
+
+    // 6. Touch & Vapor (explicit groups + standalone)
+    for (const [gid, groupDoses] of collectExplicitGroups(stepDoses, 'TOUCH')) {
+      const merged = mergeIngredients(groupDoses.map(toRecipeIngredient));
+      const totalVol = merged.reduce((sum, i) => sum + i.volume, 0);
+      const distinctCount = new Set(merged.map((i) => i.reagentId)).size;
+      const touchNo = Math.max(touchCounter + 1, gid);
+      touchCounter = touchNo;
+      const baseLabel = `${distinctCount >= 2 ? '混合泼洒' : '泼洒'} #${touchNo}`;
+      const compactLabel = `${distinctCount >= 2 ? '混合接触' : '接触'}#${touchNo}`;
+      const totalStr = `${formatNumberTrim(totalVol)}u`;
+      const incompatNote = hasIncompatiblePair(merged) ? '，含禁忌混装' : '';
+      entries.push({
+        multiline: `${baseLabel}（${totalStr}${incompatNote}）：${merged.map((m) => formatIngredientText(m, 'multiline')).join(' + ')}`,
+        compact: `[${compactLabel} ${totalStr}${incompatNote}] ${merged.map((m) => formatIngredientText(m, 'compact')).join(' + ')}`,
+      });
+    }
+
+    const touchDoses = stepDoses.filter((d) => d.method === 'TOUCH' && d.groupId === undefined);
     if (touchDoses.length > 0) {
       const merged = mergeIngredients(touchDoses.map(toRecipeIngredient));
       const totalVol = formatNumberTrim(merged.reduce((sum, i) => sum + i.volume, 0));
@@ -581,7 +659,23 @@ export function formatRegimenPlainText(doses: DoseEvent[], options: PlainTextRec
       });
     }
 
-    const vaporDoses = stepDoses.filter((d) => d.method === 'VAPOR');
+    for (const [gid, groupDoses] of collectExplicitGroups(stepDoses, 'VAPOR')) {
+      const merged = mergeIngredients(groupDoses.map(toRecipeIngredient));
+      const totalVol = merged.reduce((sum, i) => sum + i.volume, 0);
+      const distinctCount = new Set(merged.map((i) => i.reagentId)).size;
+      const vaporNo = Math.max(vaporCounter + 1, gid);
+      vaporCounter = vaporNo;
+      const baseLabel = `${distinctCount >= 2 ? '混合蒸气' : '蒸气'} #${vaporNo}`;
+      const compactLabel = `${distinctCount >= 2 ? '混合蒸气' : '蒸气'}#${vaporNo}`;
+      const totalStr = `${formatNumberTrim(totalVol)}u`;
+      const incompatNote = hasIncompatiblePair(merged) ? '，含禁忌混装' : '';
+      entries.push({
+        multiline: `${baseLabel}（${totalStr}${incompatNote}）：${merged.map((m) => formatIngredientText(m, 'multiline')).join(' + ')}`,
+        compact: `[${compactLabel} ${totalStr}${incompatNote}] ${merged.map((m) => formatIngredientText(m, 'compact')).join(' + ')}`,
+      });
+    }
+
+    const vaporDoses = stepDoses.filter((d) => d.method === 'VAPOR' && d.groupId === undefined);
     if (vaporDoses.length > 0) {
       const merged = mergeIngredients(vaporDoses.map(toRecipeIngredient));
       const totalVol = formatNumberTrim(merged.reduce((sum, i) => sum + i.volume, 0));

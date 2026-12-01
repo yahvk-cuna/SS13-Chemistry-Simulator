@@ -143,7 +143,7 @@ export interface DoseEvent {
   temp: number;
   ivRate: number; // u/tick for IV_DRIP
   enabled: boolean;
-  patchGroup?: number;
+  groupId?: number;
 }
 
 export interface SavedRegimen {

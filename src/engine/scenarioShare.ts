@@ -26,7 +26,8 @@ export const DEFAULT_RNG_MODE: RngMode = 'expected';
 export const DEFAULT_SEED = 42;
 export const SCENARIO_HASH_KEY = 's';
 
-const BINARY_FORMAT_VERSION = 2;
+const BINARY_FORMAT_VERSION = 3;
+const LEGACY_V2_FORMAT_VERSION = 2;
 const LEGACY_BINARY_FORMAT_VERSION = 1;
 const LEGACY_DEFAULT_DURATION_SECONDS = DEFAULT_FIXED_DURATION_SECONDS;
 
@@ -584,16 +585,12 @@ function writeDoses(writer: ByteWriter, validDoses: { dose: DoseEvent; reagentId
     const purPct = Math.round(clamp(d.purity, 0.05, 1) * 100);
     const tm = Math.round(clamp(d.temp, 5, 1200));
     const iv = Number(clamp(d.ivRate, 0.5, 20).toFixed(2));
-    const patchGroup =
-      d.method === 'PATCH' && d.patchGroup !== undefined
-        ? Math.round(clamp(d.patchGroup, 1, 99))
-        : undefined;
+    const gid = d.groupId !== undefined ? Math.round(clamp(d.groupId, 1, 99)) : 0;
 
     const hasStart = st !== 0;
     const hasCustomPurity = purPct !== 100;
-    const hasExtra =
-      (d.method === 'PATCH' && patchGroup !== undefined) ||
-      (d.method === 'IV_DRIP' && Math.abs(iv - 5) > 1e-4);
+    const hasCustomIv = d.method === 'IV_DRIP' && Math.abs(iv - 5) > 1e-4;
+    const hasExtra = gid > 0 || hasCustomIv;
     const hasCustomTemp = tm !== 300;
     const isDisabled = !d.enabled;
 
@@ -611,17 +608,19 @@ function writeDoses(writer: ByteWriter, validDoses: { dose: DoseEvent; reagentId
     if (hasStart) writer.writeVarUint(st);
     if (hasCustomPurity) writer.writeU8(purPct);
     if (hasExtra) {
-      if (d.method === 'PATCH') {
-        writer.writeU8(patchGroup!);
+      if (d.method === 'IV_DRIP') {
+        const ivSub = (gid & 0x7f) | (hasCustomIv ? 0x80 : 0);
+        writer.writeU8(ivSub);
+        if (hasCustomIv) writer.writeCompactNum(iv);
       } else {
-        writer.writeCompactNum(iv);
+        writer.writeU8(gid);
       }
     }
     if (hasCustomTemp) writer.writeVarUint(tm);
   }
 }
 
-function readDoses(reader: ByteReader): DoseEvent[] {
+function readDoses(reader: ByteReader, version: number): DoseEvent[] {
   const count = reader.readVarUint();
   if (count > 200) {
     throw new Error('分享链接包含过多给药条目，无法解析场景。');
@@ -640,7 +639,7 @@ function readDoses(reader: ByteReader): DoseEvent[] {
     const hasCustomTemp = Boolean(dFlags & (1 << 6));
     const isDisabled = Boolean(dFlags & (1 << 7));
 
-    if (hasExtra && method !== 'PATCH' && method !== 'IV_DRIP') {
+    if (version <= LEGACY_V2_FORMAT_VERSION && hasExtra && method !== 'PATCH' && method !== 'IV_DRIP') {
       throw new Error('分享链接给药标志位无效，无法解析场景。');
     }
 
@@ -654,13 +653,31 @@ function readDoses(reader: ByteReader): DoseEvent[] {
     const startTime = hasStart ? reader.readVarUint() : 0;
     const purity = hasCustomPurity ? reader.readU8() / 100 : 1;
 
-    let patchGroup: number | undefined;
+    let groupId: number | undefined;
     let ivRate = 5;
     if (hasExtra) {
-      if (method === 'PATCH') {
-        patchGroup = reader.readU8();
+      if (version <= LEGACY_V2_FORMAT_VERSION) {
+        if (method === 'PATCH') {
+          groupId = reader.readU8();
+        } else {
+          ivRate = reader.readCompactNum();
+        }
+      } else if (method === 'IV_DRIP') {
+        const ivSub = reader.readU8();
+        const gid = ivSub & 0x7f;
+        if (gid > 99) {
+          throw new Error('分享链接容器分组编号无效，无法解析场景。');
+        }
+        groupId = gid > 0 ? gid : undefined;
+        if (ivSub & 0x80) {
+          ivRate = reader.readCompactNum();
+        }
       } else {
-        ivRate = reader.readCompactNum();
+        const gid = reader.readU8();
+        if (gid < 1 || gid > 99) {
+          throw new Error('分享链接容器分组编号无效，无法解析场景。');
+        }
+        groupId = gid;
       }
     }
 
@@ -675,7 +692,7 @@ function readDoses(reader: ByteReader): DoseEvent[] {
         temp,
         ivRate,
         enabled: !isDisabled,
-        patchGroup,
+        groupId,
       },
       i,
     );
@@ -735,7 +752,11 @@ export function decodeScenarioPayload(payload: string): SimScenario {
   const header = reader.readU8();
 
   const version = header & 0b111;
-  if (version !== BINARY_FORMAT_VERSION && version !== LEGACY_BINARY_FORMAT_VERSION) {
+  if (
+    version !== BINARY_FORMAT_VERSION &&
+    version !== LEGACY_V2_FORMAT_VERSION &&
+    version !== LEGACY_BINARY_FORMAT_VERSION
+  ) {
     throw new Error('不支持的场景链接版本或格式。');
   }
 
@@ -765,7 +786,7 @@ export function decodeScenarioPayload(payload: string): SimScenario {
   const rngMode: RngMode = isRandomMode ? 'random' : DEFAULT_RNG_MODE;
   const seed = hasCustomSeed ? Math.max(1, reader.readVarUint()) : DEFAULT_SEED;
   const patient = hasPatient ? readPatient(reader) : makeBasePatient();
-  const doses = hasDoses ? readDoses(reader) : [];
+  const doses = hasDoses ? readDoses(reader, version) : [];
 
   if (reader.offset !== reader.length) {
     throw new Error('分享链接包含多余数据或已损坏，无法解析场景。');

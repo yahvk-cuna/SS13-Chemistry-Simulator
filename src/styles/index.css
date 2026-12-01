@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg-app: #0a1017;
   --bg-panel: #111a24;
   --bg-elevated: #172331;
@@ -1724,37 +1725,190 @@ fieldset.sub-box {
   color: var(--text-muted);
 }
 
-.patch-group-row {
+.dose-group-row {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.patch-group-chip {
-  padding-right: 3px;
-  gap: 5px;
+.dose-group-card {
+  background: var(--bg-elevated);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
-.patch-group-dissolve-btn {
+.dose-group-card.disabled {
+  opacity: 0.56;
+}
+
+.dose-group-card.has-danger {
+  border-color: rgba(239, 68, 68, 0.55);
+  border-left-color: var(--danger);
+}
+
+.dose-group-header {
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(56, 189, 248, 0.05);
+}
+
+.dose-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dose-group-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dose-group-action-btn {
+  padding: 2px 7px;
+  font-size: 11px;
+  gap: 3px;
+  border-radius: 5px;
+}
+
+.dose-group-collapsed-summary {
+  padding: 0 9px 8px 32px;
+}
+
+.dose-group-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dose-group-cap {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dose-group-controls {
+  padding: 8px 9px;
+  border-top: 1px solid var(--border);
+  background: rgba(10, 16, 23, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dose-group-iv-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dose-group-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.dose-group-alert {
+  font-size: 11px;
+  line-height: 1.35;
+  padding: 4px 6px;
+  border-radius: 4px;
+}
+
+.dose-group-alert.danger {
+  background: var(--danger-dim);
+  color: #fecaca;
+}
+
+.dose-group-alert.warn {
+  background: var(--warn-dim);
+  color: #fde68a;
+}
+
+.dose-group-alert.info {
+  background: var(--accent-dim);
+  color: #bae6fd;
+}
+
+.dose-group-members {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.dose-group-member {
+  background: var(--bg-panel);
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid rgba(36, 52, 71, 0.85);
+}
+
+.dose-group-member:first-child {
+  border-top: none;
+}
+
+.dose-group-member.disabled {
+  opacity: 0.55;
+}
+
+.dose-group-member.allergy-hit {
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.dose-purity-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.dose-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  padding-top: 2px;
+}
+
+.dose-group-rate-pill {
+  font-size: 10.5px;
+  color: var(--accent);
+  background: var(--accent-dim);
+  padding: 1px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.handbook-target-pill {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 17px;
-  height: 17px;
-  padding: 0;
-  border: none;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.08);
-  color: inherit;
-  opacity: 0.85;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background 0.14s, opacity 0.14s;
-}
-
-.patch-group-dissolve-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
-  opacity: 1;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid rgba(56, 189, 248, 0.35);
 }
 
 .dose-name-btn {

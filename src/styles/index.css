@@ -1035,25 +1035,6 @@ fieldset.sub-box {
 }
 
 /* Dose cards */
-.dose-card {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 9px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.dose-card.disabled {
-  opacity: 0.52;
-}
-
-.dose-card.allergy-hit {
-  border-color: rgba(239, 68, 68, 0.55);
-  background: rgba(239, 68, 68, 0.08);
-}
-
 .dose-head {
   display: flex;
   align-items: center;
@@ -1725,22 +1706,63 @@ fieldset.sub-box {
   color: var(--text-muted);
 }
 
-.dose-group-row {
+.regimen-group-bar {
+  gap: 6px;
+  padding: 7px 8px;
+}
+
+.regimen-group-bar-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.regimen-active-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.regimen-active-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.active-group-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.8);
+  flex-shrink: 0;
 }
 
 .dose-group-card {
   background: var(--bg-elevated);
-  border: 1px solid rgba(56, 189, 248, 0.34);
-  border-left: 3px solid var(--accent);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid rgba(148, 163, 184, 0.35);
   border-radius: 8px;
   padding: 0;
   gap: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+
+.dose-group-card.is-active {
+  border-color: rgba(56, 189, 248, 0.78);
+  border-left-color: var(--accent);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25), 0 4px 14px rgba(56, 189, 248, 0.12);
 }
 
 .dose-group-card.disabled {
@@ -1752,12 +1774,23 @@ fieldset.sub-box {
   border-left-color: var(--danger);
 }
 
+.dose-group-card.has-danger.is-active {
+  border-color: rgba(239, 68, 68, 0.78);
+  border-left-color: var(--accent);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.3), 0 4px 14px rgba(239, 68, 68, 0.14);
+}
+
 .dose-group-header {
   padding: 8px 9px;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  background: rgba(56, 189, 248, 0.05);
+  background: rgba(255, 255, 255, 0.02);
+  transition: background 0.14s;
+}
+
+.dose-group-card.is-active .dose-group-header {
+  background: rgba(56, 189, 248, 0.11);
 }
 
 .dose-group-head {
@@ -1797,6 +1830,19 @@ fieldset.sub-box {
 .dose-group-cap {
   font-size: 10.5px;
   padding: 1px 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dose-group-active-pill {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid rgba(56, 189, 248, 0.42);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -1909,6 +1955,12 @@ fieldset.sub-box {
   background: var(--accent-dim);
   color: var(--accent);
   border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.handbook-target-pill.is-new {
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--text-muted);
+  border-color: var(--border-strong);
 }
 
 .dnd-handle {

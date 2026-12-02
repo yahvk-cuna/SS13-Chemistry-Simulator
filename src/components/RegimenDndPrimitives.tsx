@@ -1,14 +1,13 @@
 import { type DraggableAttributes, useDraggable, useDroppable } from '@dnd-kit/core';
 import type { SyntheticListenerMap } from '@dnd-kit/core/dist/hooks/utilities';
-import { type ReactNode, useCallback } from 'react';
+import { type MouseEvent, type ReactNode, useCallback } from 'react';
 
 export type DndDragData =
   | { kind: 'group'; groupId: number }
-  | { kind: 'dose'; doseId: string; fromGroupId?: number };
+  | { kind: 'member'; doseId: string; fromGroupId: number };
 
 export type DndDropData =
   | { kind: 'group'; groupId: number }
-  | { kind: 'standalone'; doseId: string }
   | { kind: 'member'; doseId: string; groupId: number }
   | { kind: 'eject' };
 
@@ -24,6 +23,7 @@ interface DraggableDroppableItemProps {
   dragData: DndDragData;
   dropData: DndDropData;
   className: string;
+  onClick?: (e: MouseEvent<HTMLDivElement>) => void;
   children: (handleProps: DragHandleProps) => ReactNode;
 }
 
@@ -33,6 +33,7 @@ export function DraggableDroppableItem({
   dragData,
   dropData,
   className,
+  onClick,
   children,
 }: DraggableDroppableItemProps) {
   const {
@@ -60,7 +61,11 @@ export function DraggableDroppableItem({
   );
 
   return (
-    <div ref={setNodeRef} className={`${className}${isDragging ? ' dnd-dragging-source' : ''}`}>
+    <div
+      ref={setNodeRef}
+      className={`${className}${isDragging ? ' dnd-dragging-source' : ''}`}
+      onClick={onClick}
+    >
       {children({ attributes, listeners, setActivatorNodeRef })}
     </div>
   );
@@ -81,7 +86,7 @@ export function EjectDropZone({ active }: EjectDropZoneProps) {
 
   return (
     <div ref={setNodeRef} className={`dnd-eject-zone${active || isOver ? ' active' : ''}`}>
-      拖到此处松手，移出为独立给药
+      拖到此处松手，拆分为新分组
     </div>
   );
 }

@@ -20,6 +20,7 @@ interface HandbookModalProps {
   onAddReagent?: (reagent: ReagentDef) => void;
   addedCounts?: Record<string, number>;
   targetGroupLabel?: string;
+  onClearTargetGroup?: () => void;
   initialQuery?: string;
   patientAllergies?: string[];
   hasChemicalAllergy?: boolean;
@@ -33,6 +34,7 @@ export function HandbookModal({
   onAddReagent,
   addedCounts = {},
   targetGroupLabel,
+  onClearTargetGroup,
   initialQuery,
   patientAllergies = [],
   hasChemicalAllergy = false,
@@ -164,7 +166,25 @@ export function HandbookModal({
             天关13 药品图鉴与选药库（源码精确参数）
           </h2>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            {targetGroupLabel && <span className="handbook-target-pill">添加至：{targetGroupLabel}</span>}
+            {onAddReagent && (
+              targetGroupLabel ? (
+                <>
+                  <span className="handbook-target-pill">添加至：{targetGroupLabel}</span>
+                  {onClearTargetGroup && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      title="取消选中当前组，改为新建分组添加"
+                      onClick={onClearTargetGroup}
+                    >
+                      新建分组
+                    </button>
+                  )}
+                </>
+              ) : (
+                <span className="handbook-target-pill is-new">添加至：新建分组</span>
+              )
+            )}
             {justAddedName && <span className="tag-chip good">已加入方案：{justAddedName}</span>}
             {onAddReagent && (
               <label

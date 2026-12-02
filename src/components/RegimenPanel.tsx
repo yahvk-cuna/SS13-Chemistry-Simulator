@@ -45,14 +45,16 @@ import {
 } from '../engine/constants';
 import {
   type DndTransformResult,
-  buildTopLevelBlocks,
-  ejectDoseFromGroup,
-  mergeDosesIntoNewGroup,
-  mergeGroupWithStandalone,
+  buildGroupBlocks,
+  getNextGroupId,
+  mergeAllGroups,
   mergeGroups,
   moveDoseToGroup,
-  reorderTopLevelBlock,
+  reorderGroupBlock,
   reorderWithinGroup,
+  splitAllGroups,
+  splitDoseToNewGroup,
+  splitGroup,
 } from '../engine/doseDnd';
 import { NumericInput } from './NumericInput';
 import { ReagentFloat } from './ReagentFloat';
@@ -76,8 +78,10 @@ import {
   type PlainTextRecipeFormat,
   areReagentsContainerIncompatible,
   cloneRegimenDoses,
-  createDefaultDose,
+  cloneRegimenDosesForAppend,
   createOrUpdateSavedRegimen,
+  ensureDoseGroups,
+  formatGroupTitle,
   formatRegimenPlainText,
   getContainerMeta,
   loadSavedRegimensFromStorage,
@@ -91,6 +95,10 @@ import type { DeliveryMethod, DoseEvent, ReagentDef, SavedRegimen } from '../eng
 interface RegimenPanelProps {
   doses: DoseEvent[];
   onChange: (next: DoseEvent[]) => void;
+  activeGroupId: number | null;
+  onActiveGroupChange: (groupId: number | null) => void;
+  onAddReagent: (def: ReagentDef) => void;
+  expandGroupSignal?: { groupId: number; seq: number } | null;
   patientAllergies: string[];
   hasChemicalAllergy: boolean;
   scenarioVersion?: number;
@@ -110,18 +118,22 @@ const QUICK_ADD_IDS = [
   'atropine',
 ];
 
-const DELIVERY_OPTIONS: { value: DeliveryMethod; label: string; short: string }[] = [
-  { value: 'INJECT', label: '注射', short: '注射' },
-  { value: 'INGEST', label: '口服 / 药丸', short: '口服' },
-  { value: 'PATCH', label: '贴片', short: '贴片' },
-  { value: 'IV_DRIP', label: '静脉滴注', short: '静滴' },
-  { value: 'TOUCH', label: '接触泼洒', short: '接触' },
-  { value: 'VAPOR', label: '蒸气喷洒', short: '蒸气' },
+const DELIVERY_OPTIONS: { value: DeliveryMethod; label: string }[] = [
+  { value: 'INJECT', label: '注射' },
+  { value: 'INGEST', label: '口服 / 药丸' },
+  { value: 'PATCH', label: '贴片' },
+  { value: 'IV_DRIP', label: '静脉滴注' },
+  { value: 'TOUCH', label: '接触泼洒' },
+  { value: 'VAPOR', label: '蒸气喷洒' },
 ];
 
 export function RegimenPanel({
   doses,
   onChange,
+  activeGroupId,
+  onActiveGroupChange,
+  onAddReagent,
+  expandGroupSignal,
   patientAllergies,
   hasChemicalAllergy,
   scenarioVersion,
@@ -150,13 +162,11 @@ export function RegimenPanel({
   const doseNameBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   type DropIntent =
-    | { type: 'reorder-top'; targetKey: string; edge: 'before' | 'after' }
+    | { type: 'reorder-group'; targetGroupId: number; edge: 'before' | 'after' }
+    | { type: 'merge-groups'; targetGroupId: number }
     | { type: 'reorder-member'; groupId: number; targetDoseId: string; edge: 'before' | 'after' }
     | { type: 'insert-in-group'; targetGroupId: number; targetDoseId?: string; edge?: 'before' | 'after' }
-    | { type: 'merge-dose-to-standalone'; targetDoseId: string }
-    | { type: 'merge-groups'; targetGroupId: number }
-    | { type: 'merge-group-to-standalone'; targetDoseId: string }
-    | { type: 'eject'; targetBlockKey?: string; edge?: 'before' | 'after' };
+    | { type: 'split-to-new-group'; targetGroupId?: number; edge?: 'before' | 'after' };
 
   const [activeDrag, setActiveDrag] = useState<DndDragData | null>(null);
   const [dropIntent, setDropIntent] = useState<DropIntent | null>(null);
@@ -198,6 +208,16 @@ export function RegimenPanel({
     const timer = window.setTimeout(() => setConfirmDeleteId(null), 3000);
     return () => window.clearTimeout(timer);
   }, [confirmDeleteId]);
+
+  useEffect(() => {
+    if (!expandGroupSignal) return;
+    setCollapsedGroupIds((prev) => {
+      if (!prev[expandGroupSignal.groupId]) return prev;
+      const next = { ...prev };
+      delete next[expandGroupSignal.groupId];
+      return next;
+    });
+  }, [expandGroupSignal]);
 
   useEffect(() => {
     if (!confirmOverwriteId) return;
@@ -253,8 +273,10 @@ export function RegimenPanel({
 
   const handleLoadRegimen = (item: SavedRegimen) => {
     const prevDoses = doses.map((d) => ({ ...d }));
+    const prevActiveGroupId = activeGroupId;
     const prevSchemeName = schemeName;
-    onChange(cloneRegimenDoses(item.doses));
+    onChange(ensureDoseGroups(cloneRegimenDoses(item.doses)));
+    onActiveGroupChange(null);
     setSchemeName(item.name);
     if (prevDoses.length > 0 && onNotify) {
       onNotify({
@@ -265,6 +287,7 @@ export function RegimenPanel({
           label: '撤销',
           onAction: () => {
             onChange(prevDoses);
+            onActiveGroupChange(prevActiveGroupId);
             setSchemeName(prevSchemeName);
           },
         },
@@ -275,7 +298,7 @@ export function RegimenPanel({
   };
 
   const handleAppendRegimen = (item: SavedRegimen) => {
-    onChange([...doses, ...cloneRegimenDoses(item.doses)]);
+    onChange([...doses, ...cloneRegimenDosesForAppend(item.doses, doses)]);
     onNotify?.({ type: 'good', text: `已追加「${item.name}」的 ${item.doses.length} 项药品` });
   };
 
@@ -390,10 +413,12 @@ export function RegimenPanel({
         nextList = res.list;
       }
       const prevDoses = doses.map((d) => ({ ...d }));
+      const prevActiveGroupId = activeGroupId;
       const prevSchemeName = schemeName;
       updateSavedList(nextList);
       if (imported.length === 1) {
-        onChange(cloneRegimenDoses(imported[0].doses));
+        onChange(ensureDoseGroups(cloneRegimenDoses(imported[0].doses)));
+        onActiveGroupChange(null);
         setSchemeName(imported[0].name);
       }
       setImportText('');
@@ -407,6 +432,7 @@ export function RegimenPanel({
             label: '撤销',
             onAction: () => {
               onChange(prevDoses);
+              onActiveGroupChange(prevActiveGroupId);
               setSchemeName(prevSchemeName);
             },
           },
@@ -441,12 +467,12 @@ export function RegimenPanel({
     e.target.value = '';
   };
 
-  const addReagent = (def: ReagentDef) => {
-    onChange([...doses, createDefaultDose(def)]);
-  };
-
   const updateDose = (id: string, patch: Partial<DoseEvent>) => {
+    const target = doses.find((d) => d.id === id);
     onChange(doses.map((d) => (d.id === id ? { ...d, ...patch } : d)));
+    if (target?.groupId !== undefined) {
+      onActiveGroupChange(target.groupId);
+    }
   };
 
   const updateGroup = (
@@ -454,38 +480,10 @@ export function RegimenPanel({
     patch: Partial<Pick<DoseEvent, 'method' | 'startTime' | 'ivRate' | 'enabled'>>,
   ) => {
     onChange(doses.map((d) => (d.groupId === groupId ? { ...d, ...patch } : d)));
+    onActiveGroupChange(groupId);
   };
 
-  const assignDoseGroup = (doseId: string, groupId: number | undefined) => {
-    if (groupId === undefined) {
-      onChange(
-        doses.map((d) => {
-          if (d.id !== doseId) return d;
-          const copy = { ...d };
-          delete copy.groupId;
-          return copy;
-        }),
-      );
-      return;
-    }
-
-    const existingMember = doses.find((d) => d.id !== doseId && d.groupId === groupId);
-    onChange(
-      doses.map((d) => {
-        if (d.id !== doseId) return d;
-        if (existingMember) {
-          return {
-            ...d,
-            groupId,
-            method: existingMember.method,
-            startTime: existingMember.startTime,
-            ivRate: existingMember.ivRate,
-          };
-        }
-        return { ...d, groupId };
-      }),
-    );
-  };
+  const groupBlocks = useMemo(() => buildGroupBlocks(doses), [doses]);
 
   interface ContainerGroupSummary {
     groupId: number;
@@ -501,20 +499,13 @@ export function RegimenPanel({
     meta: ContainerMeta;
     overCap: boolean;
     hasIncompatible: boolean;
+    title: string;
   }
 
-  const containerGroupSummaries = useMemo<ContainerGroupSummary[]>(() => {
-    const map = new Map<number, DoseEvent[]>();
-    for (const d of doses) {
-      if (d.groupId !== undefined) {
-        const list = map.get(d.groupId) ?? [];
-        list.push(d);
-        map.set(d.groupId, list);
-      }
-    }
-    return Array.from(map.entries())
-      .sort(([a], [b]) => a - b)
-      .map(([groupId, members]) => {
+  const containerGroupSummaries = useMemo<ContainerGroupSummary[]>(
+    () =>
+      groupBlocks.map((block) => {
+        const members = block.doses;
         const template = members[0];
         const method = template.method;
         const startTime = template.startTime;
@@ -533,7 +524,7 @@ export function RegimenPanel({
           }
         }
         return {
-          groupId,
+          groupId: block.groupId,
           method,
           startTime,
           ivRate,
@@ -546,9 +537,11 @@ export function RegimenPanel({
           meta,
           overCap: meta.maxVolume !== null && totalVol > meta.maxVolume + 1e-6,
           hasIncompatible,
+          title: formatGroupTitle(members, block.groupId, method),
         };
-      });
-  }, [doses]);
+      }),
+    [groupBlocks],
+  );
 
   const containerGroupMap = useMemo(() => {
     const map = new Map<number, ContainerGroupSummary>();
@@ -558,16 +551,11 @@ export function RegimenPanel({
     return map;
   }, [containerGroupSummaries]);
 
-  const ungroupedDoses = useMemo(() => doses.filter((d) => d.groupId === undefined), [doses]);
-
-  const nextNewGroupId = useMemo(() => {
-    const used = new Set(containerGroupSummaries.map((g) => g.groupId));
-    let n = 1;
-    while (used.has(n) && n < 99) n += 1;
-    return n;
-  }, [containerGroupSummaries]);
-
-  const topLevelBlocks = useMemo(() => buildTopLevelBlocks(doses), [doses]);
+  const activeGroup = activeGroupId !== null ? (containerGroupMap.get(activeGroupId) ?? null) : null;
+  const hasMultiDrugGroup = useMemo(
+    () => containerGroupSummaries.some((g) => g.members.length >= 2),
+    [containerGroupSummaries],
+  );
 
   const collisionDetection: CollisionDetection = useCallback((args) => {
     const dragData = args.active.data.current as DndDragData | undefined;
@@ -577,21 +565,17 @@ export function RegimenPanel({
       const dropData = container.data.current as DndDropData | undefined;
       if (!dropData) return false;
       if (dragData.kind === 'group') {
-        if (dropData.kind === 'group') return dropData.groupId !== dragData.groupId;
-        return dropData.kind === 'standalone';
+        return dropData.kind === 'group' && dropData.groupId !== dragData.groupId;
       }
-      if (dropData.kind === 'member' || dropData.kind === 'standalone') {
+      if (dropData.kind === 'member') {
         return dropData.doseId !== dragData.doseId;
       }
-      if (dropData.kind === 'eject') {
-        return dragData.fromGroupId !== undefined;
-      }
-      return true;
+      return dropData.kind === 'group' || dropData.kind === 'eject';
     });
 
     if (args.pointerCoordinates) {
       const hits = pointerWithin({ ...args, droppableContainers: filtered });
-      if (dragData.kind === 'dose' && hits.length > 0) {
+      if (dragData.kind === 'member' && hits.length > 0) {
         const memberHits = hits.filter((h) => {
           const dropData = h.data?.droppableContainer?.data?.current as DndDropData | undefined;
           return dropData?.kind === 'member';
@@ -620,21 +604,16 @@ export function RegimenPanel({
     if (drag.kind === 'group') {
       if (dropData.kind === 'group') {
         if (dropData.groupId === drag.groupId) return null;
-        if (ratio < 0.22) return { type: 'reorder-top', targetKey: `group:${dropData.groupId}`, edge: 'before' };
-        if (ratio > 0.78) return { type: 'reorder-top', targetKey: `group:${dropData.groupId}`, edge: 'after' };
+        if (ratio < 0.22) return { type: 'reorder-group', targetGroupId: dropData.groupId, edge: 'before' };
+        if (ratio > 0.78) return { type: 'reorder-group', targetGroupId: dropData.groupId, edge: 'after' };
         return { type: 'merge-groups', targetGroupId: dropData.groupId };
-      }
-      if (dropData.kind === 'standalone') {
-        if (ratio < 0.25) return { type: 'reorder-top', targetKey: `dose:${dropData.doseId}`, edge: 'before' };
-        if (ratio > 0.75) return { type: 'reorder-top', targetKey: `dose:${dropData.doseId}`, edge: 'after' };
-        return { type: 'merge-group-to-standalone', targetDoseId: dropData.doseId };
       }
       return null;
     }
 
-    // drag.kind === 'dose'
+    // drag.kind === 'member'
     if (dropData.kind === 'eject') {
-      return drag.fromGroupId !== undefined ? { type: 'eject' } : null;
+      return { type: 'split-to-new-group' };
     }
     if (dropData.kind === 'member') {
       if (dropData.doseId === drag.doseId) return null;
@@ -645,26 +624,18 @@ export function RegimenPanel({
       return { type: 'insert-in-group', targetGroupId: dropData.groupId, targetDoseId: dropData.doseId, edge };
     }
     if (dropData.kind === 'group') {
-      if (dropData.groupId === drag.fromGroupId) return null;
-      if (ratio < 0.18 || ratio > 0.82) {
-        const edge: 'before' | 'after' = ratio < 0.18 ? 'before' : 'after';
-        const key = `group:${dropData.groupId}`;
-        return drag.fromGroupId !== undefined
-          ? { type: 'eject', targetBlockKey: key, edge }
-          : { type: 'reorder-top', targetKey: key, edge };
+      if (dropData.groupId === drag.fromGroupId) {
+        if (ratio < 0.14 || ratio > 0.86) {
+          const edge: 'before' | 'after' = ratio < 0.14 ? 'before' : 'after';
+          return { type: 'split-to-new-group', targetGroupId: dropData.groupId, edge };
+        }
+        return null;
+      }
+      if (ratio < 0.2 || ratio > 0.8) {
+        const edge: 'before' | 'after' = ratio < 0.2 ? 'before' : 'after';
+        return { type: 'split-to-new-group', targetGroupId: dropData.groupId, edge };
       }
       return { type: 'insert-in-group', targetGroupId: dropData.groupId };
-    }
-    if (dropData.kind === 'standalone') {
-      if (dropData.doseId === drag.doseId) return null;
-      if (ratio < 0.25 || ratio > 0.75) {
-        const edge: 'before' | 'after' = ratio < 0.25 ? 'before' : 'after';
-        const key = `dose:${dropData.doseId}`;
-        return drag.fromGroupId !== undefined
-          ? { type: 'eject', targetBlockKey: key, edge }
-          : { type: 'reorder-top', targetKey: key, edge };
-      }
-      return { type: 'merge-dose-to-standalone', targetDoseId: dropData.doseId };
     }
     return null;
   };
@@ -714,6 +685,34 @@ export function RegimenPanel({
     setDropIntent(null);
   };
 
+  const applyTransformWithUndo = (
+    result: DndTransformResult,
+    fallbackToast?: string,
+  ) => {
+    if (!result.changed) return;
+    const prevDoses = doses.map((d) => ({ ...d }));
+    const prevActiveGroupId = activeGroupId;
+    onChange(result.next);
+    if (result.focusGroupId !== undefined) {
+      onActiveGroupChange(result.focusGroupId);
+    }
+    const toastText = result.toastText ?? fallbackToast;
+    if (toastText) {
+      onNotify?.({
+        type: 'neutral',
+        text: toastText,
+        durationMs: 12000,
+        action: {
+          label: '撤销',
+          onAction: () => {
+            onChange(prevDoses);
+            onActiveGroupChange(prevActiveGroupId);
+          },
+        },
+      });
+    }
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
     const drag = activeDragRef.current;
     const pointerY = getPointerYForDrag(event.delta.y, event.active.rect.current.translated);
@@ -724,168 +723,76 @@ export function RegimenPanel({
 
     let result: DndTransformResult = { next: doses, changed: false };
     if (drag.kind === 'group') {
-      if (intent.type === 'reorder-top') {
-        result = reorderTopLevelBlock(doses, `group:${drag.groupId}`, intent.targetKey, intent.edge);
+      if (intent.type === 'reorder-group') {
+        result = reorderGroupBlock(doses, drag.groupId, intent.targetGroupId, intent.edge);
       } else if (intent.type === 'merge-groups') {
         result = mergeGroups(doses, drag.groupId, intent.targetGroupId);
-      } else if (intent.type === 'merge-group-to-standalone') {
-        result = mergeGroupWithStandalone(doses, drag.groupId, intent.targetDoseId);
       }
     } else {
-      if (intent.type === 'reorder-top') {
-        result = reorderTopLevelBlock(doses, `dose:${drag.doseId}`, intent.targetKey, intent.edge);
-      } else if (intent.type === 'reorder-member') {
+      if (intent.type === 'reorder-member') {
         result = reorderWithinGroup(doses, intent.groupId, drag.doseId, intent.targetDoseId, intent.edge);
       } else if (intent.type === 'insert-in-group') {
         result = moveDoseToGroup(doses, drag.doseId, intent.targetGroupId, intent.targetDoseId, intent.edge);
-      } else if (intent.type === 'eject') {
-        result = ejectDoseFromGroup(doses, drag.doseId, intent.targetBlockKey, intent.edge);
-      } else if (intent.type === 'merge-dose-to-standalone') {
-        result = mergeDosesIntoNewGroup(doses, drag.doseId, intent.targetDoseId);
+      } else if (intent.type === 'split-to-new-group') {
+        result = splitDoseToNewGroup(doses, drag.doseId, intent.targetGroupId, intent.edge);
       }
     }
 
-    if (!result.changed) return;
-    const prevDoses = doses.map((d) => ({ ...d }));
-    onChange(result.next);
-    if (result.toastText) {
-      onNotify?.({
-        type: 'neutral',
-        text: result.toastText,
-        durationMs: 12000,
-        action: {
-          label: '撤销',
-          onAction: () => {
-            onChange(prevDoses);
-          },
-        },
-      });
-    }
+    applyTransformWithUndo(result);
   };
 
   const getOverlayActionLabel = (): string | null => {
     if (!dropIntent) return null;
-    if (dropIntent.type === 'reorder-top' || dropIntent.type === 'reorder-member') return '调整顺序';
+    if (dropIntent.type === 'reorder-group' || dropIntent.type === 'reorder-member') return '调整顺序';
     if (dropIntent.type === 'insert-in-group') {
       const targetGroup = containerGroupMap.get(dropIntent.targetGroupId);
-      return targetGroup ? `加入 ${targetGroup.meta.groupLabel} #${targetGroup.groupId}` : '加入混合组';
+      return targetGroup ? `加入 ${targetGroup.meta.groupLabel} #${targetGroup.groupId}` : '加入分组';
     }
-    if (dropIntent.type === 'merge-dose-to-standalone') return '合并为新混合组';
     if (dropIntent.type === 'merge-groups') {
       const targetGroup = containerGroupMap.get(dropIntent.targetGroupId);
-      return targetGroup ? `合并至 ${targetGroup.meta.groupLabel} #${targetGroup.groupId}` : '合并混合组';
+      return targetGroup ? `合并至 ${targetGroup.meta.groupLabel} #${targetGroup.groupId}` : '合并分组';
     }
-    if (dropIntent.type === 'merge-group-to-standalone') {
-      const targetDose = doses.find((d) => d.id === dropIntent.targetDoseId);
-      const targetMeta = targetDose ? getContainerMeta(targetDose.method) : null;
-      return targetMeta ? `合并并采用${targetMeta.singleLabel}` : '合并并采用目标方式';
-    }
-    if (dropIntent.type === 'eject') return '移出为独立给药';
+    if (dropIntent.type === 'split-to-new-group') return '拆分为新分组';
     return null;
   };
 
-  const handleMergeUngrouped = () => {
-    if (ungroupedDoses.length < 2) return;
-    const prevDoses = doses.map((d) => ({ ...d }));
-    const template = ungroupedDoses.find((d) => d.enabled && d.volume > 0) ?? ungroupedDoses[0];
-    const gid = nextNewGroupId;
-    const meta = getContainerMeta(template.method);
-    onChange(
-      doses.map((d) =>
-        d.groupId === undefined
-          ? {
-              ...d,
-              groupId: gid,
-              method: template.method,
-              startTime: template.startTime,
-              ivRate: template.ivRate,
-            }
-          : d,
-      ),
-    );
-    onNotify?.({
-      type: 'neutral',
-      text: `已将 ${ungroupedDoses.length} 项药品合并至 ${meta.groupLabel} #${gid}`,
-      durationMs: 12000,
-      action: {
-        label: '撤销',
-        onAction: () => {
-          onChange(prevDoses);
-        },
-      },
-    });
+  const handleMergeAllGroups = () => {
+    applyTransformWithUndo(mergeAllGroups(doses, activeGroupId));
+  };
+
+  const handleSplitAllGroups = () => {
+    applyTransformWithUndo(splitAllGroups(doses));
+  };
+
+  const handleSplitGroup = (groupId: number) => {
+    applyTransformWithUndo(splitGroup(doses, groupId));
+  };
+
+  const handleSplitMember = (doseId: string, fromGroupId: number) => {
+    applyTransformWithUndo(splitDoseToNewGroup(doses, doseId, fromGroupId, 'after'));
   };
 
   const duplicateGroup = (groupId: number) => {
     const members = doses.filter((d) => d.groupId === groupId);
     if (members.length === 0) return;
     const prevDoses = doses.map((d) => ({ ...d }));
-    const newGid = nextNewGroupId;
+    const prevActiveGroupId = activeGroupId;
+    const newGid = getNextGroupId(doses);
     const clones = cloneRegimenDoses(members).map((d) => ({ ...d, groupId: newGid }));
     const lastIdx = doses.reduce((acc, d, idx) => (d.groupId === groupId ? idx : acc), -1);
     const next = [...doses.slice(0, lastIdx + 1), ...clones, ...doses.slice(lastIdx + 1)];
+    const sourceTitle = formatGroupTitle(members, groupId, members[0].method);
     onChange(next);
-    const meta = getContainerMeta(members[0].method);
+    onActiveGroupChange(newGid);
     onNotify?.({
       type: 'neutral',
-      text: `已复制 ${meta.groupLabel} #${groupId} 为 #${newGid}`,
+      text: `已复制 ${sourceTitle}`,
       durationMs: 12000,
       action: {
         label: '撤销',
         onAction: () => {
           onChange(prevDoses);
-        },
-      },
-    });
-  };
-
-  const dissolveGroup = (groupId: number) => {
-    const members = doses.filter((d) => d.groupId === groupId);
-    if (members.length === 0) return;
-    const prevDoses = doses.map((d) => ({ ...d }));
-    const meta = getContainerMeta(members[0].method);
-    onChange(
-      doses.map((d) => {
-        if (d.groupId !== groupId) return d;
-        const copy = { ...d };
-        delete copy.groupId;
-        return copy;
-      }),
-    );
-    onNotify?.({
-      type: 'neutral',
-      text: `已拆分 ${meta.groupLabel} #${groupId}`,
-      durationMs: 12000,
-      action: {
-        label: '撤销',
-        onAction: () => {
-          onChange(prevDoses);
-        },
-      },
-    });
-  };
-
-  const dissolveAllGroups = () => {
-    const affected = doses.filter((d) => d.groupId !== undefined);
-    if (affected.length === 0) return;
-    const groupCount = new Set(affected.map((d) => d.groupId)).size;
-    const prevDoses = doses.map((d) => ({ ...d }));
-    onChange(
-      doses.map((d) => {
-        if (d.groupId === undefined) return d;
-        const copy = { ...d };
-        delete copy.groupId;
-        return copy;
-      }),
-    );
-    onNotify?.({
-      type: 'neutral',
-      text: `已拆分全部 ${groupCount} 个混合组`,
-      durationMs: 12000,
-      action: {
-        label: '撤销',
-        onAction: () => {
-          onChange(prevDoses);
+          onActiveGroupChange(prevActiveGroupId);
         },
       },
     });
@@ -895,16 +802,21 @@ export function RegimenPanel({
     const members = doses.filter((d) => d.groupId === groupId);
     if (members.length === 0) return;
     const prevDoses = doses.map((d) => ({ ...d }));
-    const meta = getContainerMeta(members[0].method);
+    const prevActiveGroupId = activeGroupId;
+    const title = formatGroupTitle(members, groupId, members[0].method);
     onChange(doses.filter((d) => d.groupId !== groupId));
+    if (activeGroupId === groupId) {
+      onActiveGroupChange(null);
+    }
     onNotify?.({
       type: 'neutral',
-      text: `已删除 ${meta.groupLabel} #${groupId}`,
+      text: `已删除 ${title}`,
       durationMs: 12000,
       action: {
         label: '撤销',
         onAction: () => {
           onChange(prevDoses);
+          onActiveGroupChange(prevActiveGroupId);
         },
       },
     });
@@ -914,8 +826,22 @@ export function RegimenPanel({
     const target = doses.find((d) => d.id === id);
     if (!target) return;
     const prevDoses = doses.map((d) => ({ ...d }));
+    const prevActiveGroupId = activeGroupId;
     const label = REAGENTS[target.reagentId]?.zhName ?? target.reagentId;
-    onChange(doses.filter((d) => d.id !== id));
+    const remainingDoses = doses.filter((d) => d.id !== id);
+    onChange(remainingDoses);
+
+    if (target.groupId !== undefined) {
+      const remainingInGroup = remainingDoses.filter((d) => d.groupId === target.groupId).length;
+      if (remainingInGroup === 0) {
+        if (activeGroupId === target.groupId) {
+          onActiveGroupChange(null);
+        }
+      } else {
+        onActiveGroupChange(target.groupId);
+      }
+    }
+
     onNotify?.({
       type: 'neutral',
       text: `已移除「${label}」`,
@@ -924,6 +850,7 @@ export function RegimenPanel({
         label: '撤销',
         onAction: () => {
           onChange(prevDoses);
+          onActiveGroupChange(prevActiveGroupId);
         },
       },
     });
@@ -932,8 +859,10 @@ export function RegimenPanel({
   const handleClearDoses = () => {
     if (doses.length === 0) return;
     const prevDoses = doses.map((d) => ({ ...d }));
+    const prevActiveGroupId = activeGroupId;
     const prevSchemeName = schemeName;
     onChange([]);
+    onActiveGroupChange(null);
     setSchemeName('');
     onNotify?.({
       type: 'danger',
@@ -943,6 +872,7 @@ export function RegimenPanel({
         label: '撤销',
         onAction: () => {
           onChange(prevDoses);
+          onActiveGroupChange(prevActiveGroupId);
           setSchemeName(prevSchemeName);
         },
       },
@@ -1042,19 +972,19 @@ export function RegimenPanel({
       if (g.hasIncompatible) {
         warnings.push({
           level: 'danger',
-          text: `${g.meta.groupLabel} #${g.groupId} 配伍禁忌：彭斯莱特不可与肾上腺素或阿托品混合，将立即爆炸。`,
+          text: `${g.title} 配伍禁忌：彭斯莱特不可与肾上腺素或阿托品混合，将立即爆炸。`,
         });
       }
       if (g.overCap && g.meta.maxVolume !== null) {
         if (!g.meta.softCap) {
           warnings.push({
             level: 'warn',
-            text: `${g.meta.groupLabel} #${g.groupId} 超出容量上限：共 ${Number(g.totalVol.toFixed(2))}u，超过${g.meta.singleLabel} ${g.meta.maxVolume}u 上限。`,
+            text: `${g.title} 超出容量上限：共 ${Number(g.totalVol.toFixed(2))}u，超过${g.meta.singleLabel} ${g.meta.maxVolume}u 上限。`,
           });
         } else {
           warnings.push({
             level: 'info',
-            text: `${g.meta.groupLabel} #${g.groupId} 共 ${Number(g.totalVol.toFixed(2))}u，${
+            text: `${g.title} 共 ${Number(g.totalVol.toFixed(2))}u，${
               g.method === 'IV_DRIP'
                 ? '超出 200u 血袋容量，需中途更换容器。'
                 : '超出标准针管 15u 容量，需使用大针管或注射枪。'
@@ -1547,7 +1477,7 @@ export function RegimenPanel({
                   key={id}
                   type="button"
                   className="quick-chip"
-                  onClick={() => addReagent(r)}
+                  onClick={() => onAddReagent(r)}
                   onMouseEnter={(e) => showHoverTooltip(r, e.currentTarget)}
                   onMouseLeave={() => setHoveredInfo(null)}
                   onFocus={(e) => showHoverTooltip(r, e.currentTarget)}
@@ -1561,36 +1491,59 @@ export function RegimenPanel({
           </div>
         </div>
 
-        {(ungroupedDoses.length >= 2 || containerGroupSummaries.length > 0) && (
-          <div className="sub-box" style={{ gap: 6, padding: '7px 8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
-              <span className="control-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <Layers size={12} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-                <span>混合给药</span>
-              </span>
-              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                {ungroupedDoses.length >= 2 && (
+        {doses.length > 0 && (
+          <div className="sub-box regimen-group-bar" data-preserve-active-group="true">
+            <div className="regimen-group-bar-row">
+              {activeGroup ? (
+                <>
+                  <span className="regimen-active-status" title={`当前活动分组：${activeGroup.title}`}>
+                    <span className="active-group-dot" aria-hidden="true" />
+                    <span className="regimen-active-status-text">当前分组：{activeGroup.title}</span>
+                  </span>
                   <button
                     type="button"
                     className="btn btn-sm"
-                    title="将当前未分组药品合并至同一混合组"
-                    onClick={handleMergeUngrouped}
+                    title="取消选中当前组，下次添加药品将自动新建分组"
+                    onClick={() => onActiveGroupChange(null)}
                   >
-                    合并未分组药物
+                    新建分组
                   </button>
-                )}
-                {containerGroupSummaries.length > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    title="将全部混合组拆分为独立给药"
-                    onClick={dissolveAllGroups}
-                  >
-                    全部拆分
-                  </button>
-                )}
-              </div>
+                </>
+              ) : (
+                <span className="control-label">当前未选分组，下次添加将新建分组</span>
+              )}
             </div>
+
+            {(groupBlocks.length >= 2 || hasMultiDrugGroup) && (
+              <div className="regimen-group-bar-row">
+                <span className="control-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <Layers size={12} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                  <span>分组操作</span>
+                </span>
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                  {groupBlocks.length >= 2 && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      title={activeGroup ? '将全部分组合并至当前活动组' : '将全部分组合并至首个分组'}
+                      onClick={handleMergeAllGroups}
+                    >
+                      全部合并
+                    </button>
+                  )}
+                  {hasMultiDrugGroup && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      title="将全部混合分组拆分为单项给药"
+                      onClick={handleSplitAllGroups}
+                    >
+                      全部拆分
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -1816,232 +1769,302 @@ export function RegimenPanel({
               onDragEnd={handleDragEnd}
               onDragCancel={clearDragState}
             >
-              {topLevelBlocks.map((block) => {
-                if (block.kind === 'group') {
-                  const g = containerGroupMap.get(block.groupId);
-                  if (!g) return null;
+              {groupBlocks.map((block) => {
+                const g = containerGroupMap.get(block.groupId);
+                if (!g) return null;
 
-                  const isGroupCollapsed = Boolean(collapsedGroupIds[g.groupId]);
-                  const capStatusClass = g.hasIncompatible
-                    ? 'danger'
-                    : g.overCap
-                      ? g.meta.softCap
-                        ? 'info'
-                        : 'warn'
-                      : 'good';
-                  const sharedChannelRate =
-                    g.method === 'PATCH'
-                      ? PATCH_TRANSFER_PER_TICK
-                      : g.method === 'IV_DRIP'
-                        ? Math.max(0.5, g.ivRate)
-                        : null;
-                  const memberNamesSummary = g.members
-                    .map((m) => REAGENTS[m.reagentId]?.zhName ?? m.reagentId)
-                    .join(' + ');
+                const isSingleDrug = g.members.length === 1;
+                const isActive = activeGroupId === g.groupId;
+                const isGroupCollapsed = Boolean(collapsedGroupIds[g.groupId]);
+                const capStatusClass = g.hasIncompatible
+                  ? 'danger'
+                  : g.overCap
+                    ? g.meta.softCap
+                      ? 'info'
+                      : 'warn'
+                    : 'good';
+                const sharedChannelRate =
+                  g.method === 'PATCH'
+                    ? PATCH_TRANSFER_PER_TICK
+                    : g.method === 'IV_DRIP'
+                      ? Math.max(0.5, g.ivRate)
+                      : null;
+                const memberNamesSummary = g.members
+                  .map((m) => REAGENTS[m.reagentId]?.zhName ?? m.reagentId)
+                  .join(' + ');
 
-                  const isGroupMergeTarget =
-                    (dropIntent?.type === 'merge-groups' && dropIntent.targetGroupId === g.groupId) ||
-                    (dropIntent?.type === 'insert-in-group' &&
-                      dropIntent.targetGroupId === g.groupId &&
-                      !dropIntent.targetDoseId);
-                  const isGroupInsertBefore =
-                    ((dropIntent?.type === 'reorder-top' && dropIntent.targetKey === block.key) ||
-                      (dropIntent?.type === 'eject' && dropIntent.targetBlockKey === block.key)) &&
-                    dropIntent.edge === 'before';
-                  const isGroupInsertAfter =
-                    ((dropIntent?.type === 'reorder-top' && dropIntent.targetKey === block.key) ||
-                      (dropIntent?.type === 'eject' && dropIntent.targetBlockKey === block.key)) &&
-                    dropIntent.edge === 'after';
+                const isGroupMergeTarget =
+                  (dropIntent?.type === 'merge-groups' && dropIntent.targetGroupId === g.groupId) ||
+                  (dropIntent?.type === 'insert-in-group' &&
+                    dropIntent.targetGroupId === g.groupId &&
+                    !dropIntent.targetDoseId);
+                const isGroupInsertBefore =
+                  ((dropIntent?.type === 'reorder-group' && dropIntent.targetGroupId === g.groupId) ||
+                    (dropIntent?.type === 'split-to-new-group' && dropIntent.targetGroupId === g.groupId)) &&
+                  dropIntent.edge === 'before';
+                const isGroupInsertAfter =
+                  ((dropIntent?.type === 'reorder-group' && dropIntent.targetGroupId === g.groupId) ||
+                    (dropIntent?.type === 'split-to-new-group' && dropIntent.targetGroupId === g.groupId)) &&
+                  dropIntent.edge === 'after';
 
-                  return (
-                    <DraggableDroppableBlock
-                      key={block.key}
-                      dragId={`drag:${block.key}`}
-                      dropId={`drop:${block.key}`}
-                      dragData={{ kind: 'group', groupId: g.groupId }}
-                      dropData={{ kind: 'group', groupId: g.groupId }}
-                      className={`dose-group-card${!g.someEnabled ? ' disabled' : ''}${g.hasIncompatible ? ' has-danger' : ''}${isGroupMergeTarget ? ' dnd-merge-target' : ''}${isGroupInsertBefore ? ' dnd-insert-before' : ''}${isGroupInsertAfter ? ' dnd-insert-after' : ''}`}
-                    >
-                      {(groupHandle) => (
-                        <>
-                          <div className="dose-group-header">
-                            <div className="dose-group-head">
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, flex: 1 }}>
-                                <button
-                                  ref={groupHandle.setActivatorNodeRef}
-                                  type="button"
-                                  className="dnd-handle"
-                                  title="拖动调整顺序或叠放合并混合组"
-                                  aria-label={`拖动 ${g.meta.groupLabel} #${g.groupId}`}
-                                  {...groupHandle.attributes}
-                                  {...groupHandle.listeners}
-                                >
-                                  <GripVertical size={12} aria-hidden="true" />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn btn-icon"
-                                  style={{ width: 22, height: 22 }}
-                                  title={isGroupCollapsed ? '展开混合组' : '收起混合组'}
-                                  aria-label={isGroupCollapsed ? '展开混合组' : '收起混合组'}
-                                  aria-expanded={!isGroupCollapsed}
-                                  onClick={() =>
-                                    setCollapsedGroupIds((prev) => ({
-                                      ...prev,
-                                      [g.groupId]: !prev[g.groupId],
-                                    }))
-                                  }
-                                >
-                                  {isGroupCollapsed ? (
-                                    <ChevronRight size={12} aria-hidden="true" />
-                                  ) : (
-                                    <ChevronDown size={12} aria-hidden="true" />
-                                  )}
-                                </button>
-                                <input
-                                  ref={(el) => {
-                                    if (el) el.indeterminate = g.someEnabled && !g.allEnabled;
-                                  }}
-                                  type="checkbox"
-                                  checked={g.allEnabled}
-                                  aria-label={`启用 ${g.meta.groupLabel} #${g.groupId}`}
-                                  onChange={(e) => updateGroup(g.groupId, { enabled: e.target.checked })}
-                                />
-                                <span className="dose-group-title">
-                                  {g.meta.groupLabel} #{g.groupId}
-                                </span>
-                              </div>
-                              <span className={`tag-chip mono dose-group-cap ${capStatusClass}`}>
-                                {formatGroupCapBadge(g)}
+                const singleMember = isSingleDrug ? g.members[0] : null;
+                const singleDef = singleMember ? REAGENTS[singleMember.reagentId] : undefined;
+
+                return (
+                  <DraggableDroppableBlock
+                    key={block.key}
+                    dragId={`drag:${block.key}`}
+                    dropId={`drop:${block.key}`}
+                    dragData={{ kind: 'group', groupId: g.groupId }}
+                    dropData={{ kind: 'group', groupId: g.groupId }}
+                    className={`dose-group-card${isActive ? ' is-active' : ''}${!g.someEnabled ? ' disabled' : ''}${g.hasIncompatible ? ' has-danger' : ''}${isGroupMergeTarget ? ' dnd-merge-target' : ''}${isGroupInsertBefore ? ' dnd-insert-before' : ''}${isGroupInsertAfter ? ' dnd-insert-after' : ''}`}
+                    onClick={(e) => {
+                      if (!(e.target as HTMLElement).closest('[data-no-activate]')) {
+                        onActiveGroupChange(g.groupId);
+                      }
+                    }}
+                  >
+                    {(groupHandle) => (
+                      <>
+                        <div className="dose-group-header">
+                          <div className="dose-group-head">
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, flex: 1 }}>
+                              <button
+                                ref={groupHandle.setActivatorNodeRef}
+                                type="button"
+                                className="dnd-handle"
+                                data-no-activate="true"
+                                title="拖动调整顺序或叠放合并分组"
+                                aria-label={`拖动 ${g.title}`}
+                                {...groupHandle.attributes}
+                                {...groupHandle.listeners}
+                              >
+                                <GripVertical size={12} aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-icon"
+                                style={{ width: 22, height: 22 }}
+                                data-no-activate="true"
+                                title={isGroupCollapsed ? '展开分组' : '收起分组'}
+                                aria-label={isGroupCollapsed ? '展开分组' : '收起分组'}
+                                aria-expanded={!isGroupCollapsed}
+                                onClick={() =>
+                                  setCollapsedGroupIds((prev) => ({
+                                    ...prev,
+                                    [g.groupId]: !prev[g.groupId],
+                                  }))
+                                }
+                              >
+                                {isGroupCollapsed ? (
+                                  <ChevronRight size={12} aria-hidden="true" />
+                                ) : (
+                                  <ChevronDown size={12} aria-hidden="true" />
+                                )}
+                              </button>
+                              <input
+                                ref={(el) => {
+                                  if (el) el.indeterminate = g.someEnabled && !g.allEnabled;
+                                }}
+                                type="checkbox"
+                                checked={g.allEnabled}
+                                aria-label={`启用 ${g.title}`}
+                                onChange={(e) => updateGroup(g.groupId, { enabled: e.target.checked })}
+                              />
+                              <span className="dose-group-title" title={g.title}>
+                                {g.title}
                               </span>
+                              {isActive && <span className="dose-group-active-pill">当前</span>}
                             </div>
-                            <div className="dose-group-actions">
-                              <button
-                                type="button"
-                                className="btn btn-primary dose-group-action-btn"
-                                title="向此组添加药品"
-                                onClick={() => onOpenReagentLibrary(g.groupId)}
-                              >
-                                <Plus size={11} aria-hidden="true" />
-                                加药
-                              </button>
+                            <span className={`tag-chip mono dose-group-cap ${capStatusClass}`}>
+                              {formatGroupCapBadge(g)}
+                            </span>
+                          </div>
+                          <div className="dose-group-actions">
+                            <button
+                              type="button"
+                              className="btn btn-primary dose-group-action-btn"
+                              title="向此组添加药品"
+                              onClick={() => onOpenReagentLibrary(g.groupId)}
+                            >
+                              <Plus size={11} aria-hidden="true" />
+                              加药
+                            </button>
+                            <button
+                              type="button"
+                              className="btn dose-group-action-btn"
+                              title="复制此组"
+                              onClick={() => duplicateGroup(g.groupId)}
+                            >
+                              <Copy size={11} aria-hidden="true" />
+                              复制
+                            </button>
+                            {!isSingleDrug && (
                               <button
                                 type="button"
                                 className="btn dose-group-action-btn"
-                                title="复制此组"
-                                onClick={() => duplicateGroup(g.groupId)}
-                              >
-                                <Copy size={11} aria-hidden="true" />
-                                复制
-                              </button>
-                              <button
-                                type="button"
-                                className="btn dose-group-action-btn"
+                                data-no-activate="true"
                                 title="拆分此组"
-                                onClick={() => dissolveGroup(g.groupId)}
+                                onClick={() => handleSplitGroup(g.groupId)}
                               >
                                 <Unlink2 size={11} aria-hidden="true" />
                                 拆分
                               </button>
-                              <button
-                                type="button"
-                                className="btn btn-danger dose-group-action-btn"
-                                style={{ marginLeft: 'auto' }}
-                                title="删除此组"
-                                aria-label="删除此组"
-                                onClick={() => removeGroup(g.groupId)}
-                              >
-                                <Trash2 size={11} aria-hidden="true" />
-                                删除
-                              </button>
-                            </div>
+                            )}
+                            <button
+                              type="button"
+                              className="btn btn-danger dose-group-action-btn"
+                              style={{ marginLeft: 'auto' }}
+                              data-no-activate="true"
+                              title="删除此组"
+                              aria-label="删除此组"
+                              onClick={() => removeGroup(g.groupId)}
+                            >
+                              <Trash2 size={11} aria-hidden="true" />
+                              删除
+                            </button>
                           </div>
+                        </div>
 
-                          {isGroupCollapsed ? (
-                            <div className="dose-sub mono dose-group-collapsed-summary">
-                              {g.activeCount}/{g.members.length}药 · {Number(g.totalVol.toFixed(1))}u · t={g.startTime}s
-                              {g.method === 'IV_DRIP' ? ` · ${g.ivRate}u/t` : ''} · {memberNamesSummary}
-                            </div>
-                          ) : (
-                            <>
-                              <div className="dose-group-controls">
-                                <div className="grid-2">
-                                  <div>
-                                    <div className="control-label" style={{ marginBottom: 3 }}>
-                                      给药方式
-                                    </div>
-                                    <select
-                                      className="ui-select"
-                                      style={{ width: '100%' }}
-                                      value={g.method}
-                                      onChange={(e) =>
-                                        updateGroup(g.groupId, { method: e.target.value as DeliveryMethod })
-                                      }
-                                    >
-                                      {DELIVERY_OPTIONS.map((opt) => (
-                                        <option key={opt.value} value={opt.value}>
-                                          {opt.label}
-                                        </option>
-                                      ))}
-                                    </select>
+                        {isGroupCollapsed ? (
+                          <div className="dose-sub mono dose-group-collapsed-summary">
+                            {isSingleDrug && singleMember ? (
+                              <>
+                                {singleMember.volume}u · t={g.startTime}s
+                                {g.method === 'IV_DRIP' ? ` · ${g.ivRate}u/t` : ''} · 纯度{' '}
+                                {Math.round(singleMember.purity * 100)}%
+                              </>
+                            ) : (
+                              <>
+                                {g.activeCount}/{g.members.length}药 · {Number(g.totalVol.toFixed(1))}u · t={g.startTime}s
+                                {g.method === 'IV_DRIP' ? ` · ${g.ivRate}u/t` : ''} · {memberNamesSummary}
+                              </>
+                            )}
+                          </div>
+                        ) : (
+                          <>
+                            <div className="dose-group-controls">
+                              <div className="grid-2">
+                                <div>
+                                  <div className="control-label" style={{ marginBottom: 3 }}>
+                                    给药方式
                                   </div>
-                                  <div>
-                                    <div className="control-label" style={{ marginBottom: 3 }}>
-                                      给药时间 (s)
-                                    </div>
-                                    <NumericInput
-                                      className="ui-input mono"
-                                      style={{ width: '100%' }}
-                                      min={0}
-                                      max={MAX_DURATION_SECONDS}
-                                      step={2}
-                                      integer
-                                      fallback={0}
-                                      value={g.startTime}
-                                      onCommit={(v) => updateGroup(g.groupId, { startTime: v })}
-                                    />
-                                  </div>
+                                  <select
+                                    className="ui-select"
+                                    style={{ width: '100%' }}
+                                    value={g.method}
+                                    onChange={(e) =>
+                                      updateGroup(g.groupId, { method: e.target.value as DeliveryMethod })
+                                    }
+                                  >
+                                    {DELIVERY_OPTIONS.map((opt) => (
+                                      <option key={opt.value} value={opt.value}>
+                                        {opt.label}
+                                      </option>
+                                    ))}
+                                  </select>
                                 </div>
-
-                                {g.method === 'IV_DRIP' && (
-                                  <div className="dose-group-iv-row">
-                                    <span className="control-label" style={{ whiteSpace: 'nowrap' }}>
-                                      总滴速 (u/t)
-                                    </span>
-                                    <NumericInput
-                                      className="ui-input mono"
-                                      style={{ width: 78 }}
-                                      min={0.5}
-                                      max={20}
-                                      step={0.5}
-                                      fallback={1}
-                                      value={g.ivRate}
-                                      onCommit={(v) => updateGroup(g.groupId, { ivRate: v })}
-                                    />
-                                    <span className="dose-group-hint">按余量比例分配</span>
+                                <div>
+                                  <div className="control-label" style={{ marginBottom: 3 }}>
+                                    给药时间 (s)
                                   </div>
-                                )}
-
-                                {g.method === 'PATCH' && (
-                                  <div className="dose-group-hint">
-                                    总速率 {PATCH_TRANSFER_PER_TICK}u/t，按余量比例缓释
-                                  </div>
-                                )}
-
-                                {g.hasIncompatible && (
-                                  <div className="dose-group-alert danger">
-                                    配伍禁忌：彭斯莱特不可与肾上腺素或阿托品混合，将立即爆炸
-                                  </div>
-                                )}
-                                {g.overCap && (
-                                  <div className={`dose-group-alert ${g.meta.softCap ? 'info' : 'warn'}`}>
-                                    {formatGroupCapAlert(g)}
-                                  </div>
-                                )}
+                                  <NumericInput
+                                    className="ui-input mono"
+                                    style={{ width: '100%' }}
+                                    min={0}
+                                    max={MAX_DURATION_SECONDS}
+                                    step={2}
+                                    integer
+                                    fallback={0}
+                                    value={g.startTime}
+                                    onCommit={(v) => updateGroup(g.groupId, { startTime: v })}
+                                  />
+                                </div>
                               </div>
 
-                              <div className="dose-group-members">
-                                {g.members.map((member) => {
+                              {g.method === 'IV_DRIP' && (
+                                <div className="dose-group-iv-row">
+                                  <span className="control-label" style={{ whiteSpace: 'nowrap' }}>
+                                    总滴速 (u/t)
+                                  </span>
+                                  <NumericInput
+                                    className="ui-input mono"
+                                    style={{ width: 78 }}
+                                    min={0.5}
+                                    max={20}
+                                    step={0.5}
+                                    fallback={1}
+                                    value={g.ivRate}
+                                    onCommit={(v) => updateGroup(g.groupId, { ivRate: v })}
+                                  />
+                                  {!isSingleDrug && <span className="dose-group-hint">按余量比例分配</span>}
+                                </div>
+                              )}
+
+                              {g.method === 'PATCH' && (
+                                <div className="dose-group-hint">
+                                  {isSingleDrug
+                                    ? `缓释速率 ${PATCH_TRANSFER_PER_TICK}u/t`
+                                    : `总速率 ${PATCH_TRANSFER_PER_TICK}u/t，按余量比例缓释`}
+                                </div>
+                              )}
+
+                              {g.hasIncompatible && (
+                                <div className="dose-group-alert danger">
+                                  配伍禁忌：彭斯莱特不可与肾上腺素或阿托品混合，将立即爆炸
+                                </div>
+                              )}
+                              {g.overCap && (
+                                <div className={`dose-group-alert ${g.meta.softCap ? 'info' : 'warn'}`}>
+                                  {formatGroupCapAlert(g)}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="dose-group-members">
+                              {isSingleDrug && singleMember && singleDef ? (
+                                (() => {
+                                  const hitsExtremeAllergy = patientAllergySet.has(singleMember.reagentId);
+                                  const hitsChemicalAllergy =
+                                    hasChemicalAllergy && isChemicalAllergyTrigger(singleDef);
+                                  const isAllergyHit =
+                                    singleMember.enabled && (hitsExtremeAllergy || hitsChemicalAllergy);
+                                  return (
+                                    <div
+                                      className={`dose-group-member${singleMember.enabled ? '' : ' disabled'}${isAllergyHit ? ' allergy-hit' : ''}`}
+                                    >
+                                      <div className="dose-head">
+                                        <div className="dose-name" style={{ flex: 1 }}>
+                                          {renderDoseNameButton(
+                                            singleMember,
+                                            singleDef,
+                                            hitsExtremeAllergy,
+                                            hitsChemicalAllergy,
+                                            true,
+                                          )}
+                                        </div>
+                                        {onInspectReagent && (
+                                          <button
+                                            type="button"
+                                            className="btn btn-icon"
+                                            style={{ width: 22, height: 22, flexShrink: 0 }}
+                                            data-no-activate="true"
+                                            title="在药品图鉴中查看详参"
+                                            aria-label="在药品图鉴中查看详参"
+                                            onClick={() => onInspectReagent(singleDef)}
+                                          >
+                                            <BookOpen size={12} aria-hidden="true" />
+                                          </button>
+                                        )}
+                                      </div>
+                                      {renderDoseVolumeBlock(singleMember)}
+                                      {renderDosePurityBlock(singleMember, singleDef)}
+                                      {renderSeiverTempField(singleMember)}
+                                    </div>
+                                  );
+                                })()
+                              ) : (
+                                g.members.map((member) => {
                                   const def = REAGENTS[member.reagentId];
                                   if (!def) return null;
                                   const isMemberCollapsed = Boolean(collapsedIds[member.id]);
@@ -2066,7 +2089,7 @@ export function RegimenPanel({
                                       key={member.id}
                                       dragId={`drag:dose:${member.id}`}
                                       dropId={`drop:member:${member.id}`}
-                                      dragData={{ kind: 'dose', doseId: member.id, fromGroupId: g.groupId }}
+                                      dragData={{ kind: 'member', doseId: member.id, fromGroupId: g.groupId }}
                                       dropData={{ kind: 'member', doseId: member.id, groupId: g.groupId }}
                                       className={`dose-group-member${member.enabled ? '' : ' disabled'}${isAllergyHit ? ' allergy-hit' : ''}${isMemberInsertBefore ? ' dnd-insert-before' : ''}${isMemberInsertAfter ? ' dnd-insert-after' : ''}`}
                                     >
@@ -2087,7 +2110,8 @@ export function RegimenPanel({
                                                 type="button"
                                                 className="dnd-handle"
                                                 style={{ width: 16, height: 20 }}
-                                                title="拖动排序、跨组移动或移出此组"
+                                                data-no-activate="true"
+                                                title="拖动排序、跨组移动或拆分为新分组"
                                                 aria-label={`拖动 ${def.zhName}`}
                                                 {...memberHandle.attributes}
                                                 {...memberHandle.listeners}
@@ -2098,6 +2122,7 @@ export function RegimenPanel({
                                                 type="button"
                                                 className="btn btn-icon"
                                                 style={{ width: 20, height: 20 }}
+                                                data-no-activate="true"
                                                 title={isMemberCollapsed ? '展开单药参数' : '收起单药参数'}
                                                 aria-label={isMemberCollapsed ? '展开单药参数' : '收起单药参数'}
                                                 aria-expanded={!isMemberCollapsed}
@@ -2144,9 +2169,10 @@ export function RegimenPanel({
                                                 type="button"
                                                 className="btn btn-icon"
                                                 style={{ width: 22, height: 22 }}
-                                                title="移出此组"
-                                                aria-label="移出此组"
-                                                onClick={() => assignDoseGroup(member.id, undefined)}
+                                                data-no-activate="true"
+                                                title="拆分为新分组"
+                                                aria-label="拆分为新分组"
+                                                onClick={() => handleSplitMember(member.id, g.groupId)}
                                               >
                                                 <ArrowUpRight size={11} aria-hidden="true" />
                                               </button>
@@ -2154,6 +2180,7 @@ export function RegimenPanel({
                                                 type="button"
                                                 className="btn btn-icon btn-danger"
                                                 style={{ width: 22, height: 22 }}
+                                                data-no-activate="true"
                                                 title="移除"
                                                 aria-label="移除"
                                                 onClick={() => removeDose(member.id)}
@@ -2179,213 +2206,9 @@ export function RegimenPanel({
                                       )}
                                     </DraggableDroppableMember>
                                   );
-                                })}
-                              </div>
-                            </>
-                          )}
-                        </>
-                      )}
-                    </DraggableDroppableBlock>
-                  );
-                }
-
-                const dose = block.dose;
-                const def = REAGENTS[dose.reagentId];
-                if (!def) return null;
-                const isCollapsed = Boolean(collapsedIds[dose.id]);
-                const methodShort = DELIVERY_OPTIONS.find((m) => m.value === dose.method)?.short ?? dose.method;
-                const hitsExtremeAllergy = patientAllergySet.has(dose.reagentId);
-                const hitsChemicalAllergy = hasChemicalAllergy && isChemicalAllergyTrigger(def);
-                const isAllergyHit = dose.enabled && (hitsExtremeAllergy || hitsChemicalAllergy);
-
-                const isStandaloneMergeTarget =
-                  (dropIntent?.type === 'merge-dose-to-standalone' ||
-                    dropIntent?.type === 'merge-group-to-standalone') &&
-                  dropIntent.targetDoseId === dose.id;
-                const isStandaloneInsertBefore =
-                  ((dropIntent?.type === 'reorder-top' && dropIntent.targetKey === block.key) ||
-                    (dropIntent?.type === 'eject' && dropIntent.targetBlockKey === block.key)) &&
-                  dropIntent.edge === 'before';
-                const isStandaloneInsertAfter =
-                  ((dropIntent?.type === 'reorder-top' && dropIntent.targetKey === block.key) ||
-                    (dropIntent?.type === 'eject' && dropIntent.targetBlockKey === block.key)) &&
-                  dropIntent.edge === 'after';
-
-                return (
-                  <DraggableDroppableBlock
-                    key={block.key}
-                    dragId={`drag:${block.key}`}
-                    dropId={`drop:standalone:${dose.id}`}
-                    dragData={{ kind: 'dose', doseId: dose.id }}
-                    dropData={{ kind: 'standalone', doseId: dose.id }}
-                    className={`dose-card ${dose.enabled ? '' : 'disabled'}${isAllergyHit ? ' allergy-hit' : ''}${isStandaloneMergeTarget ? ' dnd-merge-target' : ''}${isStandaloneInsertBefore ? ' dnd-insert-before' : ''}${isStandaloneInsertAfter ? ' dnd-insert-after' : ''}`}
-                  >
-                    {(cardHandle) => (
-                      <>
-                        <div className="dose-head">
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, flex: 1 }}>
-                            <button
-                              ref={cardHandle.setActivatorNodeRef}
-                              type="button"
-                              className="dnd-handle"
-                              title="拖动排序、加入混合组或叠放新建混合组"
-                              aria-label={`拖动 ${def.zhName}`}
-                              {...cardHandle.attributes}
-                              {...cardHandle.listeners}
-                            >
-                              <GripVertical size={12} aria-hidden="true" />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-icon"
-                              style={{ width: 22, height: 22 }}
-                              title={isCollapsed ? '展开参数' : '收起参数'}
-                              aria-label={isCollapsed ? '展开参数' : '收起参数'}
-                              aria-expanded={!isCollapsed}
-                              onClick={() =>
-                                setCollapsedIds((prev) => ({
-                                  ...prev,
-                                  [dose.id]: !prev[dose.id],
-                                }))
-                              }
-                            >
-                              {isCollapsed ? (
-                                <ChevronRight size={12} aria-hidden="true" />
-                              ) : (
-                                <ChevronDown size={12} aria-hidden="true" />
+                                })
                               )}
-                            </button>
-                            <div className="dose-name" style={{ flex: 1 }}>
-                              <input
-                                type="checkbox"
-                                checked={dose.enabled}
-                                aria-label={`启用 ${def.zhName}`}
-                                onChange={(e) => updateDose(dose.id, { enabled: e.target.checked })}
-                              />
-                              {renderDoseNameButton(dose, def, hitsExtremeAllergy, hitsChemicalAllergy)}
                             </div>
-                          </div>
-                          <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-                            {onInspectReagent && (
-                              <button
-                                type="button"
-                                className="btn btn-icon"
-                                title="在药品图鉴中查看详参"
-                                aria-label="在药品图鉴中查看详参"
-                                onClick={() => onInspectReagent(def)}
-                              >
-                                <BookOpen size={12} aria-hidden="true" />
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              className="btn btn-icon btn-danger"
-                              title="移除"
-                              aria-label="移除"
-                              onClick={() => removeDose(dose.id)}
-                            >
-                              <Trash2 size={12} aria-hidden="true" />
-                            </button>
-                          </div>
-                        </div>
-
-                        {isCollapsed ? (
-                          <div className="dose-sub mono" style={{ paddingLeft: 27 }}>
-                            {dose.volume}u · {methodShort} · t={dose.startTime}s · 纯度{' '}
-                            {Math.round(dose.purity * 100)}%
-                          </div>
-                        ) : (
-                          <>
-                            {renderDoseVolumeBlock(dose)}
-
-                            <div className="grid-2">
-                              <div>
-                                <div className="control-label" style={{ marginBottom: 3 }}>
-                                  给药方式
-                                </div>
-                                <select
-                                  className="ui-select"
-                                  style={{ width: '100%' }}
-                                  value={dose.method}
-                                  onChange={(e) => updateDose(dose.id, { method: e.target.value as DeliveryMethod })}
-                                >
-                                  {DELIVERY_OPTIONS.map((opt) => (
-                                    <option key={opt.value} value={opt.value}>
-                                      {opt.label}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                              <div>
-                                <div className="control-label" style={{ marginBottom: 3 }}>
-                                  给药时间 (s)
-                                </div>
-                                <NumericInput
-                                  className="ui-input mono"
-                                  style={{ width: '100%' }}
-                                  min={0}
-                                  max={MAX_DURATION_SECONDS}
-                                  step={2}
-                                  integer
-                                  fallback={0}
-                                  value={dose.startTime}
-                                  onCommit={(v) => updateDose(dose.id, { startTime: v })}
-                                />
-                              </div>
-                            </div>
-
-                            {(doses.length >= 2 || containerGroupSummaries.length > 0) && (
-                              <div className="dose-group-row">
-                                <span className="control-label" style={{ whiteSpace: 'nowrap' }}>
-                                  混合分组
-                                </span>
-                                <select
-                                  className="ui-select"
-                                  style={{ flex: 1, minWidth: 0, fontSize: 11.5 }}
-                                  value=""
-                                  onChange={(e) => {
-                                    const raw = e.target.value;
-                                    if (raw !== '') {
-                                      assignDoseGroup(dose.id, Number(raw));
-                                    }
-                                  }}
-                                >
-                                  <option value="">独立给药</option>
-                                  {containerGroupSummaries.map((g) => (
-                                    <option key={g.groupId} value={g.groupId}>
-                                      加入 {g.meta.groupLabel} #{g.groupId} · {Number(g.totalVol.toFixed(1))}u · t=
-                                      {g.startTime}s
-                                    </option>
-                                  ))}
-                                  <option value={nextNewGroupId}>+ 新建混合组 #{nextNewGroupId}</option>
-                                </select>
-                              </div>
-                            )}
-
-                            {renderDosePurityBlock(dose, def)}
-
-                            {(dose.method === 'IV_DRIP' || dose.reagentId === 'seiver') && (
-                              <div className="grid-2">
-                                {dose.method === 'IV_DRIP' && (
-                                  <div>
-                                    <div className="control-label" style={{ marginBottom: 3 }}>
-                                      滴速 (u/tick)
-                                    </div>
-                                    <NumericInput
-                                      className="ui-input mono"
-                                      style={{ width: '100%' }}
-                                      min={0.5}
-                                      max={20}
-                                      step={0.5}
-                                      fallback={1}
-                                      value={dose.ivRate}
-                                      onCommit={(v) => updateDose(dose.id, { ivRate: v })}
-                                    />
-                                  </div>
-                                )}
-                                {renderSeiverTempField(dose)}
-                              </div>
-                            )}
                           </>
                         )}
                       </>
@@ -2394,8 +2217,10 @@ export function RegimenPanel({
                 );
               })}
 
-              {activeDrag?.kind === 'dose' && activeDrag.fromGroupId !== undefined && (
-                <EjectDropZone active={dropIntent?.type === 'eject' && !dropIntent.targetBlockKey} />
+              {activeDrag?.kind === 'member' && (
+                <EjectDropZone
+                  active={dropIntent?.type === 'split-to-new-group' && dropIntent.targetGroupId === undefined}
+                />
               )}
 
               <DragOverlay dropAnimation={null}>
@@ -2409,10 +2234,11 @@ export function RegimenPanel({
                       <div className="dnd-overlay-card">
                         <Layers size={13} style={{ color: 'var(--accent)', flexShrink: 0 }} aria-hidden="true" />
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {g.meta.groupLabel} #{g.groupId}
+                          {g.title}
                         </span>
                         <span className="dose-sub mono" style={{ whiteSpace: 'nowrap' }}>
-                          {Number(g.totalVol.toFixed(1))}u · {g.members.length}药
+                          {Number(g.totalVol.toFixed(1))}u
+                          {g.members.length >= 2 ? ` · ${g.members.length}药` : ''}
                         </span>
                         {actionLabel && <span className="dnd-overlay-action">{actionLabel}</span>}
                       </div>

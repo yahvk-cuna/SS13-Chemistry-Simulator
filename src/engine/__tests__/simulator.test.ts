@@ -13,8 +13,10 @@ import {
 } from '../reagents';
 import {
   cloneRegimenDoses,
+  cloneRegimenDosesForAppend,
   createDefaultDose,
   createOrUpdateSavedRegimen,
+  ensureDoseGroups,
   formatRegimenPlainText,
   parseRegimensJson,
   sanitizeDoseEvent,
@@ -515,13 +517,13 @@ describe('Tianguan13 Pharmacology Simulator', () => {
     expect(delayedAuto.events.some((e) => e.time === 40 && e.title.includes('混合静脉滴注 #2'))).toBe(true);
   });
 
-  it('exports recipe-style plain text with container packing and conditional timestamps', () => {
-    // Single-step plan (all t=0s): must omit timestamps and keep drug/volume/purity + merged containers
+  it('exports 1:1 WYSIWYG recipe plain text matching explicit groups and conditional timestamps', () => {
+    // Single-step plan (all t=0s): must omit timestamps and mirror UI groups 1:1
     const singleStepDoses: DoseEvent[] = [
-      dose('libital', 15, { method: 'PATCH', startTime: 0, purity: 1.0, enabled: true }),
-      dose('lenturi', 15, { method: 'PATCH', startTime: 0, purity: 1.0, enabled: true }),
-      dose('multiver', 15, { method: 'INGEST', startTime: 0, purity: 0.75, enabled: true }),
-      dose('salglu_solution', 30, { method: 'INGEST', startTime: 0, purity: 1.0, enabled: true }),
+      dose('libital', 15, { method: 'PATCH', startTime: 0, purity: 1.0, groupId: 1, enabled: true }),
+      dose('lenturi', 15, { method: 'PATCH', startTime: 0, purity: 1.0, groupId: 1, enabled: true }),
+      dose('multiver', 15, { method: 'INGEST', startTime: 0, purity: 0.75, groupId: 2, enabled: true }),
+      dose('salglu_solution', 30, { method: 'INGEST', startTime: 0, purity: 1.0, groupId: 2, enabled: true }),
     ];
 
     expect(formatRegimenPlainText([], { format: 'multiline' })).toBe('');
@@ -534,7 +536,7 @@ describe('Tianguan13 Pharmacology Simulator', () => {
     expect(singleMulti).not.toContain('原料');
     expect(singleMulti).toContain('成品配制：');
     expect(singleMulti).toContain('复合贴片 #1（30/40u）：利比特 15u（100%） + 伦图里 15u（100%）');
-    expect(singleMulti).toContain('复合药丸 #1（45/50u）：盐水葡萄糖溶液 30u（100%） + 多功能解毒剂 15u（75%）');
+    expect(singleMulti).toContain('复合药丸 #2（45/50u）：多功能解毒剂 15u（75%） + 盐水葡萄糖溶液 30u（100%）');
     expect(singleMulti).not.toContain('t=');
 
     const singleCompact = formatRegimenPlainText(singleStepDoses, {
@@ -542,19 +544,30 @@ describe('Tianguan13 Pharmacology Simulator', () => {
     });
     expect(singleCompact).not.toContain('t=');
     expect(singleCompact).toContain('[复合贴片#1 30/40u]');
-    expect(singleCompact).toContain('[复合药丸#1 45/50u]');
+    expect(singleCompact).toContain('[复合药丸#2 45/50u]');
 
-    // Multi-step plan + explicit container groups + incompatible container avoidance
+    // Legacy ungrouped doses normalize into separate 1-drug containers 1:1 rather than bin-packing
+    const legacyUngrouped = formatRegimenPlainText(
+      [
+        dose('libital', 15, { method: 'PATCH', startTime: 0, purity: 1.0 }),
+        dose('lenturi', 15, { method: 'PATCH', startTime: 0, purity: 1.0 }),
+      ],
+      { format: 'multiline' },
+    );
+    expect(legacyUngrouped).toContain('贴片 #1（15/40u）：利比特 15u（100%）');
+    expect(legacyUngrouped).toContain('贴片 #2（15/40u）：伦图里 15u（100%）');
+
+    // Multi-step plan + explicit container groups + incompatible container warning
     const multiStepDoses: DoseEvent[] = [
-      dose('penthrite', 10, { method: 'PATCH', startTime: 0, purity: 0.75, enabled: true }),
-      dose('epinephrine', 10, { method: 'PATCH', startTime: 0, purity: 1.0, enabled: true }),
-      dose('seiver', 10, { method: 'INJECT', startTime: 8, purity: 0.75, temp: 220, enabled: true }),
-      dose('syriniver', 20, { method: 'IV_DRIP', startTime: 8, purity: 0.75, ivRate: 1.5, enabled: true }),
+      dose('penthrite', 10, { method: 'PATCH', startTime: 0, purity: 0.75, groupId: 3, enabled: true }),
+      dose('epinephrine', 10, { method: 'PATCH', startTime: 0, purity: 1.0, groupId: 4, enabled: true }),
+      dose('seiver', 10, { method: 'INJECT', startTime: 8, purity: 0.75, temp: 220, groupId: 5, enabled: true }),
+      dose('syriniver', 20, { method: 'IV_DRIP', startTime: 8, purity: 0.75, ivRate: 1.5, groupId: 6, enabled: true }),
       dose('salglu_solution', 60, { method: 'IV_DRIP', startTime: 10, purity: 1.0, ivRate: 2.5, groupId: 1, enabled: true }),
       dose('atropine', 20, { method: 'IV_DRIP', startTime: 10, purity: 1.0, ivRate: 2.5, groupId: 1, enabled: true }),
       dose('libital', 15, { method: 'PATCH', startTime: 12, purity: 1.0, groupId: 2, enabled: true }),
       dose('aiuri', 15, { method: 'PATCH', startTime: 12, purity: 1.0, groupId: 2, enabled: true }),
-      dose('lenturi', 12, { method: 'INGEST', startTime: 4, purity: 0.85, enabled: false }),
+      dose('lenturi', 12, { method: 'INGEST', startTime: 4, purity: 0.85, groupId: 7, enabled: false }),
     ];
 
     const multiRecipe = formatRegimenPlainText(multiStepDoses, {
@@ -566,35 +579,59 @@ describe('Tianguan13 Pharmacology Simulator', () => {
     expect(multiRecipe).toContain('第 2 步 [t=8s]');
     expect(multiRecipe).toContain('第 3 步 [t=10s]');
     expect(multiRecipe).toContain('第 4 步 [t=12s]');
-    expect(multiRecipe).toContain('复合贴片 #3（30/40u）：利比特 15u（100%） + 艾尤里 15u（100%）');
-    expect(multiRecipe).toContain('静脉滴注（20u · 1.5u/t）：木泰尔 20u（75%）');
+    expect(multiRecipe).toContain('复合贴片 #2（30/40u）：利比特 15u（100%） + 艾尤里 15u（100%）');
+    expect(multiRecipe).toContain('静脉滴注 #6（20u · 1.5u/t）：木泰尔 20u（75%）');
     expect(multiRecipe).toContain('混合静脉滴注 #1（80u · 2.5u/t）：盐水葡萄糖溶液 60u（100%） + 阿托品 20u（100%）');
     expect(multiRecipe).not.toContain('伦图里');
-    // Penthrite and Epinephrine must stay in separate patches (#1 and #2)
-    expect(multiRecipe).not.toMatch(/复合贴片 #1.*彭斯莱特.*肾上腺素/);
+    expect(multiRecipe).not.toMatch(/彭斯莱特.*肾上腺素/);
 
-    // Explicit INGEST and INJECT container groups
+    // Explicit INGEST, INJECT, and incompatible container notes
     const explicitPillAndInject = formatRegimenPlainText(
       [
         dose('multiver', 25, { method: 'INGEST', purity: 1.0, groupId: 1 }),
         dose('nutriment', 20, { method: 'INGEST', purity: 1.0, groupId: 1 }),
         dose('libital', 10, { method: 'INJECT', purity: 1.0, groupId: 2 }),
         dose('lenturi', 10, { method: 'INJECT', purity: 1.0, groupId: 2 }),
+        dose('penthrite', 5, { method: 'PATCH', purity: 1.0, groupId: 3 }),
+        dose('epinephrine', 5, { method: 'PATCH', purity: 1.0, groupId: 3 }),
       ],
       { format: 'multiline' },
     );
     expect(explicitPillAndInject).toContain('复合药丸 #1（45/50u）');
     expect(explicitPillAndInject).toContain('混合注射 #2（20u，超15u针管）');
+    expect(explicitPillAndInject).toContain('复合贴片 #3（10/40u，含禁忌混装）');
 
     const compactAll = formatRegimenPlainText(multiStepDoses, {
       format: 'compact',
       includeDisabled: true,
     });
     expect(compactAll).toContain('[t=0s]');
-    expect(compactAll).toContain('[t=4s] [药丸#1 12/50u] 伦图里 12u(85%, 禁用)');
+    expect(compactAll).toContain('[t=4s] [药丸#7 12/50u] 伦图里 12u(85%, 禁用)');
     expect(compactAll).toContain('[t=8s]');
     expect(compactAll).toContain('220K');
     expect(compactAll).toContain('[t=12s]');
+  });
+
+  it('ensures every saved/imported dose belongs to a group and remaps colliding groupIds on append', () => {
+    const normalized = ensureDoseGroups([
+      dose('libital', 15),
+      dose('lenturi', 15, { groupId: 2 }),
+      dose('sal_acid', 15),
+    ]);
+    expect(normalized.map((d) => d.groupId)).toEqual([1, 2, 3]);
+
+    const existing = [
+      dose('libital', 15, { groupId: 1 }),
+      dose('lenturi', 15, { groupId: 1 }),
+    ];
+    const incoming = [
+      dose('sal_acid', 15, { groupId: 1 }),
+      dose('aiuri', 15, { groupId: 1 }),
+      dose('probital', 15, { method: 'INGEST', groupId: 3 }),
+    ];
+    const appended = cloneRegimenDosesForAppend(incoming, existing);
+    expect(appended.map((d) => d.groupId)).toEqual([2, 2, 3]);
+    expect(appended[0].id).not.toBe(incoming[0].id);
   });
 
   it('saves, overwrites, clones with fresh IDs, and imports/exports regimens via JSON', () => {

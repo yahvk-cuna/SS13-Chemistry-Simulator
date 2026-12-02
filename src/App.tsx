@@ -12,7 +12,8 @@ import { SummaryStrip } from './components/SummaryStrip';
 import { TickInspector } from './components/TickInspector';
 import { TimelineCharts } from './components/TimelineCharts';
 import { MOB_STAT_ZH } from './engine/constants';
-import { createDefaultDose, getContainerMeta } from './engine/regimenStorage';
+import { getNextGroupId } from './engine/doseDnd';
+import { createDefaultDose, ensureDoseGroups, formatGroupTitle } from './engine/regimenStorage';
 import {
   buildScenarioShareUrl,
   createBlankScenario,
@@ -39,7 +40,7 @@ function clonePatient(p: PatientConfig): PatientConfig {
 }
 
 function cloneDoses(doses: DoseEvent[]): DoseEvent[] {
-  return doses.map((d) => ({ ...d }));
+  return ensureDoseGroups(doses.map((d) => ({ ...d })));
 }
 
 function cloneScenario(scenario: SimScenario): SimScenario {
@@ -106,7 +107,8 @@ export function App() {
   const [playSpeed, setPlaySpeed] = useState<number>(4);
   const [handbookOpen, setHandbookOpen] = useState<boolean>(false);
   const [handbookQuery, setHandbookQuery] = useState<string>('');
-  const [handbookTargetGroupId, setHandbookTargetGroupId] = useState<number | null>(null);
+  const [activeGroupId, setActiveGroupId] = useState<number | null>(null);
+  const [expandGroupSignal, setExpandGroupSignal] = useState<{ groupId: number; seq: number } | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState<boolean>(false);
   const [aboutOpen, setAboutOpen] = useState<boolean>(false);
   const [scenarioVersion, setScenarioVersion] = useState<number>(0);
@@ -211,14 +213,35 @@ export function App() {
     };
   }, []);
 
+  const latestDosesRef = useRef<DoseEvent[]>(doses);
+  latestDosesRef.current = doses;
+  const activeGroupIdRef = useRef<number | null>(activeGroupId);
+  activeGroupIdRef.current = activeGroupId;
+
+  const resolvedActiveGroupId = useMemo(
+    () => (activeGroupId !== null && doses.some((d) => d.groupId === activeGroupId) ? activeGroupId : null),
+    [activeGroupId, doses],
+  );
+
+  useEffect(() => {
+    if (activeGroupId !== null && resolvedActiveGroupId === null) {
+      activeGroupIdRef.current = null;
+      setActiveGroupId(null);
+    }
+  }, [activeGroupId, resolvedActiveGroupId]);
+
   // Sync state when browser URL hash changes externally
   useEffect(() => {
     const onHashChange = () => {
       const { scenario, error } = tryReadScenarioFromHash(window.location.hash);
       if (scenario) {
         preserveBrokenHashRef.current = false;
+        const groupedDoses = cloneDoses(scenario.doses);
+        latestDosesRef.current = groupedDoses;
+        activeGroupIdRef.current = null;
         setPatient(clonePatient(scenario.patient));
-        setDoses(cloneDoses(scenario.doses));
+        setDoses(groupedDoses);
+        setActiveGroupId(null);
         setDurationSeconds(scenario.durationSeconds);
         setRngMode(scenario.rngMode);
         setSeed(scenario.seed);
@@ -273,8 +296,12 @@ export function App() {
   }, [isPlaying, playSpeed, actualDurationSeconds]);
 
   const applyScenario = (scenario: SimScenario) => {
+    const groupedDoses = cloneDoses(scenario.doses);
+    latestDosesRef.current = groupedDoses;
+    activeGroupIdRef.current = null;
     setPatient(clonePatient(scenario.patient));
-    setDoses(cloneDoses(scenario.doses));
+    setDoses(groupedDoses);
+    setActiveGroupId(null);
     setDurationSeconds(scenario.durationSeconds);
     setRngMode(scenario.rngMode);
     setSeed(scenario.seed);
@@ -348,40 +375,98 @@ export function App() {
     setPatient(next);
   };
 
-  const handleDosesChange = (next: DoseEvent[]) => {
-    setDoses(next);
-  };
+  const handleDosesChange = useCallback((next: DoseEvent[]) => {
+    const grouped = ensureDoseGroups(next);
+    latestDosesRef.current = grouped;
+    setDoses(grouped);
+  }, []);
 
-  const handleAddReagent = (def: ReagentDef) => {
-    setDoses((prev) => {
-      const base = createDefaultDose(def);
-      if (handbookTargetGroupId !== null) {
-        const template = prev.find((d) => d.groupId === handbookTargetGroupId);
-        if (template) {
-          return [
-            ...prev,
-            {
-              ...base,
-              groupId: template.groupId,
-              method: template.method,
-              startTime: template.startTime,
-              ivRate: template.ivRate,
-            },
-          ];
-        }
+  const handleActiveGroupChange = useCallback((groupId: number | null) => {
+    activeGroupIdRef.current = groupId;
+    setActiveGroupId(groupId);
+  }, []);
+
+  useEffect(() => {
+    if (resolvedActiveGroupId === null || handbookOpen || shareModalOpen || aboutOpen) {
+      return;
+    }
+
+    const isPreservedTarget = (target: EventTarget | null): boolean => {
+      if (!(target instanceof Element)) return true;
+      return Boolean(
+        target.closest(
+          '.dose-group-card, [data-preserve-active-group], .modal-backdrop, .reagent-float, .toast-container, button, input, select, textarea, a, label, summary, [role="button"], [role="tab"], [role="slider"], .chart-svg',
+        ),
+      );
+    };
+
+    let downOnBackground = false;
+    const handlePointerDown = (e: PointerEvent) => {
+      downOnBackground = e.button === 0 && !isPreservedTarget(e.target);
+    };
+    const handleClick = (e: MouseEvent) => {
+      if (downOnBackground && !isPreservedTarget(e.target)) {
+        handleActiveGroupChange(null);
       }
-      return [...prev, base];
-    });
-  };
+      downOnBackground = false;
+    };
 
-  const handbookTargetLabel = useMemo(() => {
-    if (handbookTargetGroupId === null) return undefined;
-    const template = doses.find((d) => d.groupId === handbookTargetGroupId);
-    if (!template) return undefined;
-    const meta = getContainerMeta(template.method);
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('click', handleClick);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('click', handleClick);
+    };
+  }, [resolvedActiveGroupId, handbookOpen, shareModalOpen, aboutOpen, handleActiveGroupChange]);
+
+  const handleAddReagent = useCallback((def: ReagentDef) => {
+    const prevDoses = latestDosesRef.current;
+    const curActiveGid = activeGroupIdRef.current;
+    const base = createDefaultDose(def);
+
+    if (curActiveGid !== null) {
+      const template = prevDoses.find((d) => d.groupId === curActiveGid);
+      if (template) {
+        const newDose: DoseEvent = {
+          ...base,
+          groupId: template.groupId,
+          method: template.method,
+          startTime: template.startTime,
+          ivRate: template.ivRate,
+        };
+        const lastIdx = prevDoses.reduce((acc, d, idx) => (d.groupId === curActiveGid ? idx : acc), -1);
+        const next =
+          lastIdx !== -1
+            ? [...prevDoses.slice(0, lastIdx + 1), newDose, ...prevDoses.slice(lastIdx + 1)]
+            : [...prevDoses, newDose];
+        latestDosesRef.current = next;
+        setDoses(next);
+        setExpandGroupSignal((s) => ({ groupId: curActiveGid, seq: (s?.seq ?? 0) + 1 }));
+        return;
+      }
+    }
+
+    const newGid = getNextGroupId(prevDoses);
+    const newDose: DoseEvent = {
+      ...base,
+      groupId: newGid,
+    };
+    const next = [...prevDoses, newDose];
+    latestDosesRef.current = next;
+    activeGroupIdRef.current = newGid;
+    setDoses(next);
+    setActiveGroupId(newGid);
+  }, []);
+
+  const activeGroupLabel = useMemo(() => {
+    if (resolvedActiveGroupId === null) return undefined;
+    const members = doses.filter((d) => d.groupId === resolvedActiveGroupId);
+    if (members.length === 0) return undefined;
+    const template = members[0];
+    const title = formatGroupTitle(members, resolvedActiveGroupId, template.method);
     const ratePart = template.method === 'IV_DRIP' ? ` · ${template.ivRate}u/t` : '';
-    return `${meta.groupLabel} #${template.groupId} · t=${template.startTime}s${ratePart}`;
-  }, [handbookTargetGroupId, doses]);
+    return `${title} · t=${template.startTime}s${ratePart}`;
+  }, [resolvedActiveGroupId, doses]);
 
   const currentSnap =
     result.snapshots[Math.min(result.snapshots.length - 1, Math.max(0, Math.round(selectedTime / 2)))] ??
@@ -412,7 +497,6 @@ export function App() {
         onOpenShare={handleOpenShare}
         onResetScenario={handleResetScenario}
         onOpenHandbook={() => {
-          setHandbookTargetGroupId(null);
           setHandbookQuery('');
           setHandbookOpen(true);
         }}
@@ -426,17 +510,22 @@ export function App() {
           <RegimenPanel
             doses={doses}
             onChange={handleDosesChange}
+            activeGroupId={resolvedActiveGroupId}
+            onActiveGroupChange={handleActiveGroupChange}
+            onAddReagent={handleAddReagent}
+            expandGroupSignal={expandGroupSignal}
             patientAllergies={patient.allergies}
             hasChemicalAllergy={patient.chemicalAllergy}
             scenarioVersion={scenarioVersion}
             onNotify={setBannerNotice}
             onOpenReagentLibrary={(targetGroupId) => {
-              setHandbookTargetGroupId(targetGroupId ?? null);
+              if (targetGroupId !== undefined) {
+                handleActiveGroupChange(targetGroupId);
+              }
               setHandbookQuery('');
               setHandbookOpen(true);
             }}
             onInspectReagent={(def) => {
-              setHandbookTargetGroupId(null);
               setHandbookQuery(def.zhName);
               setHandbookOpen(true);
             }}
@@ -558,14 +647,12 @@ export function App() {
 
       <HandbookModal
         open={handbookOpen}
-        onClose={() => {
-          setHandbookOpen(false);
-          setHandbookTargetGroupId(null);
-        }}
+        onClose={() => setHandbookOpen(false)}
         initialQuery={handbookQuery}
         onAddReagent={handleAddReagent}
         addedCounts={doseCountsByReagent}
-        targetGroupLabel={handbookTargetLabel}
+        targetGroupLabel={activeGroupLabel}
+        onClearTargetGroup={() => handleActiveGroupChange(null)}
         patientAllergies={patient.allergies}
         hasChemicalAllergy={patient.chemicalAllergy}
       />

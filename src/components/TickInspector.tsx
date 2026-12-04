@@ -50,10 +50,10 @@ export function TickInspector({ snapshot }: TickInspectorProps) {
   return (
     <section className="panel" aria-labelledby="tick-inspector-heading">
       <div className="panel-header">
-        <div className="panel-title" id="tick-inspector-heading">
+        <h2 className="panel-title" id="tick-inspector-heading">
           <Activity size={15} style={{ color: 'var(--good)' }} aria-hidden="true" />
           生理切片检视 · <span className="mono">{snapshot.time}s</span>
-        </div>
+        </h2>
         <span
           className={`stat-badge stat-${snapshot.stat}`}
           aria-label={`生理状态：${MOB_STAT_ZH[snapshot.stat]}`}

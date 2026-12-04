@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import type { MouseEvent as ReactMouseEvent } from 'react';
 
 export interface UseModalA11yOptions {
   open: boolean;
@@ -7,136 +6,80 @@ export interface UseModalA11yOptions {
   initialFocusRef?: { readonly current: HTMLElement | null };
 }
 
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled]):not([type="hidden"])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ');
-
-function getFocusableElements(container: HTMLElement): HTMLElement[] {
-  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((el) => {
-    if (el.tabIndex < 0 || el.matches(':disabled') || el.getAttribute('aria-hidden') === 'true') {
-      return false;
-    }
-    const style = window.getComputedStyle(el);
-    if (style.display === 'none' || style.visibility === 'hidden') {
-      return false;
-    }
-    return el.getClientRects().length > 0;
-  });
+function isPointerOutsideDialog(e: PointerEvent, dialog: HTMLDialogElement): boolean {
+  const rect = dialog.getBoundingClientRect();
+  return e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom;
 }
 
-/** Shared dialog accessibility: initial focus, focus restoration, Tab trap, Escape, and drag-safe backdrop close. */
+/** Native <dialog> modal lifecycle: showModal(), Esc/back-gesture sync, closedby="any" with Safari fallback, and initial focus. */
 export function useModalA11y({ open, onClose, initialFocusRef }: UseModalA11yOptions) {
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
-  const wasOpenRef = useRef(false);
-  const backdropMouseDownRef = useRef(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const openRef = useRef(open);
+  openRef.current = open;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   useEffect(() => {
-    if (!open) {
-      if (wasOpenRef.current) {
-        wasOpenRef.current = false;
-        backdropMouseDownRef.current = false;
-        const prev = previousFocusRef.current;
-        previousFocusRef.current = null;
-        if (prev && prev.isConnected) {
-          prev.focus({ preventScroll: true });
-        }
-      }
-      return;
-    }
+    const dialog = dialogRef.current;
+    if (!dialog) return;
 
-    if (!wasOpenRef.current) {
-      previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      wasOpenRef.current = true;
-    }
-    backdropMouseDownRef.current = false;
-
-    const rafId = window.requestAnimationFrame(() => {
-      const dialog = dialogRef.current;
-      if (!dialog) return;
-      if (dialog.contains(document.activeElement) && document.activeElement !== dialog) {
-        return;
+    if (open) {
+      if (!dialog.open) {
+        dialog.showModal();
       }
       const preferred = initialFocusRef?.current;
       if (preferred && dialog.contains(preferred) && !preferred.matches(':disabled')) {
         preferred.focus();
-        return;
       }
-      const focusables = getFocusableElements(dialog);
-      if (focusables.length > 0) {
-        focusables[0].focus();
-      } else {
-        dialog.focus();
-      }
-    });
-
-    return () => window.cancelAnimationFrame(rafId);
+    } else if (dialog.open) {
+      dialog.close();
+    }
   }, [open, initialFocusRef]);
 
   useEffect(() => {
-    if (!open) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const dialog = dialogRef.current;
+    if (!dialog) return;
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
+    const handleClose = () => {
+      dialog.returnValue = '';
+      if (openRef.current) {
         onCloseRef.current();
-        return;
-      }
-      if (e.key !== 'Tab') return;
-
-      const dialog = dialogRef.current;
-      if (!dialog) return;
-
-      const focusables = getFocusableElements(dialog);
-      if (focusables.length === 0) {
-        e.preventDefault();
-        dialog.focus();
-        return;
-      }
-
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement;
-
-      if (e.shiftKey) {
-        if (active === first || active === dialog || !dialog.contains(active)) {
-          e.preventDefault();
-          last.focus();
-        }
-      } else if (active === last || !dialog.contains(active)) {
-        e.preventDefault();
-        first.focus();
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
+    dialog.addEventListener('close', handleClose);
+
+    // Fallback for browsers without native <dialog closedby="any"> (e.g. Safari)
+    const supportsClosedBy = typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype;
+    let pressedOutside = false;
+
+    const handlePointerDown = (e: PointerEvent) => {
+      pressedOutside = dialog.open && isPointerOutsideDialog(e, dialog);
+    };
+    const handlePointerUp = (e: PointerEvent) => {
+      if (pressedOutside && dialog.open && isPointerOutsideDialog(e, dialog)) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    };
+
+    if (!supportsClosedBy) {
+      dialog.addEventListener('pointerdown', handlePointerDown);
+      dialog.addEventListener('pointerup', handlePointerUp);
+    }
+
     return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [open]);
-
-  const backdropProps = {
-    onMouseDown: (e: ReactMouseEvent<HTMLElement>) => {
-      backdropMouseDownRef.current = e.target === e.currentTarget;
-    },
-    onClick: (e: ReactMouseEvent<HTMLElement>) => {
-      const shouldClose = backdropMouseDownRef.current && e.target === e.currentTarget;
-      backdropMouseDownRef.current = false;
-      if (shouldClose) {
-        onCloseRef.current();
+      dialog.removeEventListener('close', handleClose);
+      if (!supportsClosedBy) {
+        dialog.removeEventListener('pointerdown', handlePointerDown);
+        dialog.removeEventListener('pointerup', handlePointerUp);
       }
-    },
-  };
+    };
+  }, []);
 
-  return { dialogRef, backdropProps };
+  const dialogProps = {
+    closedby: 'any',
+  } as Record<string, string>;
+
+  return { dialogRef, dialogProps };
 }

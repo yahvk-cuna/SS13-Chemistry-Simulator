@@ -73,12 +73,12 @@ export function HeaderBar({
     <header className="header-bar">
       <div className="brand-group">
         <div className="brand-badge">
-          <FlaskConical size={18} />
+          <FlaskConical size={18} aria-hidden="true" />
         </div>
         <div>
-          <div className="brand-title">
+          <h1 className="brand-title">
             <span className="brand-org">纳米传讯医疗部 · </span>天关13 药物代谢与伤势模拟器
-          </div>
+          </h1>
           <div className="brand-sub">
             基于 Tianguan13 源码 & TG 中文 Wiki 药理机制（2s / tick · 多药联用 / 纯度逆反应 / 过量 / 器官损伤）
           </div>

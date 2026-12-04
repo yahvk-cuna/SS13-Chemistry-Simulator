@@ -110,19 +110,21 @@ export function PatientPanel({ patient, onChange }: PatientPanelProps) {
   return (
     <section className="panel" aria-labelledby="patient-panel-heading">
       <div className={`panel-header ${openPanel ? '' : 'collapsed'}`}>
-        <button
-          type="button"
-          className="panel-collapse-toggle"
-          aria-expanded={openPanel}
-          aria-controls="patient-panel-body"
-          onClick={() => setOpenPanel((v) => !v)}
-        >
-          {openPanel ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
-          <span className="panel-title" id="patient-panel-heading">
-            <HeartPulse size={15} style={{ color: 'var(--c-brute)' }} aria-hidden="true" />
-            患者初始伤势与生理状态
-          </span>
-        </button>
+        <h2 className="panel-heading">
+          <button
+            type="button"
+            className="panel-collapse-toggle"
+            aria-expanded={openPanel}
+            aria-controls="patient-panel-body"
+            onClick={() => setOpenPanel((v) => !v)}
+          >
+            {openPanel ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+            <span className="panel-title" id="patient-panel-heading">
+              <HeartPulse size={15} style={{ color: 'var(--c-brute)' }} aria-hidden="true" />
+              患者初始伤势与生理状态
+            </span>
+          </button>
+        </h2>
         <span
           className={`stat-badge stat-${initialStat}`}
           aria-label={`初始生命状态：HP ${initialHP.toFixed(0)}，${STAT_ZH[initialStat]}`}

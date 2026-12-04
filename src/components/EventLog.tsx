@@ -153,10 +153,10 @@ export function EventLog({ events, selectedTime, onJumpToTime, embedded = false 
   return (
     <section className="panel" aria-labelledby="event-log-heading">
       <div className="panel-header">
-        <div className="panel-title" id="event-log-heading">
+        <h2 className="panel-title" id="event-log-heading">
           <ScrollText size={15} style={{ color: 'var(--warn)' }} aria-hidden="true" />
           生理与药理事件日志 ({filtered.length})
-        </div>
+        </h2>
       </div>
       {bodyContent}
     </section>

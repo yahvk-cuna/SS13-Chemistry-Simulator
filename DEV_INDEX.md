@@ -35,7 +35,7 @@
 | [flake.nix](file:///home/yahvk/ss13-chem-sim/flake.nix) | Nix Flake 定义（`packages.default` 输出静态构建产物、`devShells.default` 提供 `bun` 与 `bun2nix`、`nixosModules.default` 提供 Nginx 托管模块 `services.ss13-chem-sim`） |
 | [flake.lock](file:///home/yahvk/ss13-chem-sim/flake.lock) | Nix Flake 锁定文件 |
 | [bun.nix](file:///home/yahvk/ss13-chem-sim/bun.nix) | `bun2nix` 生成的离线 npm 依赖声明（配合 `bun.lock` 使用） |
-| [tsconfig.json](file:///home/yahvk/ss13-chem-sim/tsconfig.json) | `ES2022`、`react-jsx`、`strict: true`、`noUnusedLocals: true`、`noUnusedParameters: true` |
+| [tsconfig.json](file:///home/yahvk/ss13-chem-sim/tsconfig.json) | `ES2024`、`react-jsx`、`strict: true`、`noUnusedLocals: true`、`noUnusedParameters: true` |
 | [vite.config.ts](file:///home/yahvk/ss13-chem-sim/vite.config.ts) | Vite `base: './'` + `@vitejs/plugin-react` + Vitest `include: ['src/**/*.test.ts']` |
 | [index.html](file:///home/yahvk/ss13-chem-sim/index.html) | 中文页面标题与 `#root` 挂载点 |
 | [src/main.tsx](file:///home/yahvk/ss13-chem-sim/src/main.tsx) | React 入口，加载 `App` 与 `./styles/index.css` |
@@ -77,7 +77,7 @@
 | [src/components/EventLog.tsx](file:///home/yahvk/ss13-chem-sim/src/components/EventLog.tsx) | 按`全部 / 致命过量 / 警告以上 / 转化反应 / 药物过敏 / 给药记录`筛选，以统一「当前」外框（`.event-current-box`）归组包裹当前 `selectedTime` 事件并中性提亮（保留左色条严重度、零横向重排），`selectedTime > 0` 时轻微降暗未发生事件，切换 Tick 时自动滚动 `.event-list` 定位，点击条目直接跳转对应 Tick（支持右栏独立面板与 `embedded` 嵌入 Tab） |
 | [src/components/HandbookModal.tsx](file:///home/yahvk/ss13-chem-sim/src/components/HandbookModal.tsx) | 统一的药品图鉴与选药库弹窗（顶部图鉴入口、「添加药品」及分组内「加药」共用）：吸顶检索与表头、机制安全（含 `无过敏`）+作用特征双组多选交集筛选、当前添加目标徽章（显示当前活动分组或「新建分组」并支持一键切回新建分组）、当前患者过敏标记、源码特性标签、可点击逆产物跳转、代谢/OD 排序、`+ 加入`（支持「加入后关闭」或连续添加）及 `Esc` 关闭 |
 | [src/components/AboutModal.tsx](file:///home/yahvk/ss13-chem-sim/src/components/AboutModal.tsx) | 顶栏「关于」弹窗：展示模拟器核心功能说明、Tianguan13 源码与 TG13 中文 Wiki 机制来源、本项目 GitHub 源码链接及 AGPL-3.0 协议 |
-| [src/components/useModalA11y.ts](file:///home/yahvk/ss13-chem-sim/src/components/useModalA11y.ts) | 弹窗无障碍公共 Hook：Tab 焦点陷阱、初始聚焦、焦点归还、Esc 关闭、滚动锁、遮罩仅 mousedown+click 均在遮罩才关闭；返回 `dialogRef` 与 `backdropProps` |
+| [src/components/useModalA11y.ts](file:///home/yahvk/ss13-chem-sim/src/components/useModalA11y.ts) | 原生 `<dialog>` 模态弹窗公共 Hook：`showModal()` 生命周期同步、初始聚焦、`close` 事件同步、`closedby="any"`（附 Safari 指针边界轻触关闭回退）；返回 `dialogRef` 与 `dialogProps` |
 
 ---
 
@@ -101,9 +101,9 @@
 - **核心药物与特殊试剂**：
   - [cat2_medicine_reagents.dm](file:///home/yahvk/Tianguan13/code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm)（C2 核心医疗化学：利比特、赫比妥、益生泰尔、艾尤里、伦图里、赫丘利、格兰尼比塔卢里、合成肉、多功能解毒剂、赛维尔、木泰尔、穆西弗、特里莫尔、肯尔莫、彭斯莱特等）
   - [medicine_reagents.dm](file:///home/yahvk/Tianguan13/code/modules/reagents/chemistry/reagents/medicine_reagents.dm)（高阶/独特/特殊药物 + `/datum/reagent/medicine/New()` 中设定的 `REAGENT_REVERSE_METABOLISM`）
-  - [impure_reagents.dm](file:///home/yahvk/Tianguan13/code/modules/reagents/chemistry/reagents/impure_reagents.dm)（逆试剂/杂质基类及通用杂质）
+  - [impure_reagents.dm](file:///home/yahvk/Tianguan13/code/modules/reagents/chemistry/reagents/impure_reagents.dm)（逆试剂/杂质基类及通用杂质，含本征素逆产物 `/datum/reagent/inverse/eigenswap` 交换左右手持物）
   - [impure_medicine_reagents.dm](file:///home/yahvk/Tianguan13/code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm)（注意位于 `reagents/impure_reagents/` 子目录！含力比多油、赫尔之握、超级褪黑素等 20+ 种低纯度逆产物）
-  - [food_reagents.dm](file:///home/yahvk/Tianguan13/code/modules/reagents/chemistry/reagents/food_reagents.dm)（营养物、治疗肽、蜂蜜、糖等）
+  - [food_reagents.dm](file:///home/yahvk/Tianguan13/code/modules/reagents/chemistry/reagents/food_reagents.dm)（`/datum/reagent/consumable` 基类含 `REAGENT_UNAFFECTED_BY_METABOLISM` 与营养值计算；含营养物、治疗肽、蜂蜜、`sugar` 糖、`caramel` 焦糖等）
   - [other_reagents.dm](file:///home/yahvk/Tianguan13/code/modules/reagents/chemistry/reagents/other_reagents.dm)（水、盐水/常规溶剂及杂项试剂）
   - [toxin_reagents.dm](file:///home/yahvk/Tianguan13/code/modules/reagents/chemistry/reagents/toxin_reagents.dm)（通用毒素、鹅膏毒肽、安纳西、莱克索林、组胺、碎心者毒素等）
   - [alcohol_reagents.dm](file:///home/yahvk/Tianguan13/code/modules/reagents/chemistry/reagents/drinks/alcohol_reagents.dm)（注意位于 `reagents/drinks/` 子目录！乙醇等饮品）
@@ -111,12 +111,13 @@
   - [modular_skyrat/modules/modular_reagents/code/reagents/medicine.dm](file:///home/yahvk/Tianguan13/modular_skyrat/modules/modular_reagents/code/reagents/medicine.dm)（`lidocaine` 利多卡因、`lidopaine` 利多巴因）
   - [modular_skyrat/master_files/code/modules/reagents/medicine_reagents/medicine_reagents.dm](file:///home/yahvk/Tianguan13/modular_skyrat/master_files/code/modules/reagents/medicine_reagents/medicine_reagents.dm)
 - **后续扩展待接入参考目录（同一目录已列出）**：
-  - `code/modules/reagents/chemistry/reagents/` 下还有 `drug_reagents.dm`、`atmos_gas_reagents.dm`、`pyrotechnic_reagents.dm`、`catalyst_reagents.dm`、`reaction_agents_reagents.dm`、`unique/`
+  - `code/modules/reagents/chemistry/reagents/` 下还有 `drug_reagents.dm`、`atmos_gas_reagents.dm`、`pyrotechnic_reagents.dm`、`catalyst_reagents.dm`、`reaction_agents_reagents.dm`、`unique/`（含 [eigenstasium.dm](file:///home/yahvk/Tianguan13/code/modules/reagents/chemistry/reagents/unique/eigenstasium.dm) 中的 `/datum/reagent/eigenstate` 本征素：`REAGENT_DEAD_PROCESS`、口服高纯度传回制造点并在代谢耗尽时传回原位、过量 `15u` 随机传送并触发 [neutral.dm](file:///home/yahvk/Tianguan13/code/datums/status_effects/neutral.dm) 中的 `/datum/status_effect/eigenstasium` 四阶段异界替换状态）
 
 ### 3.3 化学配方与体内即时反应
 
-- [pyrotechnics.dm](file:///home/yahvk/Tianguan13/code/modules/reagents/chemistry/recipes/pyrotechnics.dm)：`彭斯莱特 + 肾上腺素` 与 `彭斯莱特 + 阿托品` 体内爆炸及清血反应
-- [food_mixtures.dm](file:///home/yahvk/Tianguan13/code/modules/food_and_drinks/recipes/food_mixtures.dm)（注意不在 `chemistry/recipes/`，而在 `food_and_drinks/recipes/` 下！）：`有丝分裂素代谢因子 + 营养物 → 治疗肽` 与 `代谢抑制因子 + 营养物 → 朊病毒肽`
+- [pyrotechnics.dm](file:///home/yahvk/Tianguan13/code/modules/reagents/chemistry/recipes/pyrotechnics.dm)：`彭斯莱特 + 肾上腺素` 与 `彭斯莱特 + 阿托品` 体内爆炸及清血反应（另含 `smoke_powder` 烟雾粉等用到糖的配方）
+- [food_mixtures.dm](file:///home/yahvk/Tianguan13/code/modules/food_and_drinks/recipes/food_mixtures.dm)（注意不在 `chemistry/recipes/`，而在 `food_and_drinks/recipes/` 下！）：`有丝分裂素代谢因子 + 营养物 → 治疗肽`、`代谢抑制因子 + 营养物 → 朊病毒肽`、`/datum/chemical_reaction/food/caramel`（糖在 `>= 413.15 K` 加热制焦糖）与 `/datum/chemical_reaction/food/caramel_burned`（焦糖 `>= 483.15 K` 烧焦变碳 `/datum/reagent/carbon`）
+- [others.dm](file:///home/yahvk/Tianguan13/code/modules/reagents/chemistry/recipes/others.dm)：`/datum/chemical_reaction/eigenstate`（`bluespace + stable_plasma + caramel` 合成 `eigenstate` 本征素，需 `>= 350 K`、最佳 `600 K` / pH `9–12`，`chemistrytips.txt` 亦提示先将糖转为焦糖）
 - 若后续需要新增「烧杯调配 pH / 温度合药」功能，合成配方位于 `/home/yahvk/Tianguan13/code/modules/reagents/chemistry/recipes/` 下的 `cat2_medicines.dm`、`medicine.dm`、`drugs.dm`、`toxins.dm`、`others.dm`、`special.dm`、`catalysts.dm`、`reaction_agents.dm`、`slime_extracts.dm`。
 
 ### 3.4 器官生理与人体损伤
@@ -170,8 +171,8 @@
   - `/datum/mutation/chemical_allergy`（化学过敏基因突变）：在 `on_life` 中检测血液内是否存在属于 `medicine/drug` 且不在 `GLOB.allergy_reagent_blacklist` / `mannitol` / `mutadone`、且 `reagent.metabolizing && reagent.volume >= 1` 的危险试剂；满足时以 `SPT_PROB(80, dt)` 为总门控，独立判定 `33%`（disgust 上限 100 `+24`、tox `+pick(2,3,4)`）、`12%`（jitter/dizzy `+6`、blood_volume 按 `BLOOD_VOLUME_OKAY = 392u` 下限扣 `pick(12,16,20,24)`）、`6%`（confusion `+4`、`losebreath >= 4`），不受肾上腺素阻断。
 - [carbon.dm](file:///home/yahvk/Tianguan13/code/modules/mob/living/carbon/carbon.dm)、[turf.dm](file:///home/yahvk/Tianguan13/code/game/turfs/turf.dm) & [mobs.dm](file:///home/yahvk/Tianguan13/code/__DEFINES/mobs.dm)：
   - `/mob/living/carbon/proc/vomit`（`VOMIT_CATEGORY_DEFAULT` 非空腹/非纯吐血路径）降低 `tox` `3` 点并调用 `/turf/proc/add_vomit_floor` → `clear_reagents_to_vomit_pool`，按 `purge_ratio = 0.1` 转出胃内 10% 溶液，并对非食物试剂额外移除至多 `10u`；`mobs.dm` 定义 `BLOOD_VOLUME_OKAY`（`560 * 0.7 = 392`）与 `DISGUST_LEVEL_VERYDISGUSTED = 100`。
-- [toxin_reagents.dm](file:///home/yahvk/Tianguan13/code/modules/reagents/chemistry/reagents/toxin_reagents.dm)、[anaphylaxis.dm](file:///home/yahvk/Tianguan13/code/datums/diseases/anaphylaxis.dm)、[food_allergy.dm](file:///home/yahvk/Tianguan13/code/datums/quirks/negative_quirks/food_allergy.dm)、[health_analyzer.dm](file:///home/yahvk/Tianguan13/code/game/objects/items/devices/scanners/health_analyzer.dm) & [smartdarts.dm](file:///home/yahvk/Tianguan13/modular_skyrat/modules/medical/code/smartdarts.dm)：
-  - `/datum/reagent/toxin/histamine` 组胺及 `/datum/reagent/toxin/mindbreaker` 路径；`/datum/disease/anaphylaxis` 属于食物过敏引发的 3 阶段疾病；医疗扫描仪 `health_analyzer` 与智能毒镖 `smartdarts` 读取 `quirk/allergic` 列表展示过敏警示。
+- [toxin_reagents.dm](file:///home/yahvk/Tianguan13/code/modules/reagents/chemistry/reagents/toxin_reagents.dm)、[anaphylaxis.dm](file:///home/yahvk/Tianguan13/code/datums/diseases/anaphylaxis.dm)、[food_allergy.dm](file:///home/yahvk/Tianguan13/code/datums/quirks/negative_quirks/food_allergy.dm)、[taste.dm](file:///home/yahvk/Tianguan13/code/modules/mob/living/taste.dm)、[health_analyzer.dm](file:///home/yahvk/Tianguan13/code/game/objects/items/devices/scanners/health_analyzer.dm) & [smartdarts.dm](file:///home/yahvk/Tianguan13/modular_skyrat/modules/medical/code/smartdarts.dm)：
+  - `/datum/reagent/toxin/histamine` 组胺及 `/datum/reagent/toxin/mindbreaker` 路径；`/datum/disease/anaphylaxis` 属于食物过敏引发的 3 阶段疾病（`sugar` 与 `caramel` 均在 `expose_mob(..., INGEST)` 中调用 `/mob/living/proc/check_allergic_reaction(SUGAR, ...)`）；医疗扫描仪 `health_analyzer` 与智能毒镖 `smartdarts` 读取 `quirk/allergic` 列表展示过敏警示。
 
 ---
 
@@ -333,4 +334,10 @@
 - **分组标准化与 1:1 菜谱**：[regimenStorage.ts](file:///home/yahvk/ss13-chem-sim/src/engine/regimenStorage.ts) 新增 `ensureDoseGroups`、`cloneRegimenDosesForAppend` 与 `formatGroupTitle`，对历史未分组数据与导入/追加方案自动分配独立 `groupId`（单药组标题显示如 `水杨酸贴片`，多药组显示如 `复合贴片 #1`），`formatRegimenPlainText` 直接按界面分组 1:1 导出。
 - **全分组拖拽与批量操作**：[doseDnd.ts](file:///home/yahvk/ss13-chem-sim/src/engine/doseDnd.ts) 与 [doseDnd.test.ts](file:///home/yahvk/ss13-chem-sim/src/engine/__tests__/doseDnd.test.ts) 统一面向「整组 / 组内成员」双实体模型，新增 `splitDoseToNewGroup`、`mergeAllGroups`、`splitGroup`、`splitAllGroups` 并确保移空单药组时自动销毁。
 - **MRU 活动分组与界面联动**：[App.tsx](file:///home/yahvk/ss13-chem-sim/src/App.tsx)、[HandbookModal.tsx](file:///home/yahvk/ss13-chem-sim/src/components/HandbookModal.tsx)、[RegimenPanel.tsx](file:///home/yahvk/ss13-chem-sim/src/components/RegimenPanel.tsx)、[RegimenDndPrimitives.tsx](file:///home/yahvk/ss13-chem-sim/src/components/RegimenDndPrimitives.tsx) 与 [index.css](file:///home/yahvk/ss13-chem-sim/src/styles/index.css) 实现无空组约束下的 MRU 活动分组高亮与自动入组（删掉活动组或点击分组外部背景区域重置为未选分组状态，下次速添/添加药品自动建新组；保留「全部合并」与「全部拆分」，并对 1 药组采用轻量化行内布局）。
+
+### 2026-12-05 — Modern Web Guidance 全面现代化与 ES2024 升级
+- **ES2024 与 IME 安全输入**：[tsconfig.json](file:///home/yahvk/ss13-chem-sim/tsconfig.json) `target`/`lib` 升级至 `ES2024`，[HandbookModal.tsx](file:///home/yahvk/ss13-chem-sim/src/components/HandbookModal.tsx) 排序改用 `Array.prototype.toSorted()`；[RegimenPanel.tsx](file:///home/yahvk/ss13-chem-sim/src/components/RegimenPanel.tsx) 与 [NumericInput.tsx](file:///home/yahvk/ss13-chem-sim/src/components/NumericInput.tsx) 的 `Enter` 键监听补充 `e.nativeEvent.isComposing || e.keyCode === 229` 保护，避免中文 IME 选词确认时误触发提交。
+- **原生 `<dialog>` 模态弹窗**：[useModalA11y.ts](file:///home/yahvk/ss13-chem-sim/src/components/useModalA11y.ts)、[AboutModal.tsx](file:///home/yahvk/ss13-chem-sim/src/components/AboutModal.tsx)、[ScenarioShareModal.tsx](file:///home/yahvk/ss13-chem-sim/src/components/ScenarioShareModal.tsx)、[HandbookModal.tsx](file:///home/yahvk/ss13-chem-sim/src/components/HandbookModal.tsx) 与 [index.css](file:///home/yahvk/ss13-chem-sim/src/styles/index.css) 全面迁移至原生 `<dialog>` + `.showModal()` + `::backdrop` + `overscroll-behavior: contain` + `closedby="any"`（附 Safari `pointerdown`/`pointerup` 外部轻触关闭回退），[App.tsx](file:///home/yahvk/ss13-chem-sim/src/App.tsx) 与 [TimelineCharts.tsx](file:///home/yahvk/ss13-chem-sim/src/components/TimelineCharts.tsx) 同步更新模态选择器为 `dialog.modal-dialog` / `dialog:modal`。
+- **现代 CSS 与无障碍增强**：[index.css](file:///home/yahvk/ss13-chem-sim/src/styles/index.css) 采用标准 `scrollbar-color`（满足 ≥3:1 对比度）与 `scrollbar-width: thin` 并将 WebKit 回退包裹于 `@supports not (scrollbar-color: auto)`；补齐文本/数字输入框与文本域的 `:focus-visible` 焦点环、`.sr-only` 改用 `clip-path: inset(50%)`、`.toast-banner` 空间位移动画改为 `@media (prefers-reduced-motion: no-preference)` 按需启用；[HeaderBar.tsx](file:///home/yahvk/ss13-chem-sim/src/components/HeaderBar.tsx)、[PatientPanel.tsx](file:///home/yahvk/ss13-chem-sim/src/components/PatientPanel.tsx)、[RegimenPanel.tsx](file:///home/yahvk/ss13-chem-sim/src/components/RegimenPanel.tsx)、[TickInspector.tsx](file:///home/yahvk/ss13-chem-sim/src/components/TickInspector.tsx)、[EventLog.tsx](file:///home/yahvk/ss13-chem-sim/src/components/EventLog.tsx) 与 [TimelineCharts.tsx](file:///home/yahvk/ss13-chem-sim/src/components/TimelineCharts.tsx) 补齐 `<h1>`/`<h2>` 语义标题层级、图鉴 `<search>` 与表格 `<caption>`/`scope="col"` 以及紧凑模式 `tablist`/`tabpanel` 关联与方向键切换。
+- **验证**：`bun run test`、`bun run typecheck`、`bun run build` 与 `pnpx modern-web-guidance@latest legacy-scan src --json`（0 findings）均通过。
 - **验证**：`bun run test`、`bun run typecheck`、`bun run build` 均通过。

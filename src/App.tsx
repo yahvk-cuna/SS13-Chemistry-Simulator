@@ -395,7 +395,7 @@ export function App() {
       if (!(target instanceof Element)) return true;
       return Boolean(
         target.closest(
-          '.dose-group-card, [data-preserve-active-group], .modal-backdrop, .reagent-float, .toast-container, button, input, select, textarea, a, label, summary, [role="button"], [role="tab"], [role="slider"], .chart-svg',
+          '.dose-group-card, [data-preserve-active-group], dialog.modal-dialog, .reagent-float, .toast-container, button, input, select, textarea, a, label, summary, [role="button"], [role="tab"], [role="slider"], .chart-svg',
         ),
       );
     };

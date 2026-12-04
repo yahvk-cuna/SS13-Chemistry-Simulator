@@ -231,7 +231,7 @@ export function TimelineCharts({
       ) {
         return;
       }
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (document.querySelector('dialog:modal, [role="dialog"][aria-modal="true"]')) return;
 
       if (e.code === 'Space') {
         if (
@@ -1147,7 +1147,7 @@ export function TimelineCharts({
       {/* Chart 1: Health & Damage */}
       <section className="panel">
         <div className="chart-toolbar">
-          <div className="panel-title">生命值与五维伤势演化曲线</div>
+          <h2 className="panel-title">生命值与五维伤势演化曲线</h2>
           <div className="legend-row">
             {HEALTH_SERIES.map((s) => (
               <button
@@ -1334,14 +1334,29 @@ export function TimelineCharts({
                   ['vitals', '体温与血量'],
                   ['events', `事件日志 (${events.length})`],
                 ] as const
-              ).map(([id, label]) => (
+              ).map(([id, label], idx, tabs) => (
                 <button
                   key={id}
+                  id={`compact-tab-${id}`}
                   type="button"
                   role="tab"
                   aria-selected={compactTab === id}
+                  aria-controls={`compact-tabpanel-${id}`}
+                  tabIndex={compactTab === id ? 0 : -1}
                   className={`chart-tab-btn ${compactTab === id ? 'active' : ''}`}
                   onClick={() => setCompactTab(id)}
+                  onKeyDown={(e) => {
+                    let nextIdx: number | null = null;
+                    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+                    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+                    else if (e.key === 'Home') nextIdx = 0;
+                    else if (e.key === 'End') nextIdx = tabs.length - 1;
+                    if (nextIdx === null) return;
+                    e.preventDefault();
+                    const nextId = tabs[nextIdx][0];
+                    setCompactTab(nextId);
+                    document.getElementById(`compact-tab-${nextId}`)?.focus();
+                  }}
                 >
                   {label}
                 </button>
@@ -1352,24 +1367,32 @@ export function TimelineCharts({
             {compactTab === 'vitals' && vitalsLegend}
           </div>
 
-          {compactTab === 'reagents' && reagentsPlot}
-          {compactTab === 'organs' && organsPlot}
-          {compactTab === 'vitals' && vitalsPlot}
-          {compactTab === 'events' && (
-            <EventLog
-              events={events}
-              selectedTime={selectedTime}
-              onJumpToTime={onSelectTime}
-              embedded
-            />
-          )}
+          <div
+            id={`compact-tabpanel-${compactTab}`}
+            role="tabpanel"
+            aria-labelledby={`compact-tab-${compactTab}`}
+          >
+            {compactTab === 'reagents' && reagentsPlot}
+            {compactTab === 'organs' && organsPlot}
+            {compactTab === 'vitals' && vitalsPlot}
+            {compactTab === 'events' && (
+              <EventLog
+                events={events}
+                selectedTime={selectedTime}
+                onJumpToTime={(t) => {
+                  onSelectTime(t);
+                }}
+                embedded
+              />
+            )}
+          </div>
         </section>
       ) : (
         <>
           {/* Chart 2: Blood & Stomach Reagent Concentrations */}
           <section className="panel">
             <div className="chart-toolbar">
-              <div className="panel-title">体内药液浓度曲线 (实线=血液 · 虚线=胃部)</div>
+              <h2 className="panel-title">体内药液浓度曲线 (实线=血液 · 虚线=胃部)</h2>
               {reagentsLegend}
             </div>
             {reagentsPlot}
@@ -1378,7 +1401,7 @@ export function TimelineCharts({
           {/* Chart 3: Organ Damage */}
           <section className="panel">
             <div className="chart-toolbar">
-              <div className="panel-title">器官损伤百分比 (%)</div>
+              <h2 className="panel-title">器官损伤百分比 (%)</h2>
               {organsLegend}
             </div>
             {organsPlot}
@@ -1387,7 +1410,7 @@ export function TimelineCharts({
           {/* Chart 4: Temperature & Blood Volume */}
           <section className="panel">
             <div className="chart-toolbar">
-              <div className="panel-title">体温 (K) 与血量 (u)</div>
+              <h2 className="panel-title">体温 (K) 与血量 (u)</h2>
               {vitalsLegend}
             </div>
             {vitalsPlot}

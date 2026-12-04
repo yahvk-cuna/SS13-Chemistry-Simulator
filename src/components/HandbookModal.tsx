@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, Plus, RotateCcw, Search, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import {
   EFFECT_TRAITS,
   MECHANISM_TRAITS,
@@ -47,7 +47,7 @@ export function HandbookModal({
   const wasOpenRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const patientAllergySet = useMemo(() => new Set(patientAllergies), [patientAllergies]);
-  const { dialogRef, backdropProps } = useModalA11y({
+  const { dialogRef, dialogProps } = useModalA11y({
     open,
     onClose,
     initialFocusRef: searchInputRef,
@@ -106,7 +106,7 @@ export function HandbookModal({
 
     if (sortBy === 'default') return list;
 
-    return [...list].sort((a, b) => {
+    return list.toSorted((a, b) => {
       if (sortBy === 'rate_asc') return a.metabolizationRate - b.metabolizationRate;
       if (sortBy === 'rate_desc') return b.metabolizationRate - a.metabolizationRate;
       const aOd = a.overdoseThreshold > 0 ? a.overdoseThreshold : Number.POSITIVE_INFINITY;
@@ -127,8 +127,6 @@ export function HandbookModal({
     }
     return counts;
   }, [filtered, traitsById]);
-
-  if (!open) return null;
 
   const hasFilters = Boolean(search.trim() || selectedTraits.length > 0 || sortBy !== 'default');
 
@@ -151,20 +149,19 @@ export function HandbookModal({
   };
 
   return (
-    <div className="modal-backdrop" {...backdropProps}>
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="modal-card"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="handbook-modal-title"
-        style={{ width: 'min(1140px, 100%)' }}
-      >
+    <dialog
+      ref={dialogRef}
+      className="modal-dialog"
+      aria-labelledby="handbook-modal-title"
+      style={{ '--modal-width': '1140px' } as CSSProperties}
+      {...dialogProps}
+    >
+      {open && (
+        <>
         <div className="modal-header">
-          <h2 id="handbook-modal-title" className="panel-title" style={{ margin: 0 }}>
+          <h1 id="handbook-modal-title" className="panel-title">
             天关13 药品图鉴与选药库（源码精确参数）
-          </h2>
+          </h1>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             {onAddReagent && (
               targetGroupLabel ? (
@@ -210,7 +207,7 @@ export function HandbookModal({
           </div>
         </div>
 
-        <div className="modal-toolbar">
+        <search className="modal-toolbar" aria-label="药品检索与筛选">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <div className="search-wrap" style={{ minWidth: 240 }}>
               <Search
@@ -225,10 +222,11 @@ export function HandbookModal({
               />
               <input
                 ref={searchInputRef}
-                type="text"
+                type="search"
                 className="ui-input"
                 style={{ width: '100%', paddingLeft: 30, paddingRight: search ? 28 : 8 }}
                 placeholder="搜索药品名、英文名、Wiki别名、特征或药理机制..."
+                aria-label="搜索药品名、英文名、Wiki别名、特征或药理机制"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -312,7 +310,7 @@ export function HandbookModal({
               </div>
             </div>
           </div>
-        </div>
+        </search>
 
         <div className="modal-scroll-flush">
           {filtered.length === 0 ? (
@@ -324,11 +322,12 @@ export function HandbookModal({
             </div>
           ) : (
             <table className="handbook-table">
+              <caption className="sr-only">药品图鉴与源码精确参数列表</caption>
               <thead>
                 <tr>
-                  <th style={{ width: 195 }}>药品名称与源码特性</th>
-                  <th style={{ width: 138 }}>特征标签（点击筛选）</th>
-                  <th style={{ width: 112 }}>
+                  <th scope="col" style={{ width: 195 }}>药品名称与源码特性</th>
+                  <th scope="col" style={{ width: 138 }}>特征标签（点击筛选）</th>
+                  <th scope="col" style={{ width: 112 }}>
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                       <button
                         type="button"
@@ -338,14 +337,14 @@ export function HandbookModal({
                       >
                         <span>代谢</span>
                         {sortBy === 'rate_desc' ? (
-                          <ArrowDown size={11} />
+                          <ArrowDown size={11} aria-hidden="true" />
                         ) : sortBy === 'rate_asc' ? (
-                          <ArrowUp size={11} />
+                          <ArrowUp size={11} aria-hidden="true" />
                         ) : (
-                          <ArrowUpDown size={11} />
+                          <ArrowUpDown size={11} aria-hidden="true" />
                         )}
                       </button>
-                      <span>/</span>
+                      <span aria-hidden="true">/</span>
                       <button
                         type="button"
                         className={`sort-th-btn ${sortBy === 'od_asc' || sortBy === 'od_desc' ? 'active' : ''}`}
@@ -354,18 +353,18 @@ export function HandbookModal({
                       >
                         <span>OD</span>
                         {sortBy === 'od_desc' ? (
-                          <ArrowDown size={11} />
+                          <ArrowDown size={11} aria-hidden="true" />
                         ) : sortBy === 'od_asc' ? (
-                          <ArrowUp size={11} />
+                          <ArrowUp size={11} aria-hidden="true" />
                         ) : (
-                          <ArrowUpDown size={11} />
+                          <ArrowUpDown size={11} aria-hidden="true" />
                         )}
                       </button>
                     </div>
                   </th>
-                  <th style={{ width: 145 }}>纯度与逆反应</th>
-                  <th>Tianguan13 药理与源码细节</th>
-                  {onAddReagent && <th style={{ width: 88, textAlign: 'right' }}>加入方案</th>}
+                  <th scope="col" style={{ width: 145 }}>纯度与逆反应</th>
+                  <th scope="col">Tianguan13 药理与源码细节</th>
+                  {onAddReagent && <th scope="col" style={{ width: 88, textAlign: 'right' }}>加入方案</th>}
                 </tr>
               </thead>
               <tbody>
@@ -494,7 +493,8 @@ export function HandbookModal({
             </table>
           )}
         </div>
-      </div>
-    </div>
+        </>
+      )}
+    </dialog>
   );
 }

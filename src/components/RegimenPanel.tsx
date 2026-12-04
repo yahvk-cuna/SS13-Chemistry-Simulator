@@ -1124,10 +1124,10 @@ export function RegimenPanel({
   return (
     <section className="panel">
       <div className="panel-header">
-        <div className="panel-title">
+        <h2 className="panel-title">
           <Syringe size={15} style={{ color: 'var(--accent)' }} aria-hidden="true" />
           给药方案 ({doses.filter((d) => d.enabled).length})
-        </div>
+        </h2>
         <div style={{ display: 'flex', gap: 5 }}>
           {doses.length > 0 && (
             <button
@@ -1173,8 +1173,12 @@ export function RegimenPanel({
                 value={schemeName}
                 onChange={(e) => setSchemeName(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && doses.length > 0) {
-                    handleSaveCurrent();
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                    if (doses.length > 0) {
+                      handleSaveCurrent();
+                    }
                   }
                 }}
               />

@@ -6,6 +6,9 @@
   --bg-hover: #1e2d3f;
   --border: #243447;
   --border-strong: #344b66;
+  --scrollbar-thumb: #4b6584;
+  --scrollbar-track: var(--bg-app);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   --text: #e6edf3;
   --text-muted: #8b9cb3;
   --text-dim: #788ba1;
@@ -60,7 +63,7 @@ body {
   padding: 0;
   margin: -1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
 }
@@ -87,16 +90,25 @@ select:focus-visible {
   outline-offset: 2px;
 }
 
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+* {
+  scrollbar-width: thin;
 }
-::-webkit-scrollbar-track {
-  background: var(--bg-app);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: 4px;
+
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+  }
 }
 
 /* App Shell */
@@ -141,6 +153,7 @@ select:focus-visible {
 }
 
 .brand-title {
+  margin: 0;
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.01em;
@@ -227,7 +240,6 @@ textarea.ui-input {
   border-radius: 5px;
   padding: 4px 8px;
   color: var(--text);
-  outline: none;
 }
 
 select.ui-select:focus,
@@ -236,9 +248,21 @@ textarea.ui-input:focus {
   border-color: var(--accent);
 }
 
+select.ui-select:focus-visible,
+input.ui-input:focus-visible,
+textarea.ui-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 textarea.ui-input::placeholder,
 input.ui-input::placeholder {
   color: var(--text-dim);
+}
+
+input[type='search']::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 .btn {
@@ -411,7 +435,12 @@ input.ui-input::placeholder {
   box-shadow:
     0 12px 32px rgba(0, 0, 0, 0.65),
     0 0 0 1px rgba(255, 255, 255, 0.05);
-  animation: toast-slide-up 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast-banner {
+    animation: toast-slide-up 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
 }
 
 .toast-banner.neutral {
@@ -570,12 +599,6 @@ input.ui-input::placeholder {
 
 .toast-banner.paused .toast-progress {
   animation-play-state: paused;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .toast-banner {
-    animation: none;
-  }
 }
 
 /* Main Grid */
@@ -807,7 +830,17 @@ input.ui-input::placeholder {
   background: var(--bg-hover);
 }
 
+.panel-heading {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .panel-title {
+  margin: 0;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -923,13 +956,17 @@ input[type='range'] {
   font-family: var(--font-mono);
   font-size: 11.5px;
   color: var(--text);
-  outline: none;
   appearance: textfield;
   -moz-appearance: textfield;
 }
 
 .num-input-sm:focus {
   border-color: var(--accent);
+}
+
+.num-input-sm:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .num-input-sm::-webkit-outer-spin-button,
@@ -1460,29 +1497,36 @@ fieldset.sub-box {
   opacity: 0.92;
 }
 
-/* Modals */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  background: rgba(4, 8, 13, 0.78);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-
-.modal-card {
-  width: min(980px, 100%);
+/* Modals (native <dialog>) */
+dialog.modal-dialog {
+  padding: 0;
+  margin: auto;
+  width: min(var(--modal-width, 980px), calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
   max-height: 86vh;
+  max-height: 86dvh;
   background: var(--bg-panel);
+  color: var(--text);
   border: 1px solid var(--border-strong);
   border-radius: 12px;
-  display: flex;
-  flex-direction: column;
   overflow: hidden;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
+dialog.modal-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.modal-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.modal-dialog::backdrop {
+  background: rgba(4, 8, 13, 0.78);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .modal-header {

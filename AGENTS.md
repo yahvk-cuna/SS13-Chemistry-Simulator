@@ -1,6 +1,6 @@
 # Tianguan13 / SS13 药物代谢与伤势模拟器 — Agent 工作区规则
 
-本文件由工作区根目录自动加载，适用于 `/home/yahvk/ss13-chem-sim` 下所有对话与子代理。
+本文件由工作区根目录自动加载，适用于本仓库下所有对话与子代理。
 
 ## 1. 先对齐方案再动手（人类主导决策）
 
@@ -11,33 +11,40 @@
   4. 显著的 UI 布局、交互流程或视觉形态改动。
 - **不要因用户使用祈使句就擅自全盘拍板**：当需求描述仍较宽泛时，先提问/汇报计划并等用户拍板，再进入编码实现。仅当细节已由用户明确指定、或属于既定方案内的小范围修补时，才直接修改代码。
 
-## 2. 上手必读开发索引与缓存（禁止盲目全库搜索）
+## 2. 分层读取架构文档、试剂索引与上游缓存
 
-- **第一步先读 [DEV_INDEX.md](file:///home/yahvk/ss13-chem-sim/DEV_INDEX.md)**：在阅读代码、修改药理逻辑或查询 `/home/yahvk/Tianguan13` 上游源码前，必须先读取 `DEV_INDEX.md`。该文件同时承担 **上游仓库 `/home/yahvk/Tianguan13` 的持久化检索缓存** 角色。
-- `DEV_INDEX.md` 已记录本项目的模块目录、上游 `/home/yahvk/Tianguan13` 中已验证存在的 `.dm` / `.json` 精确路径（包含 `atmospherics/`、`impure_reagents/`、`drinks/`、`food_and_drinks/`、`living/blood.dm` 等非直观子目录）、12 步 Tick 主循环顺序、内置试剂 ID 以及已知坑点。
-- 查询上游机制、容器/机器规则或添加新药物时，优先依据 `DEV_INDEX.md` 第 3 节列出的精确路径与符号定范围读取；命中缓存则不再对 `~/Tianguan13` 做全仓库扫描。
+- **按任务先读 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**：涉及代码逻辑、架构设计、药理模拟或制定方案前，先读取 `docs/ARCHITECTURE.md`，掌握当前模块结构、12 步 Tick 主循环与系统不变量；纯文案或已明确目标文件的极小改动可按需跳过。
+- **查阅内置试剂**：全局浏览全部内置试剂的靶点、OD 与机制特征时读取 [docs/REAGENT_INDEX.md](docs/REAGENT_INDEX.md)；按多特征交集筛选或获取 [src/engine/reagents.ts](src/engine/reagents.ts) 实时行号时运行 `bun run reagents -- [--trait <特征>] [--category <分类>] [关键词]`。
+- **按需读取 [docs/UPSTREAM_CACHE.md](docs/UPSTREAM_CACHE.md)**：涉及药理核对、新增药物、容器/机器/器官/过敏机制、官汉译名或查询上游 `Tianguan13` 源码时，先读取 `docs/UPSTREAM_CACHE.md`，依据其中记录的精确 `.dm` / `.json` 路径定范围读取；命中缓存则不再对上游仓库做全库扫描。
+  - 上游 `Tianguan13` 仓库固定位于同级目录 `../Tianguan13`；需要查阅上游源码但无法读取 `../Tianguan13`（不存在或无访问权限）时，必须明确提示用户。
+- **[CHANGELOG.md](CHANGELOG.md)** 为面向用户的更新日志，启动对话无需读取。
 
-## 3. 持续维护与缓存写回 `DEV_INDEX.md`
+## 3. 持续维护文档与缓存写回
 
-在完成功能开发、Bug 修复、药理参数调整，以及**任何触发了上游仓库新搜索的对话**收尾阶段，务必按以下清单同步更新 [DEV_INDEX.md](file:///home/yahvk/ss13-chem-sim/DEV_INDEX.md)：
+在完成功能开发、Bug 修复、药理参数调整，以及**任何触发了上游仓库新搜索的对话**收尾阶段，按以下分工同步更新对应文档：
 
-1. **上游仓库搜索结果即查即缓存（命中即写回，问答与编码均适用）**：无论是修改代码还是纯技术问答，只要 `DEV_INDEX.md` 未覆盖某主题而导致你不得不去 `/home/yahvk/Tianguan13` 搜索（如 `grep` / `find` 查找 `.dm` 定义、机器、容器、配方、系统机制等），都必须在完成查阅后，**主动将新验证的文件路径、关键类型/proc 符号与核心结论写入 `DEV_INDEX.md`（优先补入第 3 节）作为永久缓存**，让后续对话直接命中（例外：仅当当前上下文明确禁止写文件且用户未要求更新时延后或先征询确认）。
-2. **目录与文件变更**：新增、删除或重命名源码文件（或显著改动核心导出符号）时，更新 **第 2 节** 目录索引（通过文件路径与导出符号定位，**不要写具体行数或 `#L` 行号锚点**）。
-3. **药理与数据变更**：新增、删除或调整试剂、体内反应、核心公式或 Tick 顺序时，更新 **第 4 节**（引擎规则）与 **第 5 节**（试剂分类列表）。
-4. **上游基准提交更新**：若依据更新后的 `~/Tianguan13` 提交同步参数，同步更新 **第 1 节** 的基准 commit hash。
-5. **坑点与开发日志**：遇到新的隐含约束或定位到边界问题（如 `deadProcess`、响应式断点、KPI 统计口径等），写入 **第 6 节**；每次实质性改动后，在 **第 7 节（Devlog）** 按日期追加变更摘要与通过情况。
-6. **禁止写入高易变数据**：不要向 `DEV_INDEX.md` 写入文件行数、源码行号锚点（`#L...`）、测试/构建耗时、打包模块数或依赖补丁版本号等高频变动信息，避免每次小改都失真。
+1. **上游检索结果即查即缓存 → [docs/UPSTREAM_CACHE.md](docs/UPSTREAM_CACHE.md)**（问答与编码均适用）：只要 `docs/UPSTREAM_CACHE.md` 未覆盖某主题而导致你不得不去上游 `Tianguan13` 仓库搜索（如 `grep` / `find` 查找 `.dm` 定义、机器、容器、配方、系统机制等），都必须在完成查阅后，**主动将新验证的仓内相对路径、关键类型/proc 符号与核心结论写入 `docs/UPSTREAM_CACHE.md`** 作为永久缓存（例外：仅当当前上下文明确禁止写文件且用户未要求更新时延后或先征询确认）。若依据更新后的上游提交同步参数，同步更新 `docs/UPSTREAM_CACHE.md` 中的基准 commit hash。
+2. **现行结构、规则与不变量 → [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) & [docs/REAGENT_INDEX.md](docs/REAGENT_INDEX.md)**：
+   - 新增、删除或重命名源码文件（或显著改动核心入口符号）时，更新 `docs/ARCHITECTURE.md` **第 1 节**（每行保持 1–2 句，只写职责与关键入口符号，不抄具体数值、全量导出列表或细粒度交互流水账）；
+   - 调整体内反应、核心公式或 Tick 顺序时，更新 `docs/ARCHITECTURE.md` **第 2 节**；
+   - 增删试剂或修改试剂元数据（名称、归类、靶点、代谢率、OD、纯度、逆产物或过敏/纯度集合）后，运行 `bun run docs:gen` 同步更新 `docs/REAGENT_INDEX.md`；
+   - 沉淀新的架构不变量或隐含坑点时，写入 `docs/ARCHITECTURE.md` **第 4 节**；
+   - 保持 `docs/ARCHITECTURE.md` 精简（软上限 **≤ 30 KB**），确保始终可单次完整读取。
+3. **面向用户的变更 → [CHANGELOG.md](CHANGELOG.md)**：仅在产生**用户可见的新功能、交互/药理变化、重要修复或构建/部署变动**时，在 `CHANGELOG.md` 顶部按日期倒序追加简洁条目（按「新增 / 优化与变更 / 修复」归类，每条 1 句话描述用户侧变化，不写内部文件名、CSS 类名或验证流水账）；若核心对外功能发生重大演进，同步检查 [README.md](README.md) 功能概述以防滞后。纯内部重构或文档微调无需写入。
+4. **文档卫生约束（由单测强制校验）**：
+   - 不要向任何提交进仓库的文档写入文件行数、源码行号锚点（`#L...`）、测试/构建耗时、打包模块数或依赖补丁版本号等高频变动信息；
+   - 文档中统一使用相对路径（上游源码使用相对 `Tianguan13` 根目录的路径），禁止写入本机用户目录绝对路径或本地文件协议链接。
 
 ## 4. 项目规范与验证要求
 
-- **中文术语优先级**（严格遵循）：
-  1. `/home/yahvk/Tianguan13/tools/i18n/mt/glossary.zh-Hans.json`
-  2. `/home/yahvk/Tianguan13/strings/i18n/zh-Hans/tgui.json`、`/home/yahvk/Tianguan13/strings/i18n/zh-Hans/datum.json`、`/home/yahvk/Tianguan13/strings/i18n/health_scan_labels.json`
+- **中文术语优先级**（严格遵循，路径均相对上游 `Tianguan13` 仓库根目录；优先运行 `bun run i18n -- [--fuzzy] [--all] <关键词...>` 按优先级一键查询并自动完成 `datum.json` 哈希两跳）：
+  1. `tools/i18n/mt/glossary.zh-Hans.json`
+  2. `strings/i18n/zh-Hans/tgui.json`、`strings/i18n/en/datum.json` + `strings/i18n/zh-Hans/datum.json`、`strings/i18n/health_scan_labels.json`
   3. TG13 中文 Wiki 常用译名（将其余别名放入 `ReagentDef.aliases` 以保持检索可达）。
 - **统一包管理器与运行器**：本项目的依赖安装、脚本运行与一次性 CLI 执行统一使用 `bun` / `bunx`。
 - **删除内容不留痕**：已从项目中删除的功能、选项、工具或命令必须清理干净，不要在代码注释、规则或文档中用“禁止使用 X / 已移除 X / 原先为 X”等方式留下历史痕迹，始终只正面描述现行方案。
-- **TypeScript 严格检查**：[tsconfig.json](file:///home/yahvk/ss13-chem-sim/tsconfig.json) 开启了 `strict`、`noUnusedLocals`、`noUnusedParameters`，未使用的回调参数需加 `_` 前缀。
+- **TypeScript 严格检查**：[tsconfig.json](tsconfig.json) 开启了 `strict`、`noUnusedLocals`、`noUnusedParameters`，未使用的回调参数需加 `_` 前缀。
 - **修改后必跑验证**：完成代码修改后运行以下三项并确认全部通过：
-  - `bun run test`（运行 `vitest run`；注意使用 `bun run test` 而非 `bun test`）
+  - `bun run test`（运行 `vitest run`，含文档路径、试剂索引同步与注册表一致性校验；注意使用 `bun run test` 而非 `bun test`）
   - `bun run typecheck`（`tsc --noEmit`）
   - `bun run build`（`tsc -b && vite build`）

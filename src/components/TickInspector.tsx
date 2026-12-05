@@ -1,5 +1,5 @@
 import { Activity } from 'lucide-react';
-import { BLOOD_VOLUME_NORMAL, MOB_STAT_ZH, clamp } from '../engine/constants';
+import { BLOOD_VOLUME_NORMAL, MOB_STAT_ZH, SALINE_GLUCOSE_MAX_STACKS, clamp } from '../engine/constants';
 import { getDisplayColor } from '../engine/reagents';
 import type { OrganSlot, TickSnapshot } from '../engine/types';
 
@@ -38,6 +38,12 @@ const TRAIT_LABELS: Record<string, string> = {
 
 export function TickInspector({ snapshot }: TickInspectorProps) {
   const hpPct = clamp((snapshot.health + 100) / 200, 0, 1) * 100;
+  const salineReagent = snapshot.bloodReagents.find(
+    (r) => r.id === 'salglu_solution' && r.volume > 0,
+  );
+  const hasSalineInBlood = Boolean(salineReagent);
+  const salineBonusBlood = Math.max(0, snapshot.effectiveBloodVolume - snapshot.bloodVolume);
+  const salineRawBonus = salineReagent ? salineReagent.volume * snapshot.salineDilutionMultiplier : 0;
   const hpBarColor =
     snapshot.stat === 'STABLE'
       ? 'var(--good)'
@@ -127,18 +133,51 @@ export function TickInspector({ snapshot }: TickInspectorProps) {
         {/* Vitals row */}
         <div className="grid-2" style={{ fontSize: 11.5 }} role="group" aria-label="当前体温、血量与伤口">
           <div className="sub-box" style={{ gap: 3 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span className="control-label">体表/核心温</span>
-              <span className="mono">
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+              <span className="control-label" style={{ whiteSpace: 'nowrap' }}>
+                体表/核心温
+              </span>
+              <span className="mono" style={{ whiteSpace: 'nowrap' }}>
                 {snapshot.bodyTemp.toFixed(0)}K / {snapshot.coreTemp.toFixed(0)}K
               </span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span className="control-label">血量 / 出血</span>
-              <span className="mono">
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+              <span className="control-label" style={{ whiteSpace: 'nowrap' }}>
+                血量 / 出血
+              </span>
+              <span className="mono" style={{ whiteSpace: 'nowrap' }}>
                 {snapshot.bloodVolume.toFixed(0)}u / {snapshot.bleedFlow.toFixed(2)}
               </span>
             </div>
+            {hasSalineInBlood && (
+              <>
+                <div
+                  style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}
+                  title={`盐水稀释衰减层数 ${snapshot.salineDilutionStacks.toFixed(0)} / ${SALINE_GLUCOSE_MAX_STACKS}（理论代偿 +${salineRawBonus.toFixed(1)}u，有效血量上限 ${BLOOD_VOLUME_NORMAL}u）`}
+                >
+                  <span className="control-label" style={{ whiteSpace: 'nowrap' }}>
+                    盐水代偿
+                  </span>
+                  <span
+                    className="mono"
+                    style={{
+                      whiteSpace: 'nowrap',
+                      color: snapshot.salineDilutionMultiplier <= 2 ? 'var(--warn)' : 'var(--c-blood)',
+                    }}
+                  >
+                    {snapshot.salineDilutionMultiplier.toFixed(2)}× (+{salineBonusBlood.toFixed(0)}u)
+                  </span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+                  <span className="control-label" style={{ whiteSpace: 'nowrap' }}>
+                    等效血量
+                  </span>
+                  <span className="mono" style={{ whiteSpace: 'nowrap', color: 'var(--c-blood)' }}>
+                    {snapshot.effectiveBloodVolume.toFixed(0)}u
+                  </span>
+                </div>
+              </>
+            )}
           </div>
           <div className="sub-box" style={{ gap: 3 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>

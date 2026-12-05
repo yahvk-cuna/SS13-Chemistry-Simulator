@@ -31,6 +31,10 @@ import {
   MAX_STAMINA,
   PATCH_TRANSFER_PER_TICK,
   REM,
+  SALINE_DILUTION_CAP,
+  SALINE_GLUCOSE_BASE_MULTIPLIER,
+  SALINE_GLUCOSE_MAX_STACKS,
+  SALINE_GLUCOSE_STACK_DILUTION,
   SSMOBS_DT,
   STAMINA_REGEN_TIME,
   STANDARD_ORGAN_HEALING,
@@ -138,6 +142,7 @@ function createInitialState(patient: PatientConfig): SimMutableState {
     stat,
     bloodVolume: clamp(patient.bloodVolume, 0, BLOOD_VOLUME_NORMAL),
     effectiveBloodVolume: clamp(patient.bloodVolume, 0, BLOOD_VOLUME_NORMAL),
+    salineDilutionStacks: 0,
     bleedFlow: Math.max(0, patient.bleedFlow),
     woundCount: patient.woundSeverity === 'none' ? 0 : Math.max(0, patient.woundCount),
     woundSeverity: patient.woundSeverity,
@@ -262,6 +267,12 @@ interface TickAllergyInfo {
   stateById: Map<string, 'active' | 'blocked'>;
 }
 
+function computeSalineDilutionMultiplier(stacks: number): number {
+  return stacks > 0
+    ? Math.max(0, SALINE_GLUCOSE_BASE_MULTIPLIER - stacks * SALINE_GLUCOSE_STACK_DILUTION)
+    : SALINE_GLUCOSE_BASE_MULTIPLIER;
+}
+
 function takeSnapshot(
   state: SimMutableState,
   tick: number,
@@ -291,6 +302,8 @@ function takeSnapshot(
     stamcrit: state.stamcrit,
     bloodVolume: Number(state.bloodVolume.toFixed(2)),
     effectiveBloodVolume: Number(state.effectiveBloodVolume.toFixed(2)),
+    salineDilutionStacks: Number(state.salineDilutionStacks.toFixed(1)),
+    salineDilutionMultiplier: Number(computeSalineDilutionMultiplier(state.salineDilutionStacks).toFixed(2)),
     bleedFlow: Number(state.bleedFlow.toFixed(2)),
     woundCounter: Number(state.woundCounter.toFixed(1)),
     woundsRemaining: state.woundCount,
@@ -1357,7 +1370,23 @@ export function runSimulation(
       }
     }
 
-    // 8. Blood & Bleeding (blood.dm:154-280)
+    // 8. Blood & Bleeding (blood.dm, drug_effects.dm:saline_glucose_dilution)
+    if (state.salineDilutionStacks > 0) {
+      const hasSalglu = state.blood.some(
+        (r) => r.id === 'salglu_solution' && r.volume >= CHEMICAL_VOLUME_ROUNDING,
+      );
+      if (hasSalglu) {
+        if (state.stat !== 'DEAD') {
+          state.salineDilutionStacks = Math.min(
+            SALINE_GLUCOSE_MAX_STACKS,
+            state.salineDilutionStacks + dt,
+          );
+        }
+      } else {
+        state.salineDilutionStacks = Math.max(0, state.salineDilutionStacks - dt);
+      }
+    }
+
     if (!state.inStasis && state.stat !== 'DEAD') {
       const heartMult =
         state.heartAttack && !state.traits.has('TRAIT_STABLEHEART')
@@ -1378,10 +1407,19 @@ export function runSimulation(
           state.bleedFlow = Math.max(0, state.bleedFlow - 0.02 * dt);
         }
       }
+    }
 
-      const salgluVol = state.blood.find((r) => r.id === 'salglu_solution')?.volume ?? 0;
-      state.effectiveBloodVolume = Math.min(BLOOD_VOLUME_NORMAL, state.bloodVolume + salgluVol * 5);
+    const salgluVol = state.blood.find((r) => r.id === 'salglu_solution')?.volume ?? 0;
+    const salineMult =
+      salgluVol > 0 && state.salineDilutionStacks > 0
+        ? computeSalineDilutionMultiplier(state.salineDilutionStacks)
+        : 0;
+    state.effectiveBloodVolume =
+      state.bloodVolume < SALINE_DILUTION_CAP
+        ? Math.min(BLOOD_VOLUME_NORMAL, state.bloodVolume + salgluVol * salineMult)
+        : state.bloodVolume;
 
+    if (!state.inStasis && state.stat !== 'DEAD') {
       const effRatio = state.effectiveBloodVolume / BLOOD_VOLUME_NORMAL;
       const targetOxy = Math.max((1 - effRatio) * 100, 0);
       if (targetOxy > 0 && state.oxy < targetOxy) {

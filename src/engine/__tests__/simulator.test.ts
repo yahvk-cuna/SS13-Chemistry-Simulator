@@ -734,6 +734,7 @@ describe('Tianguan13 Pharmacology Simulator', () => {
       'albuterol',
       'insulin',
       'regen_jelly',
+      'diluted_regen_jelly',
       'strange_reagent',
       'determination',
       'honey',
@@ -987,5 +988,92 @@ describe('Tianguan13 Pharmacology Simulator', () => {
     };
     const decodedAuto = decodeScenarioPayload(encodeScenarioPayload(autoScenario));
     expect(decodedAuto.durationSeconds).toBe(0);
+  });
+
+  it('decays Saline-Glucose blood dilution multiplier from ~5x down to 1x over ~200s and recovers after clearance', () => {
+    // 25u salglu lasts 250s (0.2u/tick), so stacks reach max (200 -> 1.0x) by t=200s
+    const longRes = runSimulation(
+      makeBasePatient({ bloodVolume: 250 }),
+      [dose('salglu_solution', 25, { purity: 1.0 })],
+      { durationSeconds: 220, rngMode: 'expected', seed: 1 },
+    );
+
+    const s0 = longRes.snapshots[0];
+    expect(s0.salineDilutionStacks).toBe(0);
+    expect(s0.salineDilutionMultiplier).toBe(5);
+
+    const s1 = longRes.snapshots[1]; // t=2s: stacks = 3 -> mult = 4.94
+    const vol1 = s1.bloodReagents.find((r) => r.id === 'salglu_solution')?.volume ?? 0;
+    expect(vol1).toBeCloseTo(24.8, 2);
+    expect(s1.salineDilutionStacks).toBe(3);
+    expect(s1.salineDilutionMultiplier).toBeCloseTo(4.94, 2);
+    expect(s1.effectiveBloodVolume - s1.bloodVolume).toBeCloseTo(vol1 * 4.94, 1);
+
+    const s100 = longRes.snapshots[100]; // t=200s: stacks capped at 200 -> mult = 1.0
+    const vol100 = s100.bloodReagents.find((r) => r.id === 'salglu_solution')?.volume ?? 0;
+    expect(vol100).toBeCloseTo(5.0, 2);
+    expect(s100.salineDilutionStacks).toBe(200);
+    expect(s100.salineDilutionMultiplier).toBeCloseTo(1.0, 2);
+    expect(s100.effectiveBloodVolume - s100.bloodVolume).toBeCloseTo(vol100 * 1.0, 1);
+
+    // Short 2u dose (clears at t=20s, stacks=19 after tick 10 clearance -> decays 2/tick)
+    // Partial recovery (re-dose at t=28s, tick 14) keeps residual stacks; full recovery (re-dose at t=60s, tick 30) resets to fresh ~4.94x
+    const partialRes = runSimulation(
+      makeBasePatient({ bloodVolume: 250 }),
+      [
+        dose('salglu_solution', 2, { startTime: 0, purity: 1.0 }),
+        dose('salglu_solution', 2, { startTime: 28, purity: 1.0 }),
+      ],
+      { durationSeconds: 32, rngMode: 'expected', seed: 1 },
+    );
+    const snapPartial = partialRes.snapshots[14]; // t=28s (delivery tick of 2nd dose)
+    const volPartial = snapPartial.bloodReagents.find((r) => r.id === 'salglu_solution')?.volume ?? 0;
+    const multPartial = (snapPartial.effectiveBloodVolume - snapPartial.bloodVolume) / volPartial;
+    expect(multPartial).toBeLessThan(4.9);
+    expect(multPartial).toBeGreaterThan(4.5);
+
+    const fullRes = runSimulation(
+      makeBasePatient({ bloodVolume: 250 }),
+      [
+        dose('salglu_solution', 2, { startTime: 0, purity: 1.0 }),
+        dose('salglu_solution', 2, { startTime: 60, purity: 1.0 }),
+      ],
+      { durationSeconds: 64, rngMode: 'expected', seed: 1 },
+    );
+    const snapFull = fullRes.snapshots[30]; // t=60s (delivery tick of 2nd dose after full decay)
+    const volFull = snapFull.bloodReagents.find((r) => r.id === 'salglu_solution')?.volume ?? 0;
+    const multFull = (snapFull.effectiveBloodVolume - snapFull.bloodVolume) / volFull;
+    expect(multFull).toBeCloseTo(4.94, 2);
+  });
+
+  it('simulates Diluted Regenerative Jelly slow 0.05u/tick metabolism, 0.1125/tick omni-heal, and no OD', () => {
+    const res = runSimulation(
+      makeBasePatient({ brute: 30, burn: 30, tox: 30, oxy: 30 }),
+      [dose('diluted_regen_jelly', 5, { purity: 1.0 })],
+      { durationSeconds: 20, rngMode: 'expected', seed: 1 },
+    );
+
+    const s1 = res.snapshots[1];
+    expect(s1.bloodReagents.find((r) => r.id === 'diluted_regen_jelly')?.volume).toBeCloseTo(4.95, 3);
+    // ratio = REM * 0.05 = 0.125 -> heal = 0.45 * 0.125 * 2 = 0.1125/tick
+    expect(s1.brute).toBeCloseTo(29.89, 2);
+    expect(s1.burn).toBeCloseTo(29.89, 2);
+    expect(s1.tox).toBeCloseTo(29.89, 2);
+    expect(s1.oxy).toBeCloseTo(29.89, 2);
+    // After 10 ticks (20s): 0.5u consumed, 1.125 healed per non-breathing damage type
+    const s10 = res.snapshots[10];
+    expect(s10.bloodReagents.find((r) => r.id === 'diluted_regen_jelly')?.volume).toBeCloseTo(4.5, 2);
+    expect(s10.brute).toBeCloseTo(28.875, 1);
+    expect(s10.burn).toBeCloseTo(28.875, 1);
+    expect(s10.tox).toBeCloseTo(28.875, 1);
+    expect(res.summary.triggeredODs).toHaveLength(0);
+
+    // High dose still has no overdose threshold
+    const highDose = runSimulation(
+      makeBasePatient({ brute: 10 }),
+      [dose('diluted_regen_jelly', 100, { purity: 1.0 })],
+      { durationSeconds: 10, rngMode: 'expected', seed: 1 },
+    );
+    expect(highDose.summary.triggeredODs).toHaveLength(0);
   });
 });

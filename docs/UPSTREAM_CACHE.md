@@ -3,7 +3,7 @@
 > 记录已在上游 `Tianguan13` 仓库验证存在的精确 `.dm` / `.json` 路径、关键符号与机制结论（注意 `atmospherics/`、`impure_reagents/`、`drinks/`、`food_and_drinks/`、`living/blood.dm` 等非直观子目录）。
 >
 > - **上游仓库位置**：固定位于同级目录 `../Tianguan13`（需要查阅但无法读取时请主动提示用户）；以下路径均相对上游仓库根目录。
-> - **当前基准提交**：`2f7bad2d63227592124b7f891151e8af3d9d9bb0`
+> - **当前基准提交**：`78584ebfda1171afe325084f992a95e07b42ea26`
 > - **在线 Wiki 参考**：TG13 中文 Wiki 药物章节（`https://tgwiki.spacestation14cn.com/index.php?title=Guide_to_chemistry#%E8%8D%AF%E7%89%A9_2`）
 
 ---
@@ -61,7 +61,8 @@
 - **碳基/人类生命循环与子系统周期**：
   - `code/modules/mob/living/life.dm`、`code/modules/mob/living/carbon/life.dm`、`code/modules/mob/living/carbon/carbon.dm`、`code/modules/mob/living/carbon/damage_procs.dm`、`code/modules/mob/living/damage_procs.dm`
   - `code/modules/mob/living/carbon/human/life.dm`、`code/modules/mob/living/carbon/human/_species.dm`（体表/核心温传导与自动回温对数方程）
-  - `code/modules/mob/living/blood.dm`（位于 `living/` 而非 `carbon/`：失血、造血、低血量缺氧计算）
+  - `code/modules/mob/living/blood.dm`（位于 `living/` 而非 `carbon/`：失血、造血、低血量缺氧计算与 `get_blood_volume(apply_modifiers = TRUE)` 盐水稀释上限 `SALINE_DILUTION_CAP`）
+  - `code/datums/status_effects/_status_effect.dm`、`code/datums/status_effects/stacking_effect.dm`、`code/datums/status_effects/drug_effects.dm`（叠加状态效果基类及 `/datum/status_effect/stacking/saline_glucose_dilution`：初始 `stacks = 1`、上限 `200`、衰减系数 `0.02/层`，在血中存活每秒 `+1` 线性把盐水血量倍率从 `~5x` 降至 `1x`，无盐水后按 `1/s` 衰减恢复）
   - `code/datums/status_effects/debuffs/stamcrit.dm`（耐力损耗 `>= 100` 触发倒地及 10 秒重置定时器）
   - `code/controllers/subsystem/mobs.dm` & `code/controllers/subsystem/processing/processing.dm`：`SSmobs` 周期 `wait = 2 SECONDS`，`SSprocessing` 周期 `wait = 1 SECONDS`（嵌入物/贴片驱动）
   - `code/modules/reagents/stacked_effects/stacked_effects.dm`：`GLOB.stacked_metabolization_effect`（`metabolize()` 末尾的多试剂协同副作用钩子，当前主要为咖啡/茶类饮品组合效果）
@@ -78,7 +79,7 @@
 - `code/game/objects/items/storage/medkit.dm` & `code/modules/vending/medical.dm`：`/obj/item/storage/medkit/advanced`（高级急救箱，含 `3` 张预制合成肉即时贴片）可在 `NanoMed Plus` 的 `premium` 栏位购买。
 - `modular_zubbers/code/game/machinery/lizard_gas.dm` & `modular_zubbers/code/modules/research/designs/deforest_brand_bioregen_designs.dm`：`DeForest Brand Bio-Regenerator`（`/obj/machinery/biogenerator/lizard_gas_medvendor`）可消耗 `500 biomass` 打印预制 `patch/synthflesh`。
 - `code/game/machinery/iv_drip.dm`、`code/modules/reagents/reagent_containers/chem_pack.dm` & `code/modules/reagents/reagent_containers/blood_pack.dm`：`/obj/machinery/iv_drip` 每次挂接单个容器（`100u` `/obj/item/reagent_containers/chem_pack`、`200u` `/obj/item/reagent_containers/blood` 或烧杯），在 `process(seconds_per_tick)` 中以 `transfer_rate * seconds_per_tick`（`transfer_rate` 上限 `5u/s`，即 `10u/tick`）调用 `trans_to(..., methods = INJECT)`，按容器余量比例共享同一输液泵速率。
-- `code/modules/reagents/reagent_containers/syringes.dm` & `code/modules/reagents/reagent_containers/hypospray.dm`：普通注射器 `/obj/item/reagent_containers/syringe` 上限 `15u`（可选推注量 `5/10/15u`）；`/obj/item/reagent_containers/hypospray` 高压注射枪常规容量 `30u`（`CMO` `60u`、`combat` `90u`），每次按 `amount_per_transfer_from_this` 分次注入。
+- `code/modules/reagents/reagent_containers/syringes.dm` & `code/modules/reagents/reagent_containers/hypospray.dm`：普通注射器 `/obj/item/reagent_containers/syringe` 上限 `15u`（可选推注量 `5/10/15u`）；`/obj/item/reagent_containers/hypospray` 高压注射枪常规容量 `30u`（`CMO` `60u`、`combat` `90u`），每次按 `amount_per_transfer_from_this` 分次注入；紫色豪华生存笔 `/obj/item/reagent_containers/hypospray/medipen/survival/luxury/purple` 含 `5u` `/datum/reagent/medicine/regen_jelly/diluted`（稀释再生凝胶）。
 - `code/modules/reagents/reagent_containers/medigel.dm`、`code/modules/reagents/reagent_containers/inhaler.dm` & `code/modules/reagents/reagent_containers/spray.dm`：医用凝胶瓶 `60u`（单次喷涂 `5/10u`，以 `PATCH` 方式作用）；吸入器；喷雾瓶 `250u`（单次 `5/10u` 生成 `chempuff`）。
 - `code/modules/atmospherics/machinery/components/unary_devices/cryo.dm`：`/obj/machinery/cryo_cell` 冷冻舱装入烧杯后，在舱内气体达到 `CRYO_MIN_GAS_MOLES`（`5`）且乘员存活未满血/尚有伤口时，持续以 `VAPOR` 方式按 `(0.5 / (efficiency * 25)) * dt` 消耗烧杯药液并按 `efficiency * 25` 放大传输量。
 

@@ -149,6 +149,7 @@ export const REAGENT_SHARE_ORDER = [
   'ethanol',
   'sugar',
   'water',
+  'diluted_regen_jelly',
 ] as const;
 
 const REAGENT_INDEX_BY_ID: ReadonlyMap<string, number> = new Map(

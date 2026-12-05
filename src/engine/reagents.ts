@@ -911,6 +911,32 @@ const ALL_REAGENTS: ReagentDef[] = [
     },
   },
   {
+    id: 'diluted_regen_jelly',
+    enName: 'Diluted Regenerative Jelly',
+    zhName: '稀释再生凝胶',
+    aliases: ['稀释再生果冻'],
+    category: 'superior',
+    targets: ['全伤', '钝伤', '烧伤', '毒素', '窒息'],
+    color: '#CC23FF',
+    ph: 7,
+    metabolizationRate: 0.125 * REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: true,
+    reverseMetabolism: true,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '稀释版再生果冻：极慢代谢（0.05u/tick），每 tick 平衡治疗四项基础伤害各 0.1125 点，无过量阈值与副作用。',
+    mechanicsNoteZh: '四项各 -0.45 * ratio * dt = -0.1125/tick（0.125x 代谢率，每 1u 持续 40 秒共治各 2.25 点）；见于紫色豪华生存笔。',
+    onMobLife(ctx, _inst, ratio, dt) {
+      const heal = 0.45 * ratio * dt;
+      ctx.state.brute = Math.max(0, ctx.state.brute - heal);
+      ctx.state.burn = Math.max(0, ctx.state.burn - heal);
+      ctx.state.oxy = Math.max(0, ctx.state.oxy - heal);
+      ctx.state.tox = Math.max(0, ctx.state.tox - heal);
+    },
+  },
+  {
     id: 'pen_acid',
     enName: 'Pentetic Acid',
     zhName: '喷替酸',
@@ -1277,8 +1303,13 @@ const ALL_REAGENTS: ReagentDef[] = [
     isMedicine: true,
     reverseMetabolism: true,
     penetratesSkin: 'VAPOR',
-    summaryZh: '每 1u 临时等效稀释 +5u 血量（防大失血缺氧），每 tick 恢复 0.5u 血液，约 33% 概率治 0.5 钝/烧伤。',
-    mechanicsNoteZh: '过量阈值高达 60u；过量时 33% 概率反向造成 0.5 钝/烧伤。',
+    summaryZh: '每 1u 临时等效稀释最多 ~5u 血量（持续在血中约 200 秒线性衰减至 1x，防大失血缺氧），每 tick 恢复 0.5u 血液，约 33% 概率治 0.5 钝/烧伤。',
+    mechanicsNoteZh: '入血施加稀释衰减状态（初始 4.98x，持续存在每秒降 0.02x 至最低 1x，停药后按 1 层/秒恢复）；过量阈值高达 60u，过量时 33% 概率反向造成 0.5 钝/烧伤。',
+    onMobAdd(ctx) {
+      if (ctx.state.salineDilutionStacks <= 0) {
+        ctx.state.salineDilutionStacks = 1;
+      }
+    },
     onMobLife(ctx, _inst, ratio, dt) {
       const p = ctx.chance(18);
       if (p > 0) {
@@ -3502,6 +3533,7 @@ export const ALLERGY_BLACKLIST_IDS: ReadonlySet<string> = new Set([
   'godblood',
   'protozine',
   'regen_jelly',
+  'diluted_regen_jelly',
   'salglu_solution',
   'sansufentanyl',
   'strange_reagent',

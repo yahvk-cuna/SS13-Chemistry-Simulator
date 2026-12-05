@@ -1,6 +1,6 @@
 {
-  "baseCommit": "2f7bad2d63227592124b7f891151e8af3d9d9bb0",
-  "baseCommitDate": "2026-11-23",
+  "baseCommit": "78584ebfda1171afe325084f992a95e07b42ea26",
+  "baseCommitDate": "2026-12-01",
   "watchedCoreFiles": [
     "code/__DEFINES/mobs.dm",
     "code/__DEFINES/reagents.dm",
@@ -11,7 +11,9 @@
     "code/modules/reagents/chemistry/recipes/pyrotechnics.dm",
     "code/modules/food_and_drinks/recipes/food_mixtures.dm",
     "code/datums/quirks/negative_quirks/allergic.dm",
-    "code/datums/mutations/body.dm"
+    "code/datums/mutations/body.dm",
+    "code/modules/mob/living/blood.dm",
+    "code/datums/status_effects/drug_effects.dm"
   ],
   "watchedReagentFiles": [
     "code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm",
@@ -191,8 +193,8 @@
       "procHashes": {
         "on_mob_life": "sha256:795430d31cf2",
         "overdose_process": "sha256:5f02320d72a7",
-        "on_mob_metabolize": "sha256:5c7b99b12597",
-        "on_mob_end_metabolize": "sha256:ca3d197e6b59"
+        "on_mob_metabolize": "sha256:fa7151320527",
+        "on_mob_end_metabolize": "sha256:2713cde8cb3a"
       }
     },
     "convermol": {
@@ -247,6 +249,12 @@
         "on_mob_life": "sha256:d76cc7757d6e",
         "on_mob_end_metabolize": "sha256:482a33653611"
       }
+    },
+    "diluted_regen_jelly": {
+      "typePath": "/datum/reagent/medicine/regen_jelly/diluted",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
     },
     "diphenhydramine": {
       "typePath": "/datum/reagent/medicine/diphenhydramine",
@@ -639,10 +647,10 @@
       "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
       "overrideFiles": [],
       "procHashes": {
-        "on_mob_life": "sha256:567d5c8eda36",
+        "on_mob_life": "sha256:d2e5dfbe7829",
         "on_mob_dead": "sha256:0941f2e31039",
         "overdose_start": "sha256:317d34bde268",
-        "on_mob_delete": "sha256:e6e81f951239"
+        "on_mob_delete": "sha256:ef5aab32ef48"
       }
     },
     "nutriment": {
@@ -832,7 +840,7 @@
         "modular_skyrat/master_files/code/modules/reagents/medicine_reagents/medicine_reagents.dm"
       ],
       "procHashes": {
-        "on_mob_life": "sha256:01617f9c3d39",
+        "on_mob_life": "sha256:b582819244de",
         "expose_mob": "sha256:e2803bf82e3f"
       }
     },
@@ -871,7 +879,8 @@
       "overrideFiles": [],
       "procHashes": {
         "on_mob_life": "sha256:0410f5b36c6b",
-        "overdose_process": "sha256:84d28900147e"
+        "overdose_process": "sha256:84d28900147e",
+        "on_mob_add": "sha256:adcce897e450"
       }
     },
     "sansufentanyl": {

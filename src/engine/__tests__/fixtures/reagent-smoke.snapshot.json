@@ -9332,5 +9332,87 @@
       "od": [],
       "inv": false
     }
+  },
+  "diluted_regen_jelly": {
+    "normal": {
+      "hp": -13.25,
+      "stat": "SOFT_CRIT",
+      "brute": 38.31,
+      "burn": 38.31,
+      "tox": 18.31,
+      "oxy": 18.31,
+      "blood": 560,
+      "peakLiver": 0,
+      "peakHeart": 0,
+      "peakLungs": 0,
+      "peakBrain": 0,
+      "remVol": 14.25,
+      "od": [],
+      "inv": false
+    },
+    "low_purity": {
+      "hp": 30.06,
+      "stat": "STABLE",
+      "brute": 28.31,
+      "burn": 28.31,
+      "tox": 13.31,
+      "oxy": 0,
+      "blood": 560,
+      "peakLiver": 0,
+      "peakHeart": 0,
+      "peakLungs": 0,
+      "peakBrain": 0,
+      "remVol": 14.25,
+      "od": [],
+      "inv": false
+    },
+    "od": {
+      "hp": 55.06,
+      "stat": "STABLE",
+      "brute": 18.31,
+      "burn": 18.31,
+      "tox": 8.31,
+      "oxy": 0,
+      "blood": 560,
+      "peakLiver": 0,
+      "peakHeart": 0,
+      "peakLungs": 0,
+      "peakBrain": 0,
+      "remVol": 39.25,
+      "od": [],
+      "inv": false
+    },
+    "dead": {
+      "hp": -120,
+      "stat": "DEAD",
+      "brute": 120,
+      "burn": 100,
+      "tox": 0,
+      "oxy": 0,
+      "blood": 560,
+      "peakLiver": 0,
+      "peakHeart": 0,
+      "peakLungs": 0,
+      "peakBrain": 0,
+      "remVol": 15,
+      "od": [],
+      "inv": false
+    },
+    "stasis": {
+      "hp": 20,
+      "stat": "STABLE",
+      "brute": 40,
+      "burn": 40,
+      "tox": 0,
+      "oxy": 0,
+      "blood": 560,
+      "peakLiver": 0,
+      "peakHeart": 0,
+      "peakLungs": 0,
+      "peakBrain": 0,
+      "remVol": 15,
+      "od": [],
+      "inv": false
+    }
   }
 }

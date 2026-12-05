@@ -226,6 +226,7 @@ export interface SimMutableState {
   stat: MobStat;
   bloodVolume: number;
   effectiveBloodVolume: number;
+  salineDilutionStacks: number;
   bleedFlow: number;
   woundCount: number;
   woundSeverity: WoundSeverity;
@@ -295,6 +296,8 @@ export interface TickSnapshot {
   stamcrit: boolean;
   bloodVolume: number;
   effectiveBloodVolume: number;
+  salineDilutionStacks: number;
+  salineDilutionMultiplier: number;
   bleedFlow: number;
   woundCounter: number;
   woundsRemaining: number;

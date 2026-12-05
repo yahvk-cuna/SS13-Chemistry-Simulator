@@ -2,9 +2,9 @@ import type { MobStat } from './types';
 
 export const UPSTREAM_BASELINE = {
   repo: 'TianguanStation/Tianguan13',
-  commit: '2f7bad2d63227592124b7f891151e8af3d9d9bb0',
-  shortCommit: '2f7bad2d',
-  commitDate: '2026-11-23',
+  commit: '78584ebfda1171afe325084f992a95e07b42ea26',
+  shortCommit: '78584ebf',
+  commitDate: '2026-12-01',
 } as const;
 
 export const MOB_STAT_ZH: Record<MobStat, string> = {
@@ -54,6 +54,10 @@ export const BLOOD_VOLUME_RISKY = BLOOD_VOLUME_NORMAL * 0.55; // 308
 export const BLOOD_VOLUME_BAD = BLOOD_VOLUME_NORMAL * 0.4; // 224
 export const BLOOD_VOLUME_SURVIVE = BLOOD_VOLUME_NORMAL * 0.2; // 112
 export const BLOOD_REGEN_FACTOR = 0.25;
+export const SALINE_DILUTION_CAP = BLOOD_VOLUME_NORMAL;
+export const SALINE_GLUCOSE_BASE_MULTIPLIER = 5;
+export const SALINE_GLUCOSE_STACK_DILUTION = 0.02;
+export const SALINE_GLUCOSE_MAX_STACKS = 4 / SALINE_GLUCOSE_STACK_DILUTION; // 200
 export const OXYLOSS_PASSOUT_THRESHOLD = 50;
 
 export const STANDARD_ORGAN_THRESHOLD = 100;

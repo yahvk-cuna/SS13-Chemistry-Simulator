@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ACTIVE_REAGENT_LIST,
   EFFECT_TRAITS,
   MECHANISM_TRAITS,
   REAGENTS,
@@ -43,7 +44,10 @@ export function HandbookModal({
   const [selectedTraits, setSelectedTraits] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState<SortKey>('default');
   const [closeOnAdd, setCloseOnAdd] = useState(false);
+  const [showDeprecated, setShowDeprecated] = useState(false);
   const [justAddedName, setJustAddedName] = useState<string | null>(null);
+  const hasDeprecatedReagents = REAGENT_LIST.length > ACTIVE_REAGENT_LIST.length;
+  const baseReagentList = showDeprecated ? REAGENT_LIST : ACTIVE_REAGENT_LIST;
   const wasOpenRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const patientAllergySet = useMemo(() => new Set(patientAllergies), [patientAllergies]);
@@ -81,8 +85,8 @@ export function HandbookModal({
 
   const searchMatched = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return REAGENT_LIST;
-    return REAGENT_LIST.filter((r) => {
+    if (!q) return baseReagentList;
+    return baseReagentList.filter((r) => {
       const traits = traitsById[r.id] ?? r.targets;
       return (
         r.zhName.toLowerCase().includes(q) ||
@@ -93,7 +97,7 @@ export function HandbookModal({
         r.mechanicsNoteZh.toLowerCase().includes(q)
       );
     });
-  }, [search, traitsById]);
+  }, [search, traitsById, baseReagentList]);
 
   const filtered = useMemo(() => {
     const list =
@@ -246,8 +250,19 @@ export function HandbookModal({
             </div>
 
             <span className="dose-sub mono">
-              显示 {filtered.length} / {REAGENT_LIST.length} 种
+              显示 {filtered.length} / {baseReagentList.length} 种
             </span>
+
+            {hasDeprecatedReagents && (
+              <label className="dose-sub" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={showDeprecated}
+                  onChange={(e) => setShowDeprecated(e.target.checked)}
+                />
+                <span>包含上游已移除旧药</span>
+              </label>
+            )}
 
             {hasFilters && (
               <button type="button" className="btn btn-sm" onClick={resetFilters}>
@@ -377,6 +392,11 @@ export function HandbookModal({
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
                           <span className="color-dot" style={{ background: getDisplayColor(r.color) }} />
                           <span>{r.zhName}</span>
+                          {r.deprecated && (
+                            <span className="deprecated-badge" title={r.deprecated.noteZh}>
+                              已移除
+                            </span>
+                          )}
                         </div>
                         <div className="dose-sub">
                           {r.enName}

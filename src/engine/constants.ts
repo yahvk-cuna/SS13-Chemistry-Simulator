@@ -1,5 +1,12 @@
 import type { MobStat } from './types';
 
+export const UPSTREAM_BASELINE = {
+  repo: 'TianguanStation/Tianguan13',
+  commit: '2f7bad2d63227592124b7f891151e8af3d9d9bb0',
+  shortCommit: '2f7bad2d',
+  commitDate: '2026-11-23',
+} as const;
+
 export const MOB_STAT_ZH: Record<MobStat, string> = {
   STABLE: '稳定存活',
   SOFT_CRIT: '轻度危急',

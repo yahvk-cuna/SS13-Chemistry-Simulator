@@ -2,9 +2,9 @@ import { ChevronDown, ChevronRight, Dices, HeartPulse, ShieldAlert, X } from 'lu
 import { useMemo, useState } from 'react';
 import { BLOOD_VOLUME_NORMAL, BODYTEMP_NORMAL, LIVER_PRESETS, MAX_HEALTH } from '../engine/constants';
 import {
+  ACTIVE_REAGENT_LIST,
   EXTREME_ALLERGY_CANDIDATES,
   REAGENTS,
-  REAGENT_LIST,
   getDisplayColor,
   isExtremeAllergyCandidate,
   rollRandomAllergies,
@@ -59,7 +59,7 @@ export function PatientPanel({ patient, onChange }: PatientPanelProps) {
   const [allergyPoolOnly, setAllergyPoolOnly] = useState(true);
 
   const allergyPoolList = useMemo(() => {
-    const base = allergyPoolOnly ? EXTREME_ALLERGY_CANDIDATES : REAGENT_LIST;
+    const base = allergyPoolOnly ? EXTREME_ALLERGY_CANDIDATES : ACTIVE_REAGENT_LIST;
     const q = allergyQuery.trim().toLowerCase();
     if (!q) return base;
     return base.filter(

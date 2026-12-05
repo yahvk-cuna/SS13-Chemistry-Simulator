@@ -11,7 +11,11 @@
     "typecheck": "tsc --noEmit",
     "docs:gen": "bun scripts/reagent-index.ts --write",
     "reagents": "bun scripts/reagent-index.ts",
-    "i18n": "bun scripts/lookup-i18n.ts"
+    "i18n": "bun scripts/lookup-i18n.ts",
+    "baseline:diff": "bun scripts/baseline-diff.ts",
+    "baseline:update": "bun scripts/baseline-diff.ts --update",
+    "upstream:audit": "bun scripts/upstream-audit.ts",
+    "upstream:stamp": "bun scripts/upstream-stamp.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

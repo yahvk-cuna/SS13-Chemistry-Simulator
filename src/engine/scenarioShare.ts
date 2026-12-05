@@ -7,7 +7,7 @@ import {
   MIN_FIXED_DURATION_SECONDS,
   clamp,
 } from './constants';
-import { REAGENTS } from './reagents';
+import { REAGENTS, resolveReagentId } from './reagents';
 import { sanitizeDoseEvent } from './regimenStorage';
 import type {
   DeliveryMethod,
@@ -327,7 +327,8 @@ function computePatientMask(patient: PatientConfig): {
 
   const validAllergyIndices: number[] = [];
   const seenAllergies = new Set<string>();
-  for (const id of patient.allergies) {
+  for (const rawId of patient.allergies) {
+    const id = resolveReagentId(rawId);
     if (seenAllergies.has(id)) continue;
     const idx = REAGENT_INDEX_BY_ID.get(id);
     if (idx !== undefined && REAGENTS[id]) {
@@ -466,7 +467,8 @@ function readPatient(reader: ByteReader): PatientConfig {
     }
     for (let i = 0; i < count; i++) {
       const idx = reader.readVarUint();
-      const id = REAGENT_SHARE_ORDER[idx];
+      const rawId = REAGENT_SHARE_ORDER[idx];
+      const id = rawId ? resolveReagentId(rawId) : '';
       if (!id || !REAGENTS[id]) {
         throw new Error('分享链接包含未知的过敏原索引，无法解析场景。');
       }
@@ -644,7 +646,8 @@ function readDoses(reader: ByteReader, version: number): DoseEvent[] {
     }
 
     const reagentIdx = reader.readVarUint();
-    const reagentId = REAGENT_SHARE_ORDER[reagentIdx];
+    const rawReagentId = REAGENT_SHARE_ORDER[reagentIdx];
+    const reagentId = rawReagentId ? resolveReagentId(rawReagentId) : '';
     if (!reagentId || !REAGENTS[reagentId]) {
       throw new Error('分享链接包含未知的药品索引，无法解析场景。');
     }
@@ -707,9 +710,10 @@ export function encodeScenarioPayload(scenario: SimScenario): string {
 
   const validDoses: { dose: DoseEvent; reagentIdx: number }[] = [];
   for (const d of scenario.doses) {
-    const reagentIdx = REAGENT_INDEX_BY_ID.get(d.reagentId);
-    if (reagentIdx !== undefined && REAGENTS[d.reagentId]) {
-      validDoses.push({ dose: d, reagentIdx });
+    const resolvedId = resolveReagentId(d.reagentId);
+    const reagentIdx = REAGENT_INDEX_BY_ID.get(resolvedId);
+    if (reagentIdx !== undefined && REAGENTS[resolvedId]) {
+      validDoses.push({ dose: resolvedId === d.reagentId ? d : { ...d, reagentId: resolvedId }, reagentIdx });
     }
   }
 

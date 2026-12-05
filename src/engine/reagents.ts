@@ -3430,6 +3430,19 @@ export function isPurityIndependentEffect(def: ReagentDef): boolean {
 
 export const REAGENT_LIST: ReagentDef[] = ALL_REAGENTS;
 
+export const ACTIVE_REAGENT_LIST: ReagentDef[] = REAGENT_LIST.filter((r) => !r.deprecated);
+
+/**
+ * Compatibility map for historical local reagent IDs renamed in later versions.
+ * Keeps localStorage saved regimens and exported JSON files migrating seamlessly.
+ */
+export const LEGACY_REAGENT_ID_MAP: Readonly<Record<string, string>> = {};
+
+export function resolveReagentId(rawId: string): string {
+  const trimmed = rawId.trim();
+  return LEGACY_REAGENT_ID_MAP[trimmed] ?? trimmed;
+}
+
 export const REAGENTS: Record<string, ReagentDef> = Object.fromEntries(
   REAGENT_LIST.map((r) => [r.id, r]),
 );
@@ -3503,7 +3516,7 @@ const NON_MED_THERAPEUTIC_IDS: ReadonlySet<string> = new Set(['determination', '
 export const STOMACH_FOOD_IDS: ReadonlySet<string> = new Set(['nutriment', 'peptides', 'sugar', 'honey']);
 
 export function isExtremeAllergyCandidate(def: ReagentDef): boolean {
-  return def.isMedicine && !ALLERGY_BLACKLIST_IDS.has(def.id);
+  return def.isMedicine && !def.deprecated && !ALLERGY_BLACKLIST_IDS.has(def.id);
 }
 
 export function isChemicalAllergyTrigger(def: ReagentDef): boolean {

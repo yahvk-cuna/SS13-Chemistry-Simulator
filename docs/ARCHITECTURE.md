@@ -7,7 +7,7 @@
 ## 1. 技术栈与项目结构
 
 - **技术栈**：Bun + React 19 + TypeScript + Vite + Vitest + `@dnd-kit/core` + `lucide-react` + 原生 SVG 图表与 CSS 变量样式表
-- **常用命令**：`bun run dev`（开发服务器）、`bun run preview`（预览 `dist/`）、`bun run reagents`（按特征/关键词查试剂及实时行号）、`bun run i18n`（按优先级查上游 `../Tianguan13` 官汉词库）、`bun run docs:gen`（更新试剂速查索引）
+- **常用命令**：`bun run dev`（开发服务器）、`bun run preview`（预览 `dist/`）、`bun run reagents`（按特征/关键词查试剂及实时行号）、`bun run i18n`（按优先级查上游 `../Tianguan13` 官汉词库）、`bun run docs:gen`（更新试剂速查索引）、`bun run baseline:diff` / `baseline:update`（全量烟雾与交互基线比对/显式刷新）、`bun run upstream:audit` / `upstream:stamp`（上游 `.dm` 对账任务包与逐药/全局基线打标）
 
 ### 1.1 应用入口、脚本与部署配置
 
@@ -16,6 +16,9 @@
 | [flake.nix](../flake.nix) / [flake.lock](../flake.lock) / [bun.nix](../bun.nix) | Nix Flake 定义（`packages.default`、`devShells.default`、`nixosModules.default` Nginx 模块）及 `bun2nix` 离线依赖锁定 |
 | [scripts/reagent-index.ts](../scripts/reagent-index.ts) / [scripts/reagent-index-lib.ts](../scripts/reagent-index-lib.ts) | 双模式试剂索引脚本：CLI 按 `getReagentTraits` / 关键词过滤并输出 `reagents.ts` 实时行号，或 `--write` 生成 [REAGENT_INDEX.md](REAGENT_INDEX.md) |
 | [scripts/lookup-i18n.ts](../scripts/lookup-i18n.ts) / [scripts/lookup-i18n-lib.ts](../scripts/lookup-i18n-lib.ts) | 上游官汉词库查询脚本：按优先级检索 `glossary`（含 `note`）、`tgui`、`en+zh-Hans/datum` 两跳哈希与 `health_scan_labels`（`--all` 扩展至 `obj`/`mob`/`type_vars`） |
+| [scripts/baseline-lib.ts](../scripts/baseline-lib.ts) / [scripts/baseline-diff.ts](../scripts/baseline-diff.ts) | 全量单药 5 工况烟雾基线与 6 交互黄金场景的指纹生成、聚类/离群 Diff、`E vs A` 集合交叉校验与显式范围刷新 CLI |
+| [scripts/upstream-dm-parser.ts](../scripts/upstream-dm-parser.ts) / [scripts/upstream-audit-lib.ts](../scripts/upstream-audit-lib.ts) / [scripts/upstream-audit.ts](../scripts/upstream-audit.ts) / [scripts/upstream-stamp.ts](../scripts/upstream-stamp.ts) / [scripts/upstream-manifest.json](../scripts/upstream-manifest.json) | 轻量上游 `.dm` 解析器（继承链、基础宏、`modular_*` 覆写、折叠 `LANG()` 的 `proc` 指纹）、P0–P4 AI 任务包审计与逐药/全局基线打标 |
+| [.agents/skills/upstream-sync/SKILL.md](../.agents/skills/upstream-sync/SKILL.md) | 面向 AI 的上游药品同步工作区 Skill：规定暂停确认时机、分批更新、模拟结果比对与收尾前确认清单 |
 | [src/App.tsx](../src/App.tsx) | 全局状态编排（场景恢复与 URL 同步、Snackbar Toast 与撤销、患者/全分组给药与 MRU 活动组、时长/RNG/基准对比/倍速回放、弹窗开关）与工作台总装配 |
 | [src/styles/index.css](../src/styles/index.css) | 暗色医疗 HUD 主题、CSS 变量与三栏/双栏独立列滚动及窄屏单列响应式布局 |
 
@@ -36,7 +39,10 @@
 | [src/engine/__tests__/simulator.test.ts](../src/engine/__tests__/simulator.test.ts) | 核心药理、反应、过敏、自动时长与共享静滴回归测试 |
 | [src/engine/__tests__/scenarioStorage.test.ts](../src/engine/__tests__/scenarioStorage.test.ts) | 场景持久化、URL Hash 同步与 v1/v2/v3 编解码测试 |
 | [src/engine/__tests__/doseDnd.test.ts](../src/engine/__tests__/doseDnd.test.ts) | 全分组拖拽与批量合并/拆分纯逻辑测试 |
-| [src/engine/__tests__/docsSync.test.ts](../src/engine/__tests__/docsSync.test.ts) | 文档路径有效性、`REAGENT_INDEX.md` 自动生成同步、试剂注册一致性与无绝对路径防回归校验 |
+| [src/engine/__tests__/docsSync.test.ts](../src/engine/__tests__/docsSync.test.ts) | 文档路径有效性、`REAGENT_INDEX.md` 同步、`REAGENT_SHARE_ORDER` 前缀冻结锁、三处上游基线 commit 一致性与清单 1:1 校验 |
+| [src/engine/__tests__/reagentContracts.test.ts](../src/engine/__tests__/reagentContracts.test.ts) | 全量试剂元数据与集合引用闭环、5 工况数值安全烟雾矩阵及双模式 RNG 契约（禁裸 `Math.random()`、固定种子复现、定点期望收敛） |
+| [src/engine/__tests__/baselineDiff.test.ts](../src/engine/__tests__/baselineDiff.test.ts) | 全量单药 5 工况烟雾基线与 6 交互黄金场景防回归守卫（`fixtures/reagent-smoke.snapshot.json`、`fixtures/golden-interactions.snapshot.json`） |
+| [src/engine/__tests__/upstreamTools.test.ts](../src/engine/__tests__/upstreamTools.test.ts) | 离线验证 `.dm` 解析、折叠 `LANG()` 的 `proc` 哈希、过敏黑名单解析、基线聚类/离群 Diff 与 `E vs A` 交叉校验 |
 
 ### 1.3 前端界面组件（`src/components/`）
 
@@ -55,7 +61,7 @@
 | [src/components/EventLog.tsx](../src/components/EventLog.tsx) | 分类筛选事件日志：当前时刻统一外框分组、未发生事件降暗、切 Tick 自动滚动与点击跳转（支持右栏与嵌入 Tab） |
 | [src/components/ResultJumpButton.tsx](../src/components/ResultJumpButton.tsx) | 窄屏结果区离开视口时在右下角显示的「查看结果 · HP · 状态」悬浮跳转按钮 |
 | [src/components/HandbookModal.tsx](../src/components/HandbookModal.tsx) | 统一药品图鉴与选药库弹窗：检索、机制安全+作用特征多选交集筛选、定向添加目标徽章、过敏标记、逆产物直跳与排序 |
-| [src/components/AboutModal.tsx](../src/components/AboutModal.tsx) | 顶栏「关于」弹窗：功能说明、上游来源、仓库链接与 AGPL-3.0 说明 |
+| [src/components/AboutModal.tsx](../src/components/AboutModal.tsx) | 顶栏「关于」弹窗：功能说明、上游来源、当前同步上游基线版本（`UPSTREAM_BASELINE`）、仓库链接与 AGPL-3.0 说明 |
 | [src/components/useModalA11y.ts](../src/components/useModalA11y.ts) | 弹窗无障碍公共 Hook：焦点陷阱、初始聚焦与归还、`Esc` 关闭、滚动锁、防误触遮罩关闭 |
 
 ---
@@ -113,7 +119,7 @@
 ## 4. 扩展指引、系统不变量与已知坑点
 
 ### 扩展指引与模拟边界
-- **新增试剂**：先按 [UPSTREAM_CACHE.md](UPSTREAM_CACHE.md) 核对上游 `.dm` 参数与官汉译名 → 在 [reagents.ts](../src/engine/reagents.ts) 追加 `ReagentDef`（同步检查逆产物 `inverse` 条目、`PURITY_DEPENDENT_EFFECT_IDS`、`ALLERGY_BLACKLIST_IDS` 与 `STOMACH_FOOD_IDS`）→ **仅在 [scenarioShare.ts](../src/engine/scenarioShare.ts) 的 `REAGENT_SHARE_ORDER` 末尾追加 ID**（严禁重排或删除既有槽位，保证旧 `#s=` 链接永久有效）→ 运行 `bun run docs:gen` 更新 [REAGENT_INDEX.md](REAGENT_INDEX.md)。
+- **新增/同步与软弃用试剂**：优先遵循 [upstream-sync Skill](../.agents/skills/upstream-sync/SKILL.md) 执行 `bun run upstream:audit` → 在 [reagents.ts](../src/engine/reagents.ts) 更新或追加 `ReagentDef`（同步检查逆产物、`PURITY_DEPENDENT_EFFECT_IDS`、`ALLERGY_BLACKLIST_IDS`、`STOMACH_FOOD_IDS`；改译名保留旧名至 `aliases`；上游删药采用 `deprecated` 软弃用保留定义并在新选药池默认隐藏）→ 新增 ID **仅在 [scenarioShare.ts](../src/engine/scenarioShare.ts) 的 `REAGENT_SHARE_ORDER` 与前缀冻结锁末尾追加**，并在 [upstream-manifest.json](../scripts/upstream-manifest.json) 登记溯源映射 → 经终审后刷新基线、运行 `bun run docs:gen` 并同步推进 `UPSTREAM_BASELINE`、`UPSTREAM_CACHE.md` 与清单 `baseCommit`。
 - **新增体内反应**：编辑 [reactions.ts](../src/engine/reactions.ts) 的 `runInBodyReactions(ctx)`；危险反应调用 `ctx.addEvent('danger', 'reaction', ...)` 即可自动计入 KPI 警报卡。
 - **当前模拟边界（未纳入范围）**：烧杯加药合成 / pH 与反应热计算、传染病/病毒进度曲线、呼吸系统吸入气溶胶混合模拟。
 

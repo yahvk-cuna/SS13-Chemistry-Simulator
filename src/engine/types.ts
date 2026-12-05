@@ -79,11 +79,18 @@ export interface SimContext {
   markStaminaHit: () => void;
 }
 
+export interface ReagentDeprecationInfo {
+  noteZh: string;
+  replacedBy?: string;
+  sinceCommit?: string;
+}
+
 export interface ReagentDef {
   id: string;
   enName: string;
   zhName: string;
   aliases?: string[];
+  deprecated?: ReagentDeprecationInfo;
   category: ReagentCategory;
   targets: string[];
   color: string;

@@ -1314,6 +1314,17 @@ fieldset.sub-box {
   font-weight: 700;
 }
 
+.deprecated-badge {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--warn-dim);
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .block-badge {
   display: inline-block;
   padding: 1px 5px;

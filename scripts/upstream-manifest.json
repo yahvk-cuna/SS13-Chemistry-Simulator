@@ -1,0 +1,1063 @@
+{
+  "baseCommit": "2f7bad2d63227592124b7f891151e8af3d9d9bb0",
+  "baseCommitDate": "2026-11-23",
+  "watchedCoreFiles": [
+    "code/__DEFINES/mobs.dm",
+    "code/__DEFINES/reagents.dm",
+    "code/__DEFINES/blood.dm",
+    "code/modules/reagents/chemistry/reagents.dm",
+    "code/modules/reagents/chemistry/holder/mob_life.dm",
+    "code/modules/reagents/chemistry/holder/holder.dm",
+    "code/modules/reagents/chemistry/recipes/pyrotechnics.dm",
+    "code/modules/food_and_drinks/recipes/food_mixtures.dm",
+    "code/datums/quirks/negative_quirks/allergic.dm",
+    "code/datums/mutations/body.dm"
+  ],
+  "watchedReagentFiles": [
+    "code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm",
+    "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+    "code/modules/reagents/chemistry/reagents/impure_reagents.dm",
+    "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+    "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+    "code/modules/reagents/chemistry/reagents/food_reagents.dm",
+    "code/modules/reagents/chemistry/reagents/other_reagents.dm",
+    "code/modules/reagents/chemistry/reagents/drinks/alcohol_reagents.dm",
+    "modular_skyrat/modules/modular_reagents/code/reagents/medicine.dm",
+    "modular_skyrat/master_files/code/modules/reagents/medicine_reagents/medicine_reagents.dm"
+  ],
+  "discoveryPrefixes": [
+    "/datum/reagent/medicine",
+    "/datum/reagent/inverse"
+  ],
+  "ignoredUpstreamPaths": [
+    "/datum/reagent/inverse/aranesp",
+    "/datum/reagent/inverse/baldium",
+    "/datum/reagent/inverse/bath_salts",
+    "/datum/reagent/inverse/colorful_reagent",
+    "/datum/reagent/inverse/cryostylane",
+    "/datum/reagent/inverse/eigenswap",
+    "/datum/reagent/inverse/gravitum",
+    "/datum/reagent/inverse/happiness",
+    "/datum/reagent/inverse/healing",
+    "/datum/reagent/inverse/healing/syriniver",
+    "/datum/reagent/inverse/helgrasp/heretic",
+    "/datum/reagent/inverse/krokodil",
+    "/datum/reagent/medicine/adminordrazine/quantum_heal",
+    "/datum/reagent/medicine/coagulant/fabricated",
+    "/datum/reagent/medicine/oculine/flumpuline",
+    "/datum/reagent/medicine/strange_reagent/fishy_reagent",
+    "/datum/reagent/medicine/strange_reagent/instant",
+    "/datum/reagent/medicine/synaptizine/synaptizinevirusfood"
+  ],
+  "reagents": {
+    "adminordrazine": {
+      "typePath": "/datum/reagent/medicine/adminordrazine",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:a06edf9978e9"
+      }
+    },
+    "aiuri": {
+      "typePath": "/datum/reagent/medicine/c2/aiuri",
+      "file": "code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:dad2095e8854"
+      }
+    },
+    "aivime": {
+      "typePath": "/datum/reagent/inverse/aiuri",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:042f6f59c2c8"
+      }
+    },
+    "albuterol": {
+      "typePath": "/datum/reagent/medicine/albuterol",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "overdose_process": "sha256:5c7e56f29820",
+        "on_mob_metabolize": "sha256:316a12aa50a8",
+        "on_mob_end_metabolize": "sha256:e00d7febd53f"
+      },
+      "intentionalDiffs": {
+        "zhName": "为与同译“沙丁胺醇”的 salbutamol 区分，本地展示名附加“（吸入型）”"
+      }
+    },
+    "amatoxin": {
+      "typePath": "/datum/reagent/toxin/amatoxin",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
+    "ammoniated_mercury": {
+      "typePath": "/datum/reagent/medicine/ammoniated_mercury",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:76afc4187364",
+        "overdose_process": "sha256:f61ad136a8b6"
+      }
+    },
+    "ammoniated_sludge": {
+      "typePath": "/datum/reagent/inverse/ammoniated_mercury",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:03faa2902e48"
+      }
+    },
+    "anacea": {
+      "typePath": "/datum/reagent/toxin/anacea",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:a6a0ef047a27"
+      }
+    },
+    "antihol": {
+      "typePath": "/datum/reagent/medicine/antihol",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:ae250ef88c29",
+        "expose_mob": "sha256:5cfd3fff1f3a"
+      }
+    },
+    "atropine": {
+      "typePath": "/datum/reagent/medicine/atropine",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:ec53f45d2f03",
+        "overdose_process": "sha256:29ec63731b40"
+      }
+    },
+    "bamethan": {
+      "typePath": "/datum/reagent/inverse/salbutamol",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
+    "banana_peel": {
+      "typePath": "/datum/reagent/medicine/coagulant/banana_peel",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
+    "benzoic_acid": {
+      "typePath": "/datum/reagent/inverse/sal_acid",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
+    "calomel": {
+      "typePath": "/datum/reagent/medicine/calomel",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:11dbefdb263e",
+        "overdose_process": "sha256:7790b4b7ff0a"
+      }
+    },
+    "changelingadrenaline": {
+      "typePath": "/datum/reagent/medicine/changelingadrenaline",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:c1863ad42eac",
+        "overdose_process": "sha256:0ce045a28d12",
+        "on_mob_metabolize": "sha256:c54d2a5d3070",
+        "on_mob_end_metabolize": "sha256:fb6ff933496b"
+      }
+    },
+    "changelinghaste": {
+      "typePath": "/datum/reagent/medicine/changelinghaste",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:bdad27becbbf",
+        "on_mob_metabolize": "sha256:3342026bfe29",
+        "on_mob_end_metabolize": "sha256:23996ac3a82f"
+      }
+    },
+    "coagulant": {
+      "typePath": "/datum/reagent/medicine/coagulant",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:795430d31cf2",
+        "overdose_process": "sha256:5f02320d72a7",
+        "on_mob_metabolize": "sha256:5c7b99b12597",
+        "on_mob_end_metabolize": "sha256:ca3d197e6b59"
+      }
+    },
+    "convermol": {
+      "typePath": "/datum/reagent/medicine/c2/convermol",
+      "file": "code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:07418fa7a1aa",
+        "overdose_process": "sha256:5a98c9cc166f"
+      }
+    },
+    "corazargh": {
+      "typePath": "/datum/reagent/inverse/corazargh",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_metabolize": "sha256:12021d183d3a",
+        "on_mob_end_metabolize": "sha256:12337b927419"
+      }
+    },
+    "cordiolis_hepatico": {
+      "typePath": "/datum/reagent/medicine/cordiolis_hepatico",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_add": "sha256:a0d6db0f319f",
+        "on_mob_end_metabolize": "sha256:70dfaa492f82"
+      }
+    },
+    "coveroli": {
+      "typePath": "/datum/reagent/inverse/healing/convermol",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_add": "sha256:8c5a91185503",
+        "on_mob_delete": "sha256:6e9089857880"
+      }
+    },
+    "cryoxadone": {
+      "typePath": "/datum/reagent/medicine/cryoxadone",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:59edf4290267"
+      }
+    },
+    "determination": {
+      "typePath": "/datum/reagent/determination",
+      "file": "code/modules/reagents/chemistry/reagents/other_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:d76cc7757d6e",
+        "on_mob_end_metabolize": "sha256:482a33653611"
+      }
+    },
+    "diphenhydramine": {
+      "typePath": "/datum/reagent/medicine/diphenhydramine",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:d7d038b35a7a"
+      }
+    },
+    "earthsblood": {
+      "typePath": "/datum/reagent/medicine/earthsblood",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:e90e80d3ebd8",
+        "overdose_process": "sha256:fd4da810a1f1"
+      }
+    },
+    "ephedrine": {
+      "typePath": "/datum/reagent/medicine/ephedrine",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:f4aa3ce122e8",
+        "overdose_process": "sha256:dcd89b0e9381",
+        "on_mob_metabolize": "sha256:ee8cef357121",
+        "on_mob_end_metabolize": "sha256:5866d36ba36a"
+      }
+    },
+    "epinephrine": {
+      "typePath": "/datum/reagent/medicine/epinephrine",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:37ed331531b1",
+        "overdose_process": "sha256:7cc772d7a64e",
+        "metabolize_reagent": "sha256:c489bc9831ab"
+      }
+    },
+    "ethanol": {
+      "typePath": "/datum/reagent/consumable/ethanol",
+      "file": "code/modules/reagents/chemistry/reagents/drinks/alcohol_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:58f6ef34e608",
+        "expose_mob": "sha256:6102fde5bda1"
+      }
+    },
+    "godblood": {
+      "typePath": "/datum/reagent/medicine/omnizine/godblood",
+      "file": "code/modules/reagents/chemistry/reagents/other_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
+    "granibitaluri": {
+      "typePath": "/datum/reagent/medicine/granibitaluri",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:c5a46b3883f6",
+        "overdose_process": "sha256:4762f234fb3d"
+      }
+    },
+    "haloperidol": {
+      "typePath": "/datum/reagent/medicine/haloperidol",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:81d7ae5d3cef"
+      }
+    },
+    "helbital": {
+      "typePath": "/datum/reagent/medicine/c2/helbital",
+      "file": "code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:7e1df5e859f9",
+        "overdose_process": "sha256:be98f2ed09aa",
+        "on_mob_delete": "sha256:35e8139dcf97",
+        "on_mob_end_metabolize": "sha256:394166f50663"
+      }
+    },
+    "helgrasp": {
+      "typePath": "/datum/reagent/inverse/helgrasp",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:edb3c5b63f60",
+        "on_mob_add": "sha256:3def3d212a6c",
+        "on_mob_delete": "sha256:6a6e60dc947a"
+      }
+    },
+    "hercuri": {
+      "typePath": "/datum/reagent/medicine/c2/hercuri",
+      "file": "code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:eadcea0b82fb",
+        "overdose_process": "sha256:89757c01b3c6",
+        "expose_mob": "sha256:b87142faf734"
+      }
+    },
+    "herignis": {
+      "typePath": "/datum/reagent/inverse/hercuri",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:18219952d76d",
+        "overdose_process": "sha256:a04303a6b115",
+        "expose_mob": "sha256:5a32885b5909"
+      }
+    },
+    "higadrite": {
+      "typePath": "/datum/reagent/medicine/higadrite",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
+    "histamine": {
+      "typePath": "/datum/reagent/toxin/histamine",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:12b5dba3b07b",
+        "overdose_process": "sha256:de98ea943765"
+      }
+    },
+    "honey": {
+      "typePath": "/datum/reagent/consumable/honey",
+      "file": "code/modules/reagents/chemistry/reagents/food_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:bada7ddf258c",
+        "expose_mob": "sha256:6fc15441bb4e"
+      }
+    },
+    "hyoscyamine": {
+      "typePath": "/datum/reagent/inverse/atropine",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:0f43b75e4c74",
+        "overdose_process": "sha256:09199c857152"
+      }
+    },
+    "inacusiate": {
+      "typePath": "/datum/reagent/medicine/inacusiate",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:6baeb97e7bfb",
+        "on_mob_add": "sha256:88b55b332d9f",
+        "on_mob_delete": "sha256:8e35747cb00e"
+      }
+    },
+    "inaprovaline": {
+      "typePath": "/datum/reagent/medicine/inaprovaline",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:92be2e0ef81d"
+      }
+    },
+    "inreziniver": {
+      "typePath": "/datum/reagent/inverse/rezadone",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_metabolize": "sha256:67396e8a46c7",
+        "on_mob_end_metabolize": "sha256:2f0ea9603272"
+      }
+    },
+    "insulin": {
+      "typePath": "/datum/reagent/medicine/insulin",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:748613db03a7"
+      }
+    },
+    "lentslurri": {
+      "typePath": "/datum/reagent/inverse/lentslurri",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_metabolize": "sha256:bac862dc87e1",
+        "on_mob_end_metabolize": "sha256:cbc62507ba80"
+      }
+    },
+    "lenturi": {
+      "typePath": "/datum/reagent/medicine/c2/lenturi",
+      "file": "code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:94f5ac32605b"
+      }
+    },
+    "leporazine": {
+      "typePath": "/datum/reagent/medicine/leporazine",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:347939ba2280"
+      }
+    },
+    "lexorin": {
+      "typePath": "/datum/reagent/toxin/lexorin",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:24a7190361be",
+        "on_mob_metabolize": "sha256:ced522c99352",
+        "on_mob_end_metabolize": "sha256:2e77170b560d"
+      }
+    },
+    "libital": {
+      "typePath": "/datum/reagent/medicine/c2/libital",
+      "file": "code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:fbcd7f6fb96d"
+      }
+    },
+    "libitoil": {
+      "typePath": "/datum/reagent/inverse/libitoil",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:668bc1b46303",
+        "on_mob_add": "sha256:f6cc142a1c36",
+        "on_mob_delete": "sha256:36bcd1c87826"
+      }
+    },
+    "lidocaine": {
+      "typePath": "/datum/reagent/medicine/lidocaine",
+      "file": "modular_skyrat/modules/modular_reagents/code/reagents/medicine.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "overdose_process": "sha256:5c942bc87d1d",
+        "on_mob_metabolize": "sha256:31d5d0419099",
+        "on_mob_end_metabolize": "sha256:9a4fcfc17c27"
+      }
+    },
+    "lidopaine": {
+      "typePath": "/datum/reagent/inverse/lidocaine",
+      "file": "modular_skyrat/modules/modular_reagents/code/reagents/medicine.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:445aa879bbb2"
+      }
+    },
+    "mannitol": {
+      "typePath": "/datum/reagent/medicine/mannitol",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:13ee681eadeb",
+        "overdose_start": "sha256:ed7876347ed6",
+        "overdose_process": "sha256:a35c45d744b6"
+      }
+    },
+    "metafactor": {
+      "typePath": "/datum/reagent/medicine/metafactor",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "overdose_start": "sha256:f01a77518606",
+        "overdose_process": "sha256:5fb90ec226a0"
+      }
+    },
+    "mindbreaker": {
+      "typePath": "/datum/reagent/toxin/mindbreaker",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:10e41f54a6d9"
+      },
+      "intentionalDiffs": {
+        "inverseChemId": "上游逆产物 /datum/reagent/impurity/rosenol（致幻杂质）暂未纳入当前医疗模拟范围",
+        "inverseChemVal": "同 inverseChemId：暂未纳入 rosenol 逆转化模拟"
+      }
+    },
+    "mine_salve": {
+      "typePath": "/datum/reagent/medicine/mine_salve",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:2b0f40f026f5",
+        "expose_mob": "sha256:7845a6350528",
+        "on_mob_metabolize": "sha256:f4c33435a1bc",
+        "on_mob_end_metabolize": "sha256:29d134be0d58"
+      }
+    },
+    "modafinil": {
+      "typePath": "/datum/reagent/medicine/modafinil",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:9364ff92d37c",
+        "overdose_start": "sha256:0156179af547",
+        "overdose_process": "sha256:a79beb5140a7"
+      }
+    },
+    "monover": {
+      "typePath": "/datum/reagent/inverse/healing/monover",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:e2d73b04dbea"
+      }
+    },
+    "morphine": {
+      "typePath": "/datum/reagent/medicine/morphine",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:f8dc52e467da",
+        "overdose_process": "sha256:b55c2e0fbc52",
+        "on_mob_metabolize": "sha256:23326c1436ef",
+        "on_mob_end_metabolize": "sha256:80131ede188c"
+      }
+    },
+    "multiver": {
+      "typePath": "/datum/reagent/medicine/c2/multiver",
+      "file": "code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:95552cd8a9e4"
+      }
+    },
+    "muscle_stimulant": {
+      "typePath": "/datum/reagent/medicine/muscle_stimulant",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_metabolize": "sha256:49e5cc1ac1a6",
+        "on_mob_end_metabolize": "sha256:02c745ff918f"
+      }
+    },
+    "musiver": {
+      "typePath": "/datum/reagent/medicine/c2/musiver",
+      "file": "code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:4b7de2699887",
+        "overdose_start": "sha256:ae663359ffa1",
+        "overdose_process": "sha256:25f9ee3323e5",
+        "on_mob_delete": "sha256:afc2f3120714"
+      }
+    },
+    "mutadone": {
+      "typePath": "/datum/reagent/medicine/mutadone",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:6f00b7e94fa0",
+        "on_mob_metabolize": "sha256:627abbf0c440"
+      }
+    },
+    "naloxone": {
+      "typePath": "/datum/reagent/medicine/naloxone",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:1b40ede69649"
+      }
+    },
+    "neruwhine": {
+      "typePath": "/datum/reagent/inverse/neurine",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:aeb45ed0df6c",
+        "on_mob_delete": "sha256:f67ad5cb3905"
+      }
+    },
+    "neurine": {
+      "typePath": "/datum/reagent/medicine/neurine",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:f8f92df7f1aa",
+        "on_mob_dead": "sha256:803df2e79873",
+        "on_mob_add": "sha256:7272ac7ad6d1",
+        "on_mob_delete": "sha256:72a55e9fc6a1"
+      }
+    },
+    "nooartrium": {
+      "typePath": "/datum/reagent/inverse/penthrite",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:567d5c8eda36",
+        "on_mob_dead": "sha256:0941f2e31039",
+        "overdose_start": "sha256:317d34bde268",
+        "on_mob_delete": "sha256:e6e81f951239"
+      }
+    },
+    "nutriment": {
+      "typePath": "/datum/reagent/consumable/nutriment",
+      "file": "code/modules/reagents/chemistry/reagents/food_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:e531b57a6c70"
+      }
+    },
+    "oculater": {
+      "typePath": "/datum/reagent/inverse/oculine",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:01d84bcc9450",
+        "on_mob_end_metabolize": "sha256:db37fcbae303"
+      }
+    },
+    "oculine": {
+      "typePath": "/datum/reagent/medicine/oculine",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:0714b71afdf8",
+        "overdose_process": "sha256:93f4792f49ed",
+        "on_mob_add": "sha256:869692058dda",
+        "on_mob_delete": "sha256:1d1f8a818433"
+      }
+    },
+    "omnizine": {
+      "typePath": "/datum/reagent/medicine/omnizine",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:d8e792e56770",
+        "overdose_process": "sha256:69333d226393"
+      }
+    },
+    "ondansetron": {
+      "typePath": "/datum/reagent/medicine/ondansetron",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:afaf75a2a5aa"
+      }
+    },
+    "oxandrolone": {
+      "typePath": "/datum/reagent/medicine/oxandrolone",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:1262ed2bed1c",
+        "overdose_process": "sha256:34931a9f32c6"
+      }
+    },
+    "oxymetholone": {
+      "typePath": "/datum/reagent/inverse/oxandrolone",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:7dde66363423",
+        "overdose_process": "sha256:13d06757b1e3"
+      },
+      "intentionalDiffs": {
+        "metabolizationRate": "历史基线保留 0.1（上游继承 /inverse 为 0.2），待后续专项同步确认"
+      }
+    },
+    "pen_acid": {
+      "typePath": "/datum/reagent/medicine/pen_acid",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:7a73e0e487ef"
+      }
+    },
+    "pendetide": {
+      "typePath": "/datum/reagent/inverse/pen_acid",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:026296680249"
+      }
+    },
+    "penthrite": {
+      "typePath": "/datum/reagent/medicine/c2/penthrite",
+      "file": "code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:a049607e4a56",
+        "overdose_process": "sha256:9f9565cd283d",
+        "on_mob_metabolize": "sha256:4225bf54a78a",
+        "on_mob_end_metabolize": "sha256:e1ef949ec328"
+      }
+    },
+    "peptides": {
+      "typePath": "/datum/reagent/consumable/nutriment/peptides",
+      "file": "code/modules/reagents/chemistry/reagents/food_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {},
+      "intentionalDiffs": {
+        "inverseChemVal": "本地通过体内反应 probital_failed + nutriment -> peptides_failed 建模，不走低纯度直接入体反相"
+      }
+    },
+    "peptides_failed": {
+      "typePath": "/datum/reagent/peptides_failed",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:ed13145feea5"
+      }
+    },
+    "polypyr": {
+      "typePath": "/datum/reagent/medicine/polypyr",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:64317bb4dc7d",
+        "overdose_process": "sha256:409ad50a0cda",
+        "expose_mob": "sha256:6d27514cf5c1"
+      }
+    },
+    "potass_iodide": {
+      "typePath": "/datum/reagent/medicine/potass_iodide",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:474c62fcd5e0"
+      }
+    },
+    "probital": {
+      "typePath": "/datum/reagent/medicine/c2/probital",
+      "file": "code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:e7fc65644698",
+        "overdose_process": "sha256:7ed2aa31f8aa",
+        "expose_mob": "sha256:6fe9e4ad0546"
+      }
+    },
+    "probital_failed": {
+      "typePath": "/datum/reagent/impurity/probital_failed",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "overdose_start": "sha256:4f00970e85a6"
+      }
+    },
+    "prohol": {
+      "typePath": "/datum/reagent/inverse/antihol",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:212894eed688"
+      },
+      "intentionalDiffs": {
+        "ph": "历史基线保留 7（上游继承 /inverse 为 2），待后续专项同步确认"
+      }
+    },
+    "protozine": {
+      "typePath": "/datum/reagent/medicine/omnizine/protozine",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
+    "psicodine": {
+      "typePath": "/datum/reagent/medicine/psicodine",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:0ac87cb7cf6b",
+        "overdose_process": "sha256:9d946832ec79"
+      }
+    },
+    "pyroxadone": {
+      "typePath": "/datum/reagent/medicine/pyroxadone",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:213f7b2b38bf"
+      }
+    },
+    "regen_jelly": {
+      "typePath": "/datum/reagent/medicine/regen_jelly",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [
+        "modular_skyrat/master_files/code/modules/reagents/medicine_reagents/medicine_reagents.dm"
+      ],
+      "procHashes": {
+        "on_mob_life": "sha256:01617f9c3d39",
+        "expose_mob": "sha256:e2803bf82e3f"
+      }
+    },
+    "rezadone": {
+      "typePath": "/datum/reagent/medicine/rezadone",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [
+        "modular_skyrat/master_files/code/modules/reagents/medicine_reagents/medicine_reagents.dm"
+      ],
+      "procHashes": {
+        "on_mob_life": "sha256:0a13bd579c68",
+        "overdose_process": "sha256:8cac53187542",
+        "expose_mob": "sha256:890d1e3eb49a"
+      }
+    },
+    "sal_acid": {
+      "typePath": "/datum/reagent/medicine/sal_acid",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:7d045bdce657",
+        "overdose_process": "sha256:72be88c4e47a"
+      }
+    },
+    "salbutamol": {
+      "typePath": "/datum/reagent/medicine/salbutamol",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:97f764a1ddb9"
+      }
+    },
+    "salglu_solution": {
+      "typePath": "/datum/reagent/medicine/salglu_solution",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:0410f5b36c6b",
+        "overdose_process": "sha256:84d28900147e"
+      }
+    },
+    "sansufentanyl": {
+      "typePath": "/datum/reagent/medicine/sansufentanyl",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:484748c1e229"
+      }
+    },
+    "seiver": {
+      "typePath": "/datum/reagent/medicine/c2/seiver",
+      "file": "code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:53d14dcc7e7b",
+        "on_mob_metabolize": "sha256:354bd9b9eee9"
+      }
+    },
+    "sepsisillin": {
+      "typePath": "/datum/reagent/inverse/spaceacillin",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
+    "seraka_extract": {
+      "typePath": "/datum/reagent/medicine/coagulant/seraka_extract",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
+    "silibinin": {
+      "typePath": "/datum/reagent/medicine/silibinin",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:b20693effb76"
+      }
+    },
+    "spaceacillin": {
+      "typePath": "/datum/reagent/medicine/spaceacillin",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
+    "stimulants": {
+      "typePath": "/datum/reagent/medicine/stimulants",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:c39dd69daa43",
+        "overdose_process": "sha256:3871944c1011",
+        "on_mob_metabolize": "sha256:9f533ab1225b",
+        "on_mob_end_metabolize": "sha256:a48b64b3ef53"
+      }
+    },
+    "strange_reagent": {
+      "typePath": "/datum/reagent/medicine/strange_reagent",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:72837d0b1d14",
+        "expose_mob": "sha256:4ec6cc46b32b"
+      }
+    },
+    "sugar": {
+      "typePath": "/datum/reagent/consumable/sugar",
+      "file": "code/modules/reagents/chemistry/reagents/food_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "overdose_start": "sha256:2681291f060d",
+        "overdose_process": "sha256:47dd89ed5dd0",
+        "expose_mob": "sha256:0272a45c1fa1"
+      },
+      "intentionalDiffs": {
+        "zhName": "上游 datum.json 试剂译名为“糖”（tgui.json 的“糖类”系食物过敏分类标签）"
+      }
+    },
+    "super_melatonin": {
+      "typePath": "/datum/reagent/inverse/healing/tirimol",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:8450c9a018b5",
+        "on_mob_delete": "sha256:969747dc7586"
+      }
+    },
+    "synaphydramine": {
+      "typePath": "/datum/reagent/medicine/synaphydramine",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:70a89f739a23"
+      }
+    },
+    "synaptizine": {
+      "typePath": "/datum/reagent/medicine/synaptizine",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:81a61d483b65"
+      }
+    },
+    "syndicate_nanites": {
+      "typePath": "/datum/reagent/medicine/syndicate_nanites",
+      "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:ac17729573f1",
+        "overdose_process": "sha256:b42338002227"
+      }
+    },
+    "synthflesh": {
+      "typePath": "/datum/reagent/medicine/c2/synthflesh",
+      "file": "code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "expose_mob": "sha256:cbaec7662a5a"
+      },
+      "intentionalDiffs": {
+        "metabolizationRate": "历史基线保留 0.2（上游继承 /c2 为 0.1；合成肉主要通过 expose_mob 生效），待后续专项同步确认"
+      }
+    },
+    "syriniver": {
+      "typePath": "/datum/reagent/medicine/c2/syriniver",
+      "file": "code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:e7b6634fdf3d",
+        "overdose_process": "sha256:538d0b6a27c0",
+        "expose_mob": "sha256:f4091b8e0030"
+      }
+    },
+    "technetium": {
+      "typePath": "/datum/reagent/inverse/technetium",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:be64eec1c5ba"
+      }
+    },
+    "tinacusiate": {
+      "typePath": "/datum/reagent/impurity/inacusiate",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_metabolize": "sha256:c370c9e9737b",
+        "on_mob_end_metabolize": "sha256:404be07d71dd"
+      }
+    },
+    "tirimol": {
+      "typePath": "/datum/reagent/medicine/c2/tirimol",
+      "file": "code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:26a310660fe9",
+        "on_mob_end_metabolize": "sha256:0218dcb14079"
+      }
+    },
+    "toxic_monomers": {
+      "typePath": "/datum/reagent/inverse",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:176919f98977"
+      }
+    },
+    "toxin": {
+      "typePath": "/datum/reagent/toxin",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:172e191aba17"
+      }
+    },
+    "water": {
+      "typePath": "/datum/reagent/water",
+      "file": "code/modules/reagents/chemistry/reagents/other_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:ad3079f8cc30",
+        "expose_mob": "sha256:34dcb063d806"
+      },
+      "intentionalDiffs": {
+        "penetratesSkin": "本地仅模拟水体表泼洒灭火/降温效果，设为 NONE 避免蒸气进入血药浓度曲线"
+      }
+    }
+  }
+}

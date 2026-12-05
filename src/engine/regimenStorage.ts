@@ -6,7 +6,7 @@ import {
   SYRINGE_MAX_VOLUME,
   clamp,
 } from './constants';
-import { REAGENTS } from './reagents';
+import { REAGENTS, resolveReagentId } from './reagents';
 import type { DeliveryMethod, DoseEvent, ReagentDef, SavedRegimen } from './types';
 
 export interface ContainerMeta {
@@ -205,7 +205,8 @@ export function formatGroupTitle(members: DoseEvent[], groupId: number, method: 
 export function sanitizeDoseEvent(raw: unknown, idx = 0): DoseEvent | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
-  const reagentId = typeof obj.reagentId === 'string' ? obj.reagentId.trim() : '';
+  const rawReagentId = typeof obj.reagentId === 'string' ? obj.reagentId.trim() : '';
+  const reagentId = resolveReagentId(rawReagentId);
   const def = REAGENTS[reagentId];
   if (!def) return null;
 

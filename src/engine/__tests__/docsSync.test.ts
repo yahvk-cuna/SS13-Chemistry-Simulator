@@ -11,6 +11,7 @@ import {
   parseReagentLineRanges,
   renderReagentIndexMarkdown,
 } from '../../../scripts/reagent-index-lib';
+import { UPSTREAM_BASELINE } from '../constants';
 import { REAGENT_LIST } from '../reagents';
 import { REAGENT_SHARE_ORDER } from '../scenarioShare';
 
@@ -55,6 +56,38 @@ describe('agent docs & reagent index sync', () => {
     expect(new Set(listIds).size).toBe(listIds.length);
     expect(new Set(shareIds).size).toBe(shareIds.length);
     expect(new Set(listIds)).toEqual(new Set(shareIds));
+  });
+
+  it('freezes historical REAGENT_SHARE_ORDER prefix slots (append-only)', () => {
+    const locked = JSON.parse(
+      readRepoFile('src/engine/__tests__/fixtures/reagent-share-order.lock.json'),
+    ) as string[];
+    const current = [...REAGENT_SHARE_ORDER];
+
+    expect(current.length).toBeGreaterThanOrEqual(locked.length);
+    for (let i = 0; i < locked.length; i++) {
+      expect(current[i], `slot #${i} must remain '${locked[i]}'`).toBe(locked[i]);
+    }
+  });
+
+  it('keeps UPSTREAM_BASELINE commit in sync with docs/UPSTREAM_CACHE.md and scripts/upstream-manifest.json', () => {
+    const cacheDoc = readRepoFile('docs/UPSTREAM_CACHE.md');
+    const match = /当前基准提交[^`]*`([0-9a-f]{40})`/.exec(cacheDoc);
+    expect(match).not.toBeNull();
+    expect(UPSTREAM_BASELINE.commit).toBe(match![1]);
+    expect(UPSTREAM_BASELINE.shortCommit).toBe(UPSTREAM_BASELINE.commit.slice(0, 8));
+
+    const manifest = JSON.parse(readRepoFile('scripts/upstream-manifest.json')) as {
+      baseCommit: string;
+      baseCommitDate: string;
+      reagents: Record<string, { typePath: string }>;
+    };
+    expect(manifest.baseCommit).toBe(UPSTREAM_BASELINE.commit);
+    expect(manifest.baseCommitDate).toBe(UPSTREAM_BASELINE.commitDate);
+
+    const listIds = new Set(REAGENT_LIST.map((r) => r.id));
+    const manifestIds = new Set(Object.keys(manifest.reagents));
+    expect(manifestIds).toEqual(listIds);
   });
 
   it('parses line ranges in src/engine/reagents.ts for every reagent', () => {

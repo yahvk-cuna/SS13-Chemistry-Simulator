@@ -1608,6 +1608,19 @@ export function RegimenPanel({
                     {def.enName}
                   </span>
                 )}
+                {def.deprecated ? (
+                  <span
+                    className="deprecated-badge"
+                    style={{ flexShrink: 0 }}
+                    title={
+                      def.deprecated.replacedBy && REAGENTS[def.deprecated.replacedBy]
+                        ? `${def.deprecated.noteZh}（建议替换：${REAGENTS[def.deprecated.replacedBy].zhName}）`
+                        : def.deprecated.noteZh
+                    }
+                  >
+                    已移除
+                  </span>
+                ) : null}
                 {hitsExtremeAllergy ? (
                   <span className="allergy-badge" style={{ flexShrink: 0 }}>
                     过敏原

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { ExternalLink, FlaskConical, Info, X } from 'lucide-react';
+import { UPSTREAM_BASELINE } from '../engine/constants';
 import { useModalA11y } from './useModalA11y';
 
 interface AboutModalProps {
@@ -8,7 +9,8 @@ interface AboutModalProps {
 }
 
 const PROJECT_REPO_URL = 'https://github.com/yahvk-cuna/SS13-Chemistry-Simulator';
-const UPSTREAM_REPO_URL = 'https://github.com/TianguanStation/Tianguan13';
+const UPSTREAM_REPO_URL = `https://github.com/${UPSTREAM_BASELINE.repo}`;
+const UPSTREAM_COMMIT_URL = `${UPSTREAM_REPO_URL}/commit/${UPSTREAM_BASELINE.commit}`;
 const WIKI_URL = 'https://tgwiki.spacestation14cn.com/index.php?title=Guide_to_chemistry#%E8%8D%AF%E7%89%A9_2';
 
 export function AboutModal({ open, onClose }: AboutModalProps) {
@@ -71,6 +73,35 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
                 仿真公式（2s / tick 主循环、代谢与纯度反相、器官生理、过敏与体内反应等）与官方中文术语均参考上游游戏仓库{' '}
                 <strong>Tianguan13</strong> 源码，并结合 TG13 中文 Wiki 常用别名以方便检索。
               </p>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 8,
+                  padding: '6px 10px',
+                  borderRadius: 6,
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--border)',
+                  fontSize: 12,
+                  color: 'var(--text-muted)',
+                }}
+              >
+                <span>当前同步上游基线：</span>
+                <a
+                  href={UPSTREAM_COMMIT_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mono"
+                  style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 600 }}
+                  title={`查看上游提交 ${UPSTREAM_BASELINE.commit}`}
+                >
+                  Tianguan13@{UPSTREAM_BASELINE.shortCommit}
+                </a>
+                <span className="mono" style={{ opacity: 0.85 }}>
+                  ({UPSTREAM_BASELINE.commitDate})
+                </span>
+              </div>
             </section>
 
             <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

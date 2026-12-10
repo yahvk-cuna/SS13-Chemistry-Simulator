@@ -8,7 +8,15 @@ export type DeliveryMethod =
   | 'VAPOR'
   | 'IV_DRIP';
 
-export type ReagentCategory = 'c2' | 'superior' | 'unique' | 'special' | 'inverse' | 'helper';
+export type ReagentCategory =
+  | 'c2'
+  | 'superior'
+  | 'unique'
+  | 'special'
+  | 'drug'
+  | 'toxin'
+  | 'inverse'
+  | 'helper';
 
 export type MobStat = 'STABLE' | 'SOFT_CRIT' | 'HARD_CRIT' | 'DEAD';
 

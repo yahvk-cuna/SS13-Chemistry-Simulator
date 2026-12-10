@@ -34,6 +34,12 @@ const TRAIT_LABELS: Record<string, string> = {
   TRAIT_IMMUNODEFICIENCY: '免疫缺陷',
   TRAIT_PACIFISM: '和平主义',
   TRAIT_FEARLESS: '无畏镇定',
+  TRAIT_STIMULATED: '兴奋激活',
+  TRAIT_STUNIMMUNE: '免疫眩晕',
+  TRAIT_HARDLY_WOUNDED: '抗创伤',
+  TRAIT_BLOOD_FOUNTAIN: '抗凝出血加速',
+  TRAIT_FAKEDEATH: '假死昏迷',
+  TRAIT_INVISIBLE_MAN: '隐身(土星-X)',
 };
 
 export function TickInspector({ snapshot }: TickInspectorProps) {

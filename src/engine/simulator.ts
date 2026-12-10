@@ -238,6 +238,20 @@ function syncTraits(state: SimMutableState): void {
   if (penthrite && penthrite.overdosed) {
     next.delete('TRAIT_STABLEHEART');
   }
+  // Nitrous oxide grants TRAIT_BLOOD_FOUNTAIN only when no coagulant is active
+  const n2o = state.blood.find((r) => r.id === 'nitrous_oxide' && r.metabolizing);
+  if (n2o && !next.has('TRAIT_COAGULATING')) {
+    next.add('TRAIT_BLOOD_FOUNTAIN');
+  }
+  // Zombie powder maintains TRAIT_FAKEDEATH once induced
+  const zombie = state.blood.find((r) => r.id === 'zombiepowder' && r.metabolizing);
+  if (zombie && zombie.data.fakeDeathActive) {
+    next.add('TRAIT_FAKEDEATH');
+  }
+  // Saturn-X requires a functional organic liver to maintain invisibility
+  if (state.liverType === 'none' || state.organs.liver.failing) {
+    next.delete('TRAIT_INVISIBLE_MAN');
+  }
   state.traits = next;
 }
 
@@ -962,6 +976,12 @@ export function runSimulation(
         if (amount > 0) {
           bit.volume -= amount;
           addToHolder(state.blood, bit.id, amount, bit.creationPurity, state.chemTemp, false, true);
+          if (Object.keys(bit.data).length > 0) {
+            const bloodInst = state.blood.find((r) => r.id === bit.id);
+            if (bloodInst) {
+              Object.assign(bloodInst.data, bit.data);
+            }
+          }
           runInBodyReactions(ctx);
         }
       }
@@ -1403,7 +1423,9 @@ export function runSimulation(
       if (state.bleedFlow > 0) {
         const bled = state.bleedFlow * state.bleedMod * dt;
         state.bloodVolume = Math.max(0, state.bloodVolume - bled);
-        if (!state.traits.has('TRAIT_EASYBLEED')) {
+        if (state.traits.has('TRAIT_BLOOD_FOUNTAIN')) {
+          state.bleedFlow = Math.min(10, state.bleedFlow + 0.25);
+        } else if (!state.traits.has('TRAIT_EASYBLEED')) {
           state.bleedFlow = Math.max(0, state.bleedFlow - 0.02 * dt);
         }
       }

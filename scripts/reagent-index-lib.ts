@@ -111,7 +111,7 @@ export function formatReagentKeyNotes(def: ReagentDef): string {
   if (def.isToxin) notes.push('毒素');
   if (def.category === 'inverse') notes.push('逆产物');
   if (def.isOpioid) notes.push('阿片类');
-  if (def.isDrug) notes.push('违禁药');
+  if (def.isDrug) notes.push('毒品');
   if (def.isAlcohol) notes.push('酒精');
 
   return notes.length > 0 ? notes.join(' · ') : '—';

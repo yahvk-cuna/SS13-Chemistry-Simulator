@@ -88,4 +88,23 @@ export function runInBodyReactions(ctx: SimContext): void {
       );
     }
   }
+
+  // Cocaine + Freebase Cocaine -> 2x Freebase Cocaine (modular_skyrat/morenarcotics/cocaine.dm)
+  const cocaine = ctx.getBloodReagent('cocaine');
+  const freebase = ctx.getBloodReagent('freebase_cocaine');
+  if (cocaine && freebase && cocaine.volume >= 1 && freebase.volume >= 1) {
+    const mult = Math.floor(Math.min(cocaine.volume, freebase.volume));
+    if (mult >= 1) {
+      const avgPurity = (cocaine.purity + freebase.purity) / 2;
+      ctx.removeBloodReagent('cocaine', mult);
+      ctx.removeBloodReagent('freebase_cocaine', mult);
+      ctx.addBloodReagent('freebase_cocaine', mult * 2, avgPurity, state.chemTemp, true);
+      ctx.addEvent(
+        'warn',
+        'reaction',
+        '体内转化：可卡因 + 游离碱可卡因 → 游离碱可卡因',
+        `${mult.toFixed(0)}u 可卡因与游离碱可卡因合并转化为 ${(mult * 2).toFixed(0)}u 游离碱可卡因（无法双可卡因叠加，且过量阈值更低）。`,
+      );
+    }
+  }
 }

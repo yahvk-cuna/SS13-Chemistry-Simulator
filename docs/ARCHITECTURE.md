@@ -29,8 +29,8 @@
 | [src/engine/constants.ts](../src/engine/constants.ts) | 仿真时间/时长常量、容器容量上限、生理/血量/体温阈值、`MOB_STAT_ZH`、`LIVER_PRESETS` 与数值/温控工具函数 |
 | [src/engine/types.ts](../src/engine/types.ts) | 全部引擎数据结构与状态类型（`PatientConfig`、`DoseEvent`、`ReagentDef`、`SimContext`、`SimResult`、`SimScenario` 等） |
 | [src/engine/rng.ts](../src/engine/rng.ts) | `createRng`（Mulberry32 确定性伪随机）与 `sptProbRate`（BYOND `SPT_PROB_RATE`：`1 - (1 - p)^dt`） |
-| [src/engine/reactions.ts](../src/engine/reactions.ts) | `runInBodyReactions`：彭斯莱特禁忌爆炸清血、代谢/抑制因子与营养物转肽等体内即时反应 |
-| [src/engine/reagents.ts](../src/engine/reagents.ts) | 全部内置试剂定义与生命周期钩子（`REAGENT_LIST`、`REAGENTS`）、纯度/过敏集合、特征派生（`getReagentTraits`）与有效 OD 计算（`computeEffectiveOD`） |
+| [src/engine/reactions.ts](../src/engine/reactions.ts) | `runInBodyReactions`：彭斯莱特禁忌爆炸清血、代谢/抑制因子与营养物转肽、可卡因与游离碱可卡因合并等体内即时反应 |
+| [src/engine/reagents.ts](../src/engine/reagents.ts) | 全部内置试剂定义与生命周期钩子（`REAGENT_LIST`、`REAGENTS`）、8 类互斥归类（医疗药/毒品/毒素/逆产物/辅助底物）、纯度/过敏集合、特征派生（`getReagentTraits`）与有效 OD 计算（`computeEffectiveOD`） |
 | [src/engine/simulator.ts](../src/engine/simulator.ts) | `runSimulation`（12 步 Tick 主循环与自动稳态终止）、`addToHolder` 及生命/器官状态辅助函数 |
 | [src/engine/scenarioShare.ts](../src/engine/scenarioShare.ts) | 患者/空白场景构造与 URL Hash（`#s=`）v3 紧凑二进制 Base64URL 编解码（向下兼容 v1/v2，含稳定试剂索引表 `REAGENT_SHARE_ORDER`） |
 | [src/engine/scenarioStorage.ts](../src/engine/scenarioStorage.ts) | 当前场景 `localStorage` 自动持久化（`SCENARIO_STORAGE_KEY`，复用 `scenarioShare` 编解码与全量容错） |
@@ -60,7 +60,7 @@
 | [src/components/TickInspector.tsx](../src/components/TickInspector.tsx) | 选中 Tick 生理切片检视：HP、血量/体温/伤口、器官进度条、生理特性、过敏状态与血/胃/缓释余量 |
 | [src/components/EventLog.tsx](../src/components/EventLog.tsx) | 分类筛选事件日志：当前时刻统一外框分组、未发生事件降暗、切 Tick 自动滚动与点击跳转（支持右栏与嵌入 Tab） |
 | [src/components/ResultJumpButton.tsx](../src/components/ResultJumpButton.tsx) | 窄屏结果区离开视口时在右下角显示的「查看结果 · HP · 状态」悬浮跳转按钮 |
-| [src/components/HandbookModal.tsx](../src/components/HandbookModal.tsx) | 统一药品图鉴与选药库弹窗：检索、机制安全+作用特征多选交集筛选、定向添加目标徽章、过敏标记、逆产物直跳与排序 |
+| [src/components/HandbookModal.tsx](../src/components/HandbookModal.tsx) | 统一药品图鉴与选药库弹窗：检索、互斥大类分栏（医疗药物/毒品/毒素/逆产物/辅助底物）、机制安全+作用特征多选交集筛选、定向添加目标徽章、过敏标记、逆产物直跳与排序 |
 | [src/components/AboutModal.tsx](../src/components/AboutModal.tsx) | 顶栏「关于」弹窗：功能说明、上游来源、当前同步上游基线版本（`UPSTREAM_BASELINE`）、仓库链接与 AGPL-3.0 说明 |
 | [src/components/useModalA11y.ts](../src/components/useModalA11y.ts) | 弹窗无障碍公共 Hook：焦点陷阱、初始聚焦与归还、`Esc` 关闭、滚动锁、防误触遮罩关闭 |
 
@@ -76,7 +76,7 @@
    1b. **活跃缓释处理**：复合贴片与合装静滴按各组分当前余量比例分摊本 tick 总释放量后再触发体内反应；`PATCH` 在静滞下暂停、`IV_DRIP` 不受静滞暂停；余量 `< 0.01u` 移除。
 2. **胃部排空至血液**（非静滞、存活、胃未衰竭）：
    `amount = min((roundStep(0.05 * stomachVol, 0.05) + max(metabRate, 0.25)) * dt, stomachVol)`
-   以 `creationPurity` 且 `isLivingHolder = false` 转入血液并触发体内反应。
+   以 `creationPurity` 且 `isLivingHolder = false` 转入血液（并继承胃内实例 `data` 标记，供僵尸粉口服假死等机制使用）并触发体内反应。
 3. **奇异试剂延迟复活判定**：尸体满足外伤上限且未焦尸时倒计时 4 ticks 复活。
 4. **血温平衡与试剂代谢**：
    - `chemTemp += (bodyTemp - chemTemp) * 0.25`
@@ -90,7 +90,7 @@
 5. **冷冻/火场伤口推进**：中/重/危重伤口阈值 `33 / 66 / 99`，达标减少伤口数并按比例降出血。
 6. **器官被动恢复与肝/心衰竭惩罚**：正常器官按 `0.0005 * maxHealth * dt` 自愈；无肝/肝衰竭（60/120/180/240s 阶梯）产毒伤器官（可用 `海加德` `TRAIT_STABLELIVER` 抵消）；心衰且无 `TRAIT_STABLEHEART` 引发骤停。
 7. **呼吸周期与危急窒息**：基础每 4 ticks 呼吸 1 次（肺/心重伤缩短周期），`HARD_CRIT`/肺衰/真空致缺氧，`STABLE` 每次呼吸回 `5` 窒息。
-8. **造血与失血**：正常 `560u`，生存下限 `112u`（20%）；盐水葡萄糖入血挂载稀释衰减状态（`saline_glucose_dilution`，初值 `1` 层，持续存在每秒 `+1` 至上限 `200`，停药每秒 `-1` 恢复），按 `1u → max(5 - stacks * 0.02, 0) u`（由 `~5x` 线性降至 `1x`）代偿有效血量至上限 `560u`；低血量持续造成窒息。
+8. **造血与失血**：正常 `560u`，生存下限 `112u`（20%）；盐水葡萄糖入血挂载稀释衰减状态（`saline_glucose_dilution`，初值 `1` 层，持续存在每秒 `+1` 至上限 `200`，停药每秒 `-1` 恢复），按 `1u → max(5 - stacks * 0.02, 0) u`（由 `~5x` 线性降至 `1x`）代偿有效血量至上限 `560u`；低血量持续造成窒息；含 `TRAIT_BLOOD_FOUNTAIN`（如未联用凝血剂的一氧化二氮）时阻止自然凝血并在出血期间每 tick 加速出血 `+0.25`。
 9. **体表/核心温传导**：`cryo` 环境平滑逼近且不冻伤；常规环境按对数温差方程传导，火焰叠加升温与烧伤。
 10. **辐射毒素**：开启辐射且无碘化钾/喷替酸防护时每 tick `+1.0 tox`。
 11. **耐力 10 秒重置与 Stamcrit**：本 tick 未受耐力伤则累加 `timeSinceStaminaDamage`，满 `10s` 清零；未保护下耐力达 `100` 触发 `stamcrit` 并缓冲 `+30`（上限 `120`）。

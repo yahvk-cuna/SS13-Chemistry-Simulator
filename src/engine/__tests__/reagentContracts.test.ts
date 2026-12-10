@@ -179,7 +179,7 @@ describe('reagent registry contracts & invariants', () => {
         makeSmokeDose(def.id, 15, def.defaultPurity),
       );
     }
-  });
+  }, 15_000);
 });
 
 describe('dual-mode RNG contract', () => {

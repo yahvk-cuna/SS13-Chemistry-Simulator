@@ -10,9 +10,9 @@
 
 ## 1. 化学机制核心与宏定义
 
-- `code/__DEFINES/reagents.dm`：`REAGENTS_METABOLISM`、`REM`、`CHEMICAL_QUANTISATION_LEVEL`、`CHEMICAL_VOLUME_ROUNDING`、常见试剂性状/化学标记宏
+- `code/__DEFINES/reagents.dm`、`code/__DEFINES/mobs.dm` & `code/__HELPERS/reagents.dm`：`REAGENTS_METABOLISM`、`REAGENTS_EFFECT_MULTIPLIER` / `REM`（`2.5`）、`METABOLIZE_FREE_CONSTANT`、`CHEMICAL_QUANTISATION_LEVEL`、`CHEMICAL_VOLUME_ROUNDING`、常见试剂性状/化学标记宏
 - `code/__DEFINES/atmospherics/atmos_mob_interaction.dm`：`T0C`、`BODYTEMP_NORMAL`、`BODYTEMP_HEAT_DAMAGE_LIMIT`、`BODYTEMP_COLD_DAMAGE_LIMIT` 及冷热损伤层级常量
-- `code/__DEFINES/blood.dm`：`BLOOD_VOLUME_NORMAL`（560u）及各百分比警戒阈值
+- `code/__DEFINES/blood.dm` & `code/datums/wounds/slash.dm`：`BLOOD_VOLUME_NORMAL`（560u）、各百分比警戒阈值及 `TRAIT_BLOOD_FOUNTAIN`（阻止凝血并在出血伤口每 tick 施加 `+0.25` 出血加速）
 - `code/modules/reagents/chemistry/holder/mob_life.dm`：`metabolize()`、肝脏毒素耐受跳过逻辑、毒素伤肝累加公式与上限、入体纯度反相（`process_mob_reagent_purity`）、静滞（Stasis）处理
 - `code/modules/reagents/chemistry/holder/holder.dm`：`add_reagent`、`remove_reagent`、`trans_to`（加权纯度/pH 混合与口服路由进胃）
 - `code/modules/reagents/chemistry/holder/reactions.dm`：`handle_reactions`、`instant_react`
@@ -28,15 +28,23 @@
   - `superior` / `unique` / `special` → 默认 `code/modules/reagents/chemistry/reagents/medicine_reagents.dm`（含 `/datum/reagent/medicine/New()` 中设定的 `REAGENT_REVERSE_METABOLISM`）
     - 例外：`determination`（`/datum/reagent/determination`）与 `godblood`（`/datum/reagent/medicine/omnizine/godblood`）位于 `code/modules/reagents/chemistry/reagents/other_reagents.dm`；`honey` 位于 `code/modules/reagents/chemistry/reagents/food_reagents.dm`；`lidocaine` 位于 `modular_skyrat/modules/modular_reagents/code/reagents/medicine.dm`
     - 覆写提示：`rezadone` 与 `regen_jelly` 的 `expose_mob` 在 `modular_skyrat/master_files/code/modules/reagents/medicine_reagents/medicine_reagents.dm` 中有扩展覆写
-  - `inverse` → 默认 `code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm`（位于 `reagents/impure_reagents/` 子目录）
-    - 例外：`lidopaine`（`/datum/reagent/inverse/lidocaine`）位于 `modular_skyrat/modules/modular_reagents/code/reagents/medicine.dm`；`toxic_monomers`（`/datum/reagent/inverse` 基类）位于 `code/modules/reagents/chemistry/reagents/impure_reagents.dm`
-  - `helper` → 按类型分属 4 个文件：
-    - 毒素（`toxin`、`amatoxin`、`anacea`、`lexorin`、`histamine`、`mindbreaker`）：`code/modules/reagents/chemistry/reagents/toxin_reagents.dm`
+  - `drug` → 主线默认 `code/modules/reagents/chemistry/reagents/drug_reagents.dm`（`nicotine` 在 `modular_skyrat/master_files/code/modules/reagents/chemistry/reagents.dm` 有成瘾权重覆写）
+    - 例外：`mindbreaker` 位于 `code/modules/reagents/chemistry/reagents/toxin_reagents.dm`；`impedrezene` 位于 `code/modules/reagents/chemistry/reagents/other_reagents.dm`；`twitch` / `demoneye` 位于 `modular_skyrat/modules/deforest_medical_items/code/chemicals/`；`cocaine` / `freebase_cocaine` / `opium` / `heroin` / `blacktar` / `blacktar_liquid` / `pcp` / `quaalude` / `thc` / `thc_concentrated` 位于 `modular_skyrat/modules/morenarcotics/code/`（`cocaine.dm` 另含可卡因与游离碱可卡因的体内即时合并反应）；`copium` 位于 `modular_zzplurt/code/modules/reagents/chemistry/reagents/drug_reagents.dm`
+  - `toxin` → `code/modules/reagents/chemistry/reagents/toxin_reagents.dm`（`toxin`、`amatoxin`、`anacea`、`lexorin`、`histamine`、`chloralhydrate`、`fentanyl`、`zombiepowder`）
+  - `inverse` → 默认 `code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm`（位于 `reagents/impure_reagents/` 子目录，含 `permonid`、`monkey_dust`、`epoetin_alfa`、`sadness` 等毒品逆产物）
+    - 例外：`lidopaine`（`/datum/reagent/inverse/lidocaine`）位于 `modular_skyrat/modules/modular_reagents/code/reagents/medicine.dm`；`chloralax`（`/datum/reagent/impurity/chloralax`）位于 `code/modules/reagents/chemistry/reagents/impure_reagents/impure_toxin_reagents.dm`；`toxic_monomers`（`/datum/reagent/inverse` 基类）位于 `code/modules/reagents/chemistry/reagents/impure_reagents.dm`
+  - `helper` → 按类型分属 3 个文件：
     - 食物/糖（`nutriment`、`peptides`、`sugar`，`/datum/reagent/consumable` 基类含 `REAGENT_UNAFFECTED_BY_METABOLISM` 与营养值，另含 `caramel` 焦糖）：`code/modules/reagents/chemistry/reagents/food_reagents.dm`
     - 饮品（`ethanol`）：`code/modules/reagents/chemistry/reagents/drinks/alcohol_reagents.dm`（位于 `reagents/drinks/` 子目录）
-    - 常规溶剂（`water`）：`code/modules/reagents/chemistry/reagents/other_reagents.dm`
+    - 常规溶剂与麻醉气体（`water`、`nitrous_oxide`）：`code/modules/reagents/chemistry/reagents/other_reagents.dm`
 - **后续扩展待接入目录**：
-  - `code/modules/reagents/chemistry/reagents/` 下还有 `drug_reagents.dm`、`atmos_gas_reagents.dm`、`pyrotechnic_reagents.dm`、`catalyst_reagents.dm`、`reaction_agents_reagents.dm`、`unique/`（含 `code/modules/reagents/chemistry/reagents/unique/eigenstasium.dm` 中的 `/datum/reagent/eigenstate` 本征素）
+  - `code/modules/reagents/chemistry/reagents/` 下还有 `atmos_gas_reagents.dm`、`pyrotechnic_reagents.dm`、`catalyst_reagents.dm`、`reaction_agents_reagents.dm`、`unique/`（含 `code/modules/reagents/chemistry/reagents/unique/eigenstasium.dm` 中的 `/datum/reagent/eigenstate` 本征素）
+  - 模组目录中的其余未接入药物与边缘子类型：
+    - `modular_skyrat/modules/synths/code/reagents/reagents.dm`：合成人专用药物 `/datum/reagent/medicine/system_cleaner`、`liquid_solder`、`nanite_slurry` 及 `/datum/reagent/medicine/taste_suppressor`（以及 `syndicate_nanites`、`stimulants`、`leporazine` 的 `REAGENT_SYNTHETIC` 标记覆写）
+    - `modular_skyrat/modules/customization/modules/reagents/chemistry/reagents/other_reagents.dm`：`/datum/reagent/medicine/dermagen`（外涂祛疤）
+    - `modular_skyrat/modules/modular_reagents/code/reagents/medicine.dm`：另含 `/datum/reagent/medicine/coagulant/fabricated`（医疗枪合成凝血剂）
+    - `modular_zubbers/code/modules/antagonists/heretic/paths/void.dm`（`/datum/reagent/medicine/cryoxadone/heretic` 虚空之触）与 `modular_zubbers/code/modules/antagonists/heretic/knowledge/tricksters_cackle.dm`（`/datum/reagent/medicine/omnizine/heretic` 骗术师的狂笑）
+    - 边缘违禁品子类型：`modular_skyrat/modules/morenarcotics/code/cocaine.dm`（`coca_powder`、`coca_paste`）、`thc.dm`（`thc/hash`）、`modular_skyrat/modules/cortical_borer/code/cortical_borer_chems.dm`（`methamphetamine/borer_version`）
 
 ---
 

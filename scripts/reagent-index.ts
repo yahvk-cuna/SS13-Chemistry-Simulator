@@ -17,6 +17,8 @@ const VALID_CATEGORIES = new Set<ReagentCategory>([
   'superior',
   'unique',
   'special',
+  'drug',
+  'toxin',
   'inverse',
   'helper',
 ]);

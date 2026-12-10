@@ -3,14 +3,18 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ACTIVE_REAGENT_LIST,
   EFFECT_TRAITS,
+  HANDBOOK_CATEGORY_GROUPS,
   MECHANISM_TRAITS,
   REAGENTS,
+  REAGENT_CATEGORY_LABELS,
   REAGENT_LIST,
   getDisplayColor,
+  getReagentHandbookGroup,
   getReagentTraits,
   isChemicalAllergyTrigger,
   isNoAllergyReagent,
   isPurityIndependentEffect,
+  type HandbookCategoryGroup,
 } from '../engine/reagents';
 import type { ReagentDef } from '../engine/types';
 import { useModalA11y } from './useModalA11y';
@@ -41,6 +45,7 @@ export function HandbookModal({
   hasChemicalAllergy = false,
 }: HandbookModalProps) {
   const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<HandbookCategoryGroup>('all');
   const [selectedTraits, setSelectedTraits] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState<SortKey>('default');
   const [closeOnAdd, setCloseOnAdd] = useState(false);
@@ -62,6 +67,7 @@ export function HandbookModal({
       if (initialQuery !== undefined) {
         setSearch(initialQuery);
         if (initialQuery) {
+          setSelectedCategory('all');
           setSelectedTraits([]);
         }
       }
@@ -92,6 +98,7 @@ export function HandbookModal({
         r.zhName.toLowerCase().includes(q) ||
         r.enName.toLowerCase().includes(q) ||
         (r.aliases ?? []).some((a) => a.toLowerCase().includes(q)) ||
+        REAGENT_CATEGORY_LABELS[r.category].toLowerCase().includes(q) ||
         traits.some((t) => t.toLowerCase().includes(q)) ||
         r.summaryZh.toLowerCase().includes(q) ||
         r.mechanicsNoteZh.toLowerCase().includes(q)
@@ -99,11 +106,39 @@ export function HandbookModal({
     });
   }, [search, traitsById, baseReagentList]);
 
-  const filtered = useMemo(() => {
-    const list =
+  const categoryMatched = useMemo(() => {
+    if (selectedCategory === 'all') return searchMatched;
+    return searchMatched.filter((r) => getReagentHandbookGroup(r) === selectedCategory);
+  }, [searchMatched, selectedCategory]);
+
+  const categoryHitCounts = useMemo(() => {
+    const counts: Record<HandbookCategoryGroup, number> = {
+      all: 0,
+      medicine: 0,
+      drug: 0,
+      toxin: 0,
+      inverse: 0,
+      helper: 0,
+    };
+    const traitFiltered =
       selectedTraits.length === 0
         ? searchMatched
         : searchMatched.filter((r) => {
+            const traits = traitsById[r.id] ?? r.targets;
+            return selectedTraits.every((t) => traits.includes(t));
+          });
+    counts.all = traitFiltered.length;
+    for (const r of traitFiltered) {
+      counts[getReagentHandbookGroup(r)] += 1;
+    }
+    return counts;
+  }, [searchMatched, selectedTraits, traitsById]);
+
+  const filtered = useMemo(() => {
+    const list =
+      selectedTraits.length === 0
+        ? categoryMatched
+        : categoryMatched.filter((r) => {
             const traits = traitsById[r.id] ?? r.targets;
             return selectedTraits.every((t) => traits.includes(t));
           });
@@ -120,7 +155,7 @@ export function HandbookModal({
       const bOdDesc = b.overdoseThreshold > 0 ? b.overdoseThreshold : -1;
       return bOdDesc - aOdDesc;
     });
-  }, [searchMatched, selectedTraits, traitsById, sortBy]);
+  }, [categoryMatched, selectedTraits, traitsById, sortBy]);
 
   const traitHitCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -132,7 +167,9 @@ export function HandbookModal({
     return counts;
   }, [filtered, traitsById]);
 
-  const hasFilters = Boolean(search.trim() || selectedTraits.length > 0 || sortBy !== 'default');
+  const hasFilters = Boolean(
+    search.trim() || selectedCategory !== 'all' || selectedTraits.length > 0 || sortBy !== 'default',
+  );
 
   const toggleTrait = (trait: string) => {
     setSelectedTraits((prev) => (prev.includes(trait) ? prev.filter((t) => t !== trait) : [...prev, trait]));
@@ -140,6 +177,7 @@ export function HandbookModal({
 
   const resetFilters = () => {
     setSearch('');
+    setSelectedCategory('all');
     setSelectedTraits([]);
     setSortBy('default');
   };
@@ -275,6 +313,33 @@ export function HandbookModal({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
               <span className="control-label" style={{ paddingTop: 3, minWidth: 56 }}>
+                试剂分类
+              </span>
+              <div className="quick-chips" role="group" aria-label="按试剂分类筛选">
+                {HANDBOOK_CATEGORY_GROUPS.map((group) => {
+                  const active = selectedCategory === group.id;
+                  const count = categoryHitCounts[group.id] ?? 0;
+                  return (
+                    <button
+                      key={group.id}
+                      type="button"
+                      className={`tag-chip-btn ${active ? 'active' : ''}`}
+                      aria-pressed={active}
+                      style={{ opacity: !active && count === 0 ? 0.38 : 1 }}
+                      onClick={() => setSelectedCategory(group.id)}
+                    >
+                      <span>{group.label}</span>
+                      <span className="mono" style={{ fontSize: 10, opacity: 0.75 }}>
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
+              <span className="control-label" style={{ paddingTop: 3, minWidth: 56 }}>
                 机制安全
               </span>
               <div className="quick-chips">
@@ -404,6 +469,15 @@ export function HandbookModal({
                         </div>
                         <div className="quick-chips" style={{ marginTop: 5 }}>
                           <span className="tag-chip mono">pH {r.ph}</span>
+                          {r.category === 'drug' && <span className="tag-chip warn">毒品</span>}
+                          {r.category === 'toxin' && <span className="tag-chip danger">毒素</span>}
+                          {r.category === 'inverse' && <span className="tag-chip danger">逆产物</span>}
+                          {r.category === 'helper' && <span className="tag-chip">辅助/底物</span>}
+                          {r.isOpioid && (
+                            <span className="tag-chip warn" title="属于阿片类清除清单，可用纳洛酮快速拮抗清除">
+                              阿片类
+                            </span>
+                          )}
                           {isNoAllergyReagent(r) && (
                             <span
                               className="tag-chip good"
@@ -428,7 +502,6 @@ export function HandbookModal({
                           {r.deadProcess && <span className="tag-chip good">死后生效</span>}
                           {r.selfConsuming && <span className="tag-chip">无肝可代</span>}
                           {r.penetratesSkin === 'TOUCH_VAPOR' && <span className="tag-chip">经皮吸收</span>}
-                          {r.isToxin && <span className="tag-chip danger">毒素</span>}
                         </div>
                       </td>
                       <td>
@@ -462,6 +535,7 @@ export function HandbookModal({
                                 className="inline-link-btn"
                                 title={`点击查看逆产物「${inv.zhName}」`}
                                 onClick={() => {
+                                  setSelectedCategory('all');
                                   setSelectedTraits([]);
                                   setSearch(inv.zhName);
                                 }}

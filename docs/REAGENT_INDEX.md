@@ -4,9 +4,9 @@
 > 按多特征交集筛选或获取 `reagents.ts` 实时行号请运行：`bun run reagents -- [--trait <特征>] [--category <分类>] [关键词]`。
 > 上游 `Tianguan13` 对应 `.dm` 源码路径映射（按归类默认文件 + 例外清单）见 [UPSTREAM_CACHE.md](UPSTREAM_CACHE.md) 第 2 节。
 
-- **收录总数**：113 种
-- **机制特征（`--trait`）**：`治疗药物`、`无过敏`、`纯度无关效果`、`无过量(无OD)`、`有过量(OD)`、`有逆反应`、`无肝可代`、`死后生效`、`毒素/有害`、`逆产物`
-- **作用靶点（`--trait`）**：`全伤`、`钝伤`、`烧伤`、`毒素`、`窒息`、`耐力`、`止血`、`补血`、`伤口愈合`、`清毒清除`、`危急抢救`、`止痛`、`大脑`、`心脏`、`肝脏`、`肺部`、`胃部`、`眼睛`、`耳朵`、`辐射`、`专效解毒`、`抗晕止吐`、`镇静催眠`、`促醒清醒`、`温控灭火`、`尸体复活`、`催化/底物`
+- **收录总数**：155 种
+- **机制特征（`--trait`）**：`无过敏`、`纯度无关效果`、`无过量(无OD)`、`有过量(OD)`、`有逆反应`、`无肝可代`、`死后生效`、`阿片类`、`氟哌啶醇可清`
+- **作用靶点（`--trait`）**：`全伤`、`钝伤`、`烧伤`、`毒素`、`窒息`、`耐力`、`止血`、`补血`、`伤口愈合`、`清毒清除`、`危急抢救`、`止痛`、`大脑`、`心脏`、`肝脏`、`肺部`、`胃部`、`眼睛`、`耳朵`、`辐射`、`专效解毒`、`抗晕止吐`、`镇静催眠`、`促醒清醒`、`致幻/神经`、`温控灭火`、`尸体复活`、`催化/底物`
 
 | ID | 中文名 | 归类 | 作用靶点 | 代谢 / OD / 基准纯度 | 关键机制 / 逆产物 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -112,14 +112,56 @@
 | `probital_failed` | 代谢抑制因子 | inverse | 逆产物 | 0.0125u/s · OD 10u | 逆产物 |
 | `peptides_failed` | 朊病毒肽 | inverse | 逆产物、大脑 | 0.2u/s · 无OD | 逆产物 |
 | `toxic_monomers` | 有毒单体 | inverse | 逆产物、毒素 | 0.2u/s · 无OD | 逆产物 |
+| `permonid` | 珀莫尼德 | inverse | 止痛、镇静催眠 | 0.05u/s · OD 20u | 逆产物 · 阿片类 |
+| `monkey_dust` | 猴尘 | inverse | 镇静催眠、致幻/神经 | 0.1u/s · 无OD | 逆产物 |
+| `epoetin_alfa` | 依泊汀阿尔法 | inverse | 止血、补血、心脏 | 0.125u/s · OD 20u | 逆产物 |
+| `sadness` | 悲伤 | inverse | 镇静催眠、清毒清除、致幻/神经 | 0.05u/s · 无OD | 逆产物 |
+| `chloralax` | 氯拉莱克斯 | inverse | 毒素 | 0.05u/s · 无OD | 逆产物 |
 | `nutriment` | 营养物 | helper | 催化/底物 | 0.2u/s · 无OD · 50% | — |
 | `peptides` | 肽 | helper | 钝伤、烧伤 | 0.2u/s · 无OD · 50% | 非药豁免过敏 |
-| `toxin` | 毒素 | helper | 毒素 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
-| `amatoxin` | 鹅膏毒肽 | helper | 毒素 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
-| `anacea` | 安纳西 | helper | 清毒清除 | 0.016u/s · 无OD · 75% | 纯度影响药效 · 毒素 |
-| `lexorin` | 莱克索林 | helper | 窒息 | 0.2u/s · 无OD · 75% | 纯度影响药效 · 毒素 |
-| `histamine` | 组胺 | helper | 毒素 | 0.05u/s · OD 30u | 毒素 |
-| `mindbreaker` | 碎心者毒素 | helper | 毒素 | 0.2u/s · 无OD · 75% | 毒素 · 违禁药 |
+| `toxin` | 毒素 | toxin | 毒素 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `amatoxin` | 鹅膏毒肽 | toxin | 毒素 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `anacea` | 安纳西 | toxin | 清毒清除 | 0.016u/s · 无OD · 75% | 纯度影响药效 · 毒素 |
+| `lexorin` | 莱克索林 | toxin | 窒息 | 0.2u/s · 无OD · 75% | 纯度影响药效 · 毒素 |
+| `histamine` | 组胺 | toxin | 毒素 | 0.05u/s · OD 30u | 毒素 |
+| `mindbreaker` | 碎心者毒素 | drug | 致幻/神经 | 0.2u/s · 无OD · 75% | 毒素 · 毒品 |
 | `ethanol` | 乙醇 | helper | 催化/底物 | 0.06u/s · 无OD | 酒精 |
 | `sugar` | 糖 | helper | 催化/底物 | 1u/s · OD 120u | — |
 | `water` | 水 | helper | 催化/底物、补血、温控灭火 | 0.2u/s · 无OD | — |
+| `nitrous_oxide` | 一氧化二氮 | helper | 镇静催眠、致幻/神经 | 0.3u/s · 无OD | — |
+| `chloralhydrate` | 水合氯醛 | toxin | 镇静催眠、毒素 | 0.3u/s · 无OD · 75% | 纯度影响药效 · 逆→`chloralax`(<25%) · 毒素 |
+| `fentanyl` | 芬太尼 | toxin | 大脑、毒素、镇静催眠 | 0.1u/s · 无OD · 75% | 纯度影响药效 · 毒素 · 阿片类 |
+| `zombiepowder` | 僵尸粉 | toxin | 镇静催眠、毒素、耐力 | 0.2u/s · 无OD · 75% | 纯度影响药效 · 毒素 |
+| `space_drugs` | 太空毒品 | drug | 致幻/神经 | 0.1u/s · OD 30u | 毒品 |
+| `cannabis` | 大麻 | drug | 致幻/神经、镇静催眠 | 0.025u/s · 无OD | 毒品 |
+| `nicotine` | 尼古丁 | drug | 抗晕止吐、窒息 | 0.025u/s · OD 15u | 毒品 |
+| `krokodil` | 克罗科地尔 | drug | 大脑、毒素、钝伤 | 0.1u/s · OD 20u | 纯度影响药效 · 逆→`permonid`(<30%) · 阿片类 · 毒品 |
+| `methamphetamine` | 甲基苯丙胺 | drug | 耐力、抗晕止吐、大脑 | 0.15u/s · OD 20u | 毒品 |
+| `bath_salts` | 浴盐 | drug | 耐力、止痛、抗晕止吐、大脑、致幻/神经 | 0.1u/s · OD 20u | 逆→`monkey_dust`(<30%) · 毒品 |
+| `aranesp` | 阿兰奈斯 | drug | 耐力、毒素、窒息 | 0.1u/s · 无OD | 逆→`epoetin_alfa`(<50%) · 毒品 |
+| `happiness` | 幸福 | drug | 止痛、抗晕止吐、大脑、致幻/神经 | 0.1u/s · OD 20u | 逆→`sadness`(<40%) · 毒品 |
+| `pumpup` | 打气 | drug | 止痛、耐力、毒素 | 0.4u/s · OD 30u | 毒品 |
+| `maint_powder` | 维护区粉末 | drug | 大脑、致幻/神经 | 0.1u/s · OD 15u | 毒品 |
+| `maint_sludge` | 维护区污泥 | drug | 止痛、毒素 | 0.4u/s · OD 25u | 毒品 |
+| `maint_tar` | 维护区焦油 | drug | 抗晕止吐、肝脏、毒素 | 0.1u/s · OD 30u | 毒品 |
+| `mushroomhallucinogen` | 蘑菇致幻剂 | drug | 致幻/神经 | 0.04u/s · OD 30u | 毒品 |
+| `blastoff` | 发射惹 | drug | 肺部、致幻/神经 | 0.1u/s · OD 30u | 毒品 |
+| `saturnx` | 土星-X | drug | 肝脏、致幻/神经 | 0.1u/s · OD 25u | 毒品 |
+| `saturnx_stable` | 稳定化土星-X | drug | 肝脏、致幻/神经 | 0.03u/s · OD 50u | 毒品 |
+| `kronkaine` | 克朗凯因 | drug | 耐力、促醒清醒、心脏 | 0.15u/s · OD 20u | 毒品 |
+| `gore` | 血腥 | drug | 耐力、促醒清醒、心脏 | 0.15u/s · OD 20u | 毒品 |
+| `syndol` | 辛迪尔 | drug | 肝脏、致幻/神经 | 0.1u/s · OD 10u | 毒品 |
+| `impedrezene` | 因佩德雷泽 | drug | 大脑、镇静催眠 | 0.2u/s · 无OD | 阿片类 |
+| `twitch` | 抽搐 | drug | 心脏、耐力、毒素、致幻/神经 | 0.13u/s · OD 15u | 毒品 |
+| `demoneye` | DemonEye | drug | 危急抢救、耐力、止痛、促醒清醒、心脏 | 0.13u/s · OD 15u | 毒品 |
+| `cocaine` | 可卡因 | drug | 耐力、止痛、抗晕止吐、心脏 | 0.1u/s · OD 20u | 毒品 |
+| `freebase_cocaine` | 游离碱可卡因 | drug | 耐力、止痛、抗晕止吐、心脏 | 0.1u/s · OD 15u | 毒品 |
+| `opium` | 鸦片 | drug | 钝伤、烧伤、镇静催眠 | 0.1u/s · OD 30u | 纯度影响药效 · 毒品 |
+| `heroin` | 海洛因 | drug | 钝伤、烧伤、镇静催眠 | 0.1u/s · OD 20u | 纯度影响药效 · 逆→`blacktar_liquid`(<25%) · 毒品 |
+| `blacktar` | 黑焦油海洛因 | drug | 毒素、钝伤、烧伤、致幻/神经 | 0.1u/s · OD 10u | 纯度影响药效 · 毒品 |
+| `blacktar_liquid` | 液态黑焦油海洛因 | drug | 毒素、钝伤、烧伤、致幻/神经 | 0.1u/s · OD 10u | 纯度影响药效 · 毒品 |
+| `pcp` | PCP | drug | 耐力、抗晕止吐、心脏、大脑、致幻/神经 | 0.1u/s · OD 10u | 毒品 |
+| `quaalude` | 安眠酮 | drug | 镇静催眠、耐力、致幻/神经 | 0.1u/s · OD 20u | 纯度影响药效 · 毒品 |
+| `thc` | THC | drug | 致幻/神经、镇静催眠 | 0.1u/s · OD 30u | 纯度影响药效 · 毒品 |
+| `thc_concentrated` | 浓缩 THC | drug | 致幻/神经、镇静催眠 | 0.1u/s · OD 30u | 纯度影响药效 · 毒品 |
+| `copium` | 自欺剂 | drug | 抗晕止吐、致幻/神经 | 0.1u/s · OD 30u | 毒品 |

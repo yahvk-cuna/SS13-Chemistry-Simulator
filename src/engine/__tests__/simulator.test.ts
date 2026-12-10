@@ -1076,4 +1076,98 @@ describe('Tianguan13 Pharmacology Simulator', () => {
     );
     expect(highDose.summary.triggeredODs).toHaveLength(0);
   });
+
+  it('purges newly added drugs via Haloperidol and opioids via Naloxone, and triggers Chemical Allergy on /drug', () => {
+    const haloRes = runSimulation(
+      makeBasePatient(),
+      [dose('methamphetamine', 10, { purity: 1.0 }), dose('haloperidol', 10, { purity: 1.0 })],
+      { durationSeconds: 20, rngMode: 'expected', seed: 1 },
+    );
+    const methLeft = haloRes.snapshots[5].bloodReagents.find((r) => r.id === 'methamphetamine')?.volume ?? 0;
+    expect(methLeft).toBeLessThan(4);
+
+    const naloxRes = runSimulation(
+      makeBasePatient(),
+      [
+        dose('fentanyl', 10, { purity: 1.0 }),
+        dose('krokodil', 10, { purity: 1.0 }),
+        dose('impedrezene', 10, { purity: 1.0 }),
+        dose('permonid', 10, { purity: 1.0 }),
+        dose('naloxone', 15, { purity: 1.0 }),
+      ],
+      { durationSeconds: 20, rngMode: 'expected', seed: 1 },
+    );
+    const fentLeft = naloxRes.snapshots[5].bloodReagents.find((r) => r.id === 'fentanyl')?.volume ?? 0;
+    const krokLeft = naloxRes.snapshots[5].bloodReagents.find((r) => r.id === 'krokodil')?.volume ?? 0;
+    const impLeft = naloxRes.snapshots[5].bloodReagents.find((r) => r.id === 'impedrezene')?.volume ?? 0;
+    const permLeft = naloxRes.snapshots[5].bloodReagents.find((r) => r.id === 'permonid')?.volume ?? 0;
+    expect(fentLeft).toBeLessThan(5);
+    expect(krokLeft).toBeLessThan(5);
+    expect(impLeft).toBeLessThan(5);
+    expect(permLeft).toBeLessThan(5);
+
+    expect(isChemicalAllergyTrigger(REAGENTS.methamphetamine)).toBe(true);
+    expect(isChemicalAllergyTrigger(REAGENTS.cocaine)).toBe(true);
+    expect(isChemicalAllergyTrigger(REAGENTS.mindbreaker)).toBe(false);
+    expect(isChemicalAllergyTrigger(REAGENTS.nitrous_oxide)).toBe(false);
+  });
+
+  it('simulates Nitrous Oxide anticoagulant blood fountain countered by Coagulant, plus Chloral Hydrate & Zombie Powder', () => {
+    const n2oOnly = runSimulation(
+      makeBasePatient({ bleedFlow: 1.0 }),
+      [dose('nitrous_oxide', 10, { purity: 1.0 })],
+      { durationSeconds: 10, rngMode: 'expected', seed: 1 },
+    );
+    expect(n2oOnly.snapshots[2].traits).toContain('TRAIT_BLOOD_FOUNTAIN');
+    expect(n2oOnly.snapshots[2].bleedFlow).toBeGreaterThan(1.0);
+    expect(n2oOnly.snapshots[2].drowsiness).toBeGreaterThan(0);
+
+    const n2oWithCoag = runSimulation(
+      makeBasePatient({ bleedFlow: 1.0 }),
+      [dose('nitrous_oxide', 10, { purity: 1.0 }), dose('coagulant', 10, { purity: 1.0 })],
+      { durationSeconds: 10, rngMode: 'expected', seed: 1 },
+    );
+    expect(n2oWithCoag.snapshots[2].traits).not.toContain('TRAIT_BLOOD_FOUNTAIN');
+    expect(n2oWithCoag.snapshots[2].bleedFlow).toBeLessThan(1.0);
+
+    const lowPurityChloral = runSimulation(
+      makeBasePatient(),
+      [dose('chloralhydrate', 10, { purity: 0.2 })],
+      { durationSeconds: 10, rngMode: 'expected', seed: 1 },
+    );
+    expect(lowPurityChloral.snapshots[1].bloodReagents.some((r) => r.id === 'chloralax')).toBe(true);
+    expect(lowPurityChloral.snapshots[5].tox).toBeGreaterThan(0);
+
+    const oralZombie = runSimulation(
+      makeBasePatient(),
+      [dose('zombiepowder', 10, { method: 'INGEST', purity: 0.75 })],
+      { durationSeconds: 10, rngMode: 'expected', seed: 1 },
+    );
+    expect(oralZombie.snapshots[2].traits).toContain('TRAIT_FAKEDEATH');
+  });
+
+  it('simulates Gore OD gib, Cocaine + Freebase merge reaction, and DemonEye + Twitch heart attack', () => {
+    const goreOd = runSimulation(
+      makeBasePatient(),
+      [dose('gore', 25, { purity: 1.0 })],
+      { durationSeconds: 10, rngMode: 'expected', seed: 1 },
+    );
+    expect(goreOd.summary.finalStat).toBe('DEAD');
+    expect(goreOd.summary.triggeredODs).toContain('血腥');
+
+    const cokeMerge = runSimulation(
+      makeBasePatient(),
+      [dose('cocaine', 5, { purity: 1.0 }), dose('freebase_cocaine', 5, { purity: 1.0 })],
+      { durationSeconds: 10, rngMode: 'expected', seed: 1 },
+    );
+    expect(cokeMerge.snapshots[1].bloodReagents.find((r) => r.id === 'cocaine')).toBeUndefined();
+    expect(cokeMerge.snapshots[1].bloodReagents.find((r) => r.id === 'freebase_cocaine')?.volume).toBeGreaterThan(9);
+
+    const heartAttack = runSimulation(
+      makeBasePatient(),
+      [dose('demoneye', 5, { purity: 1.0 }), dose('twitch', 5, { purity: 1.0 })],
+      { durationSeconds: 10, rngMode: 'expected', seed: 1 },
+    );
+    expect(heartAttack.events.some((e) => e.title.includes('急性心梗'))).toBe(true);
+  });
 });

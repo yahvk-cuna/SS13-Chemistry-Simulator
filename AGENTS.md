@@ -22,9 +22,9 @@
 
 ## 3. 持续维护文档与缓存写回
 
-在完成功能开发、Bug 修复、药理参数调整，以及**任何触发了上游仓库新搜索的对话**收尾阶段，按以下分工同步更新对应文档：
+在完成功能开发、Bug 修复、药理参数调整，以及**涉及本项目功能并触发了上游仓库新搜索的对话**收尾阶段，按以下分工同步更新对应文档：
 
-1. **上游检索结果即查即缓存 → [docs/UPSTREAM_CACHE.md](docs/UPSTREAM_CACHE.md)**（问答与编码均适用）：只要 `docs/UPSTREAM_CACHE.md` 未覆盖某主题而导致你不得不去上游 `Tianguan13` 仓库搜索（如 `grep` / `find` 查找 `.dm` 定义、机器、容器、配方、系统机制等），都必须在完成查阅后，**主动将新验证的仓内相对路径、关键类型/proc 符号与核心结论写入 `docs/UPSTREAM_CACHE.md`** 作为永久缓存（例外：仅当当前上下文明确禁止写文件且用户未要求更新时延后或先征询确认）。若依据更新后的上游提交同步参数，同步更新 `docs/UPSTREAM_CACHE.md` 中的基准 commit hash。
+1. **上游检索结果即查即缓存 → [docs/UPSTREAM_CACHE.md](docs/UPSTREAM_CACHE.md)**（与本项目相关的问答与编码均适用）：只要因本项目功能、药理或机制核对需要，且 `docs/UPSTREAM_CACHE.md` 未覆盖某主题而去上游 `Tianguan13` 仓库搜索（如 `grep` / `find` 查找 `.dm` 定义、机器、容器、配方、系统机制等），都必须在完成查阅后，**主动将新验证的仓内相对路径、关键类型/proc 符号与核心结论写入 `docs/UPSTREAM_CACHE.md`** 作为永久缓存（若用户询问的是与本项目功能无关的上游仓库问题，或当前上下文明确禁止写文件且用户未要求更新，则不更新缓存）。若依据更新后的上游提交同步参数，同步更新 `docs/UPSTREAM_CACHE.md` 中的基准 commit hash。
 2. **现行结构、规则与不变量 → [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) & [docs/REAGENT_INDEX.md](docs/REAGENT_INDEX.md)**：
    - 新增、删除或重命名源码文件（或显著改动核心入口符号）时，更新 `docs/ARCHITECTURE.md` **第 1 节**（每行保持 1–2 句，只写职责与关键入口符号，不抄具体数值、全量导出列表或细粒度交互流水账）；
    - 调整体内反应、核心公式或 Tick 顺序时，更新 `docs/ARCHITECTURE.md` **第 2 节**；

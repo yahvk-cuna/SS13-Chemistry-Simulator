@@ -103,6 +103,15 @@ export const SYRINGE_MAX_VOLUME = 15; // /obj/item/reagent_containers/syringe::v
 export const IV_CHEM_PACK_MAX_VOLUME = 100; // /obj/item/reagent_containers/chem_pack::volume
 export const IV_BLOOD_PACK_MAX_VOLUME = 200; // /obj/item/reagent_containers/blood::volume
 
+export const GROUP_ID_MIN = 1;
+export const GROUP_ID_MAX = 99;
+export const DOSE_BOUNDS = {
+  volume: { min: 0.1, max: 500 },
+  purity: { min: 0.05, max: 1 },
+  temp: { min: 5, max: 1200 },
+  ivRate: { min: 0.5, max: 20 },
+} as const;
+
 export const MAX_HEALTH = 100;
 export const HEALTH_THRESHOLD_CRIT = 0;
 export const HEALTH_THRESHOLD_FULLCRIT = -30;

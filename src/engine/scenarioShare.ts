@@ -1,17 +1,31 @@
 import {
   BLOOD_VOLUME_NORMAL,
-  BODYTEMP_NORMAL,
-  CLOTHING_DEFAULT_INTEGRITY,
+  BRAIN_DAMAGE_DEATH,
   DEFAULT_FIXED_DURATION_SECONDS,
+  DOSE_BOUNDS,
+  EYES_MAX_HEALTH,
+  GROUP_ID_MAX,
+  GROUP_ID_MIN,
+  HEART_MAX_HEALTH,
   LIVER_PRESETS,
   MAX_DURATION_SECONDS,
+  MAX_STAMINA,
   MIN_FIXED_DURATION_SECONDS,
+  STANDARD_ORGAN_THRESHOLD,
   clamp,
 } from './constants';
+import {
+  DEFAULT_DURATION_SECONDS,
+  DEFAULT_RNG_MODE,
+  DEFAULT_SEED,
+  createBlankScenario,
+  makeBasePatient,
+  makeDefaultClothingProtection,
+} from './patientDefaults';
 import { REAGENTS, resolveReagentId } from './reagents';
+import { REAGENT_INDEX_BY_ID, REAGENT_SHARE_ORDER } from './reagentShareOrder';
 import { sanitizeDoseEvent } from './regimenStorage';
 import type {
-  ClothingProtectionConfig,
   ClothingZone,
   ClothingZoneCoverage,
   DeliveryMethod,
@@ -25,247 +39,22 @@ import type {
   WoundSeverity,
 } from './types';
 
-export const DEFAULT_DURATION_SECONDS = 0;
-export const DEFAULT_RNG_MODE: RngMode = 'expected';
-export const DEFAULT_SEED = 42;
+export {
+  DEFAULT_DURATION_SECONDS,
+  DEFAULT_RNG_MODE,
+  DEFAULT_SEED,
+  REAGENT_SHARE_ORDER,
+  createBlankScenario,
+  makeBasePatient,
+  makeDefaultClothingProtection,
+};
+
 export const SCENARIO_HASH_KEY = 's';
 
 const BINARY_FORMAT_VERSION = 3;
 const LEGACY_V2_FORMAT_VERSION = 2;
 const LEGACY_BINARY_FORMAT_VERSION = 1;
 const LEGACY_DEFAULT_DURATION_SECONDS = DEFAULT_FIXED_DURATION_SECONDS;
-
-/**
- * Append-only stable reagent ID table for compact binary URL sharing.
- * IMPORTANT: Never reorder, rename, or remove existing slots; only append new reagent IDs at the end
- * so previously shared `#s=` links remain permanently valid.
- */
-export const REAGENT_SHARE_ORDER = [
-  'libital',
-  'helbital',
-  'probital',
-  'aiuri',
-  'lenturi',
-  'hercuri',
-  'granibitaluri',
-  'synthflesh',
-  'multiver',
-  'seiver',
-  'syriniver',
-  'musiver',
-  'tirimol',
-  'convermol',
-  'penthrite',
-  'sal_acid',
-  'oxandrolone',
-  'salbutamol',
-  'albuterol',
-  'regen_jelly',
-  'pen_acid',
-  'atropine',
-  'calomel',
-  'ammoniated_mercury',
-  'cryoxadone',
-  'pyroxadone',
-  'rezadone',
-  'mannitol',
-  'neurine',
-  'mutadone',
-  'potass_iodide',
-  'salglu_solution',
-  'ephedrine',
-  'diphenhydramine',
-  'oculine',
-  'inacusiate',
-  'epinephrine',
-  'antihol',
-  'insulin',
-  'strange_reagent',
-  'synaptizine',
-  'synaphydramine',
-  'spaceacillin',
-  'mine_salve',
-  'modafinil',
-  'morphine',
-  'haloperidol',
-  'leporazine',
-  'higadrite',
-  'psicodine',
-  'coagulant',
-  'seraka_extract',
-  'banana_peel',
-  'determination',
-  'ondansetron',
-  'naloxone',
-  'lidocaine',
-  'sansufentanyl',
-  'inaprovaline',
-  'omnizine',
-  'protozine',
-  'godblood',
-  'honey',
-  'earthsblood',
-  'silibinin',
-  'polypyr',
-  'metafactor',
-  'muscle_stimulant',
-  'cordiolis_hepatico',
-  'stimulants',
-  'syndicate_nanites',
-  'changelingadrenaline',
-  'changelinghaste',
-  'adminordrazine',
-  'libitoil',
-  'helgrasp',
-  'aivime',
-  'lentslurri',
-  'herignis',
-  'monover',
-  'technetium',
-  'super_melatonin',
-  'coveroli',
-  'nooartrium',
-  'benzoic_acid',
-  'oxymetholone',
-  'bamethan',
-  'pendetide',
-  'hyoscyamine',
-  'ammoniated_sludge',
-  'inreziniver',
-  'neruwhine',
-  'corazargh',
-  'oculater',
-  'tinacusiate',
-  'prohol',
-  'lidopaine',
-  'sepsisillin',
-  'probital_failed',
-  'peptides_failed',
-  'toxic_monomers',
-  'nutriment',
-  'peptides',
-  'toxin',
-  'amatoxin',
-  'anacea',
-  'lexorin',
-  'histamine',
-  'mindbreaker',
-  'ethanol',
-  'sugar',
-  'water',
-  'diluted_regen_jelly',
-  'permonid',
-  'monkey_dust',
-  'epoetin_alfa',
-  'sadness',
-  'chloralax',
-  'nitrous_oxide',
-  'chloralhydrate',
-  'fentanyl',
-  'zombiepowder',
-  'space_drugs',
-  'cannabis',
-  'nicotine',
-  'krokodil',
-  'methamphetamine',
-  'bath_salts',
-  'aranesp',
-  'happiness',
-  'pumpup',
-  'maint_powder',
-  'maint_sludge',
-  'maint_tar',
-  'mushroomhallucinogen',
-  'blastoff',
-  'saturnx',
-  'saturnx_stable',
-  'kronkaine',
-  'gore',
-  'syndol',
-  'impedrezene',
-  'twitch',
-  'demoneye',
-  'cocaine',
-  'freebase_cocaine',
-  'opium',
-  'heroin',
-  'blacktar',
-  'blacktar_liquid',
-  'pcp',
-  'quaalude',
-  'thc',
-  'thc_concentrated',
-  'copium',
-  'acid',
-  'fluacid',
-  'nitracid',
-  'industrial_waste',
-  'bio_acid',
-  'c4_b_gone',
-  'hydrogen_peroxide',
-  'acetone_oxide',
-  'fuel',
-  'clf3',
-  'phlogiston',
-  'napalm',
-  'thermite',
-  'methanol',
-  'ipecacide',
-  'rosenol',
-  'mutagen',
-  'plasma',
-  'hot_ice',
-  'carnivorousblood',
-  'slimejelly',
-  'carpotoxin',
-  'ghoulpowder',
-  'mindbreaker_fish',
-  'plantbgone',
-  'weedkiller',
-  'pestkiller',
-  'pestkiller_organic',
-  'spore',
-  'spore_burning',
-  'fakebeer',
-  'coffeepowder',
-  'teapowder',
-  'mushroom_powder',
-  'mutetoxin',
-  'staminatoxin',
-  'polonium',
-  'formaldehyde',
-  'venom',
-  'cyanide',
-  'bad_food',
-  'itching_powder',
-  'initropidril',
-  'pancuronium',
-  'sodium_thiopental',
-  'sulfonal',
-  'amanitin',
-  'lipolicide',
-  'coniine',
-  'spewium',
-  'curare',
-  'heparin',
-  'rotatium',
-  'delayed',
-  'mimesbane',
-  'bonehurtingjuice',
-  'bungotoxin',
-  'leadacetate',
-  'hunterspider',
-  'viperspider',
-  'tetrodotoxin',
-  'gatfruit',
-  'gibbium',
-  'spider_serum',
-  'berserker',
-] as const;
-
-const REAGENT_INDEX_BY_ID: ReadonlyMap<string, number> = new Map(
-  REAGENT_SHARE_ORDER.map((id, idx) => [id, idx]),
-);
 
 const METHOD_ORDER: readonly DeliveryMethod[] = ['PATCH', 'INJECT', 'INGEST', 'IV_DRIP', 'TOUCH', 'VAPOR'];
 const LIVER_TYPE_ORDER: readonly LiverTypeId[] = ['organic', 'evolved', 'cyber_t1', 'cyber_t2', 'cyber_t3', 'none'];
@@ -275,74 +64,60 @@ const ORGAN_ORDER: readonly OrganSlot[] = ['liver', 'heart', 'lungs', 'stomach',
 const CLOTHING_ZONE_ORDER: readonly ClothingZone[] = ['head', 'chest', 'arms', 'legs'];
 const CLOTHING_COV_ORDER: readonly ClothingZoneCoverage[] = ['none', 'normal', 'acidproof'];
 
-export function makeDefaultClothingProtection(): ClothingProtectionConfig {
-  return {
-    mode: 'simple',
-    zones: { head: 'none', chest: 'normal', arms: 'normal', legs: 'normal' },
-    integrity: CLOTHING_DEFAULT_INTEGRITY,
-  };
+const PATIENT_BIT = {
+  ORGANS: 1 << 5,
+  ALLERGIES: 1 << 6,
+  LIVER_TYPE: 1 << 7,
+  WOUNDS: 1 << 11,
+  ENVIRONMENT: 1 << 14,
+  STATUS_FLAGS: 1 << 15,
+  TOUCH_PROTECTION: 1 << 16,
+  CLOTHING_DETAILED: 1 << 17,
+} as const;
+
+type NumericPatientKey =
+  | 'brute'
+  | 'burn'
+  | 'tox'
+  | 'oxy'
+  | 'stamina'
+  | 'metabolismEfficiency'
+  | 'bloodVolume'
+  | 'bleedFlow'
+  | 'bodyTemp'
+  | 'ambientTemp';
+
+interface ScalarFieldSpec {
+  key: NumericPatientKey;
+  bit: number;
+  min: number;
+  max: number;
 }
 
-export function makeBasePatient(overrides: Partial<PatientConfig> = {}): PatientConfig {
-  const defaultClothing = makeDefaultClothingProtection();
-  return {
-    brute: 0,
-    burn: 0,
-    tox: 0,
-    oxy: 0,
-    stamina: 0,
-    liverType: 'organic',
-    metabolismEfficiency: 1.0,
-    bloodVolume: BLOOD_VOLUME_NORMAL,
-    bleedFlow: 0,
-    woundSeverity: 'none',
-    woundCount: 0,
-    bodyTemp: BODYTEMP_NORMAL,
-    ambientTemp: 293.15,
-    environment: 'normal',
-    onFire: false,
-    fireStacks: 0,
-    irradiated: false,
-    unconscious: false,
-    inStasis: false,
-    touchProtection: 0,
-    husked: false,
-    ...overrides,
-    clothingProtection: overrides.clothingProtection
-      ? {
-          mode: overrides.clothingProtection.mode,
-          zones: { ...defaultClothing.zones, ...overrides.clothingProtection.zones },
-          integrity: clamp(
-            Math.round(overrides.clothingProtection.integrity ?? defaultClothing.integrity),
-            10,
-            1000,
-          ),
-        }
-      : defaultClothing,
-    allergies: overrides.allergies ? [...overrides.allergies] : [],
-    chemicalAllergy: overrides.chemicalAllergy ?? false,
-    organs: {
-      liver: 0,
-      heart: 0,
-      lungs: 0,
-      stomach: 0,
-      brain: 0,
-      eyes: 0,
-      ears: 0,
-      ...(overrides.organs ?? {}),
-    },
-  };
-}
+const DAMAGE_SCALAR_FIELDS: readonly ScalarFieldSpec[] = [
+  { key: 'brute', bit: 1 << 0, min: 0, max: 400 },
+  { key: 'burn', bit: 1 << 1, min: 0, max: 400 },
+  { key: 'tox', bit: 1 << 2, min: 0, max: 400 },
+  { key: 'oxy', bit: 1 << 3, min: 0, max: 400 },
+  { key: 'stamina', bit: 1 << 4, min: 0, max: MAX_STAMINA },
+];
 
-export function createBlankScenario(): SimScenario {
-  return {
-    patient: makeBasePatient(),
-    doses: [],
-    durationSeconds: DEFAULT_DURATION_SECONDS,
-    rngMode: DEFAULT_RNG_MODE,
-    seed: DEFAULT_SEED,
-  };
-}
+const BLOOD_SCALAR_FIELDS: readonly ScalarFieldSpec[] = [
+  { key: 'metabolismEfficiency', bit: 1 << 8, min: 0.25, max: 3 },
+  { key: 'bloodVolume', bit: 1 << 9, min: 0, max: BLOOD_VOLUME_NORMAL },
+  { key: 'bleedFlow', bit: 1 << 10, min: 0, max: 30 },
+];
+
+const TEMP_SCALAR_FIELDS: readonly ScalarFieldSpec[] = [
+  { key: 'bodyTemp', bit: 1 << 12, min: 50, max: 1000 },
+  { key: 'ambientTemp', bit: 1 << 13, min: 2.7, max: 1200 },
+];
+
+const ALL_SCALAR_FIELDS: readonly ScalarFieldSpec[] = [
+  ...DAMAGE_SCALAR_FIELDS,
+  ...BLOOD_SCALAR_FIELDS,
+  ...TEMP_SCALAR_FIELDS,
+];
 
 class ByteWriter {
   private readonly buf: number[] = [];
@@ -409,6 +184,37 @@ class ByteReader {
   }
 }
 
+function readEnumU8<T>(reader: ByteReader, order: readonly T[], errMsg: string): T {
+  const idx = reader.readU8();
+  if (idx >= order.length) throw new Error(errMsg);
+  return order[idx];
+}
+
+function writeScalarFields(
+  writer: ByteWriter,
+  pMask: number,
+  patient: PatientConfig,
+  fields: readonly ScalarFieldSpec[],
+): void {
+  for (const f of fields) {
+    if (pMask & f.bit) {
+      writer.writeCompactNum(clamp(patient[f.key], f.min, f.max));
+    }
+  }
+}
+
+function readScalarFields(
+  reader: ByteReader,
+  pMask: number,
+  base: PatientConfig,
+  fields: readonly ScalarFieldSpec[],
+  out: Partial<Record<NumericPatientKey, number>>,
+): void {
+  for (const f of fields) {
+    out[f.key] = pMask & f.bit ? clamp(reader.readCompactNum(), f.min, f.max) : base[f.key];
+  }
+}
+
 function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = '';
   for (let i = 0; i < bytes.length; i++) {
@@ -442,22 +248,19 @@ function computePatientMask(patient: PatientConfig): {
   orgMask: number;
   validAllergyIndices: number[];
   statusFlags: number;
-  hasCustomWounds: boolean;
 } {
   const base = makeBasePatient();
   let pMask = 0;
 
-  if (patient.brute !== base.brute) pMask |= 1 << 0;
-  if (patient.burn !== base.burn) pMask |= 1 << 1;
-  if (patient.tox !== base.tox) pMask |= 1 << 2;
-  if (patient.oxy !== base.oxy) pMask |= 1 << 3;
-  if (patient.stamina !== base.stamina) pMask |= 1 << 4;
+  for (const f of ALL_SCALAR_FIELDS) {
+    if (patient[f.key] !== base[f.key]) pMask |= f.bit;
+  }
 
   let orgMask = 0;
   ORGAN_ORDER.forEach((slot, idx) => {
     if (patient.organs[slot] > 0) orgMask |= 1 << idx;
   });
-  if (orgMask !== 0) pMask |= 1 << 5;
+  if (orgMask !== 0) pMask |= PATIENT_BIT.ORGANS;
 
   const validAllergyIndices: number[] = [];
   const seenAllergies = new Set<string>();
@@ -470,21 +273,16 @@ function computePatientMask(patient: PatientConfig): {
       validAllergyIndices.push(idx);
     }
   }
-  if (validAllergyIndices.length > 0) pMask |= 1 << 6;
+  if (validAllergyIndices.length > 0) pMask |= PATIENT_BIT.ALLERGIES;
 
-  if (patient.liverType !== base.liverType) pMask |= 1 << 7;
-  if (patient.metabolismEfficiency !== base.metabolismEfficiency) pMask |= 1 << 8;
-  if (patient.bloodVolume !== base.bloodVolume) pMask |= 1 << 9;
-  if (patient.bleedFlow !== base.bleedFlow) pMask |= 1 << 10;
+  if (patient.liverType !== base.liverType) pMask |= PATIENT_BIT.LIVER_TYPE;
 
   const hasCustomWounds =
     patient.woundSeverity !== base.woundSeverity ||
     (patient.woundSeverity !== 'none' && patient.woundCount !== base.woundCount);
-  if (hasCustomWounds) pMask |= 1 << 11;
+  if (hasCustomWounds) pMask |= PATIENT_BIT.WOUNDS;
 
-  if (patient.bodyTemp !== base.bodyTemp) pMask |= 1 << 12;
-  if (patient.ambientTemp !== base.ambientTemp) pMask |= 1 << 13;
-  if (patient.environment !== base.environment) pMask |= 1 << 14;
+  if (patient.environment !== base.environment) pMask |= PATIENT_BIT.ENVIRONMENT;
 
   let statusFlags = 0;
   if (patient.onFire) statusFlags |= 1 << 0;
@@ -496,16 +294,12 @@ function computePatientMask(patient: PatientConfig): {
   if (patient.onFire && Math.round(clamp(patient.fireStacks, 1, 100) * 100) !== 1000) {
     statusFlags |= 1 << 6;
   }
-  if (statusFlags !== 0) pMask |= 1 << 15;
+  if (statusFlags !== 0) pMask |= PATIENT_BIT.STATUS_FLAGS;
 
-  if (patient.touchProtection !== base.touchProtection) pMask |= 1 << 16;
+  if (patient.touchProtection !== base.touchProtection) pMask |= PATIENT_BIT.TOUCH_PROTECTION;
+  if (patient.clothingProtection?.mode === 'detailed') pMask |= PATIENT_BIT.CLOTHING_DETAILED;
 
-  const cp = patient.clothingProtection;
-  if (cp && cp.mode === 'detailed') {
-    pMask |= 1 << 17;
-  }
-
-  return { pMask, orgMask, validAllergyIndices, statusFlags, hasCustomWounds };
+  return { pMask, orgMask, validAllergyIndices, statusFlags };
 }
 
 function writePatient(
@@ -516,13 +310,9 @@ function writePatient(
   const { pMask, orgMask, validAllergyIndices, statusFlags } = meta;
   writer.writeVarUint(pMask);
 
-  if (pMask & (1 << 0)) writer.writeCompactNum(clamp(patient.brute, 0, 400));
-  if (pMask & (1 << 1)) writer.writeCompactNum(clamp(patient.burn, 0, 400));
-  if (pMask & (1 << 2)) writer.writeCompactNum(clamp(patient.tox, 0, 400));
-  if (pMask & (1 << 3)) writer.writeCompactNum(clamp(patient.oxy, 0, 400));
-  if (pMask & (1 << 4)) writer.writeCompactNum(clamp(patient.stamina, 0, 120));
+  writeScalarFields(writer, pMask, patient, DAMAGE_SCALAR_FIELDS);
 
-  if (pMask & (1 << 5)) {
+  if (pMask & PATIENT_BIT.ORGANS) {
     writer.writeU8(orgMask);
     ORGAN_ORDER.forEach((slot, idx) => {
       if (orgMask & (1 << idx)) {
@@ -531,46 +321,41 @@ function writePatient(
     });
   }
 
-  if (pMask & (1 << 6)) {
+  if (pMask & PATIENT_BIT.ALLERGIES) {
     writer.writeVarUint(validAllergyIndices.length);
-    for (const idx of validAllergyIndices) {
-      writer.writeVarUint(idx);
-    }
+    for (const idx of validAllergyIndices) writer.writeVarUint(idx);
   }
 
-  if (pMask & (1 << 7)) {
-    const ltIdx = Math.max(0, LIVER_TYPE_ORDER.indexOf(patient.liverType));
-    writer.writeU8(ltIdx);
+  if (pMask & PATIENT_BIT.LIVER_TYPE) {
+    writer.writeU8(Math.max(0, LIVER_TYPE_ORDER.indexOf(patient.liverType)));
   }
-  if (pMask & (1 << 8)) writer.writeCompactNum(clamp(patient.metabolismEfficiency, 0.25, 3));
-  if (pMask & (1 << 9)) writer.writeCompactNum(clamp(patient.bloodVolume, 0, BLOOD_VOLUME_NORMAL));
-  if (pMask & (1 << 10)) writer.writeCompactNum(clamp(patient.bleedFlow, 0, 30));
 
-  if (pMask & (1 << 11)) {
+  writeScalarFields(writer, pMask, patient, BLOOD_SCALAR_FIELDS);
+
+  if (pMask & PATIENT_BIT.WOUNDS) {
     const wsIdx = Math.max(0, WOUND_ORDER.indexOf(patient.woundSeverity));
     const wc = patient.woundSeverity === 'none' ? 0 : Math.round(clamp(patient.woundCount, 0, 20));
     writer.writeU8((wsIdx << 5) | (wc & 0x1f));
   }
 
-  if (pMask & (1 << 12)) writer.writeCompactNum(clamp(patient.bodyTemp, 50, 1000));
-  if (pMask & (1 << 13)) writer.writeCompactNum(clamp(patient.ambientTemp, 2.7, 1200));
-  if (pMask & (1 << 14)) {
-    const evIdx = Math.max(0, ENV_ORDER.indexOf(patient.environment));
-    writer.writeU8(evIdx);
+  writeScalarFields(writer, pMask, patient, TEMP_SCALAR_FIELDS);
+
+  if (pMask & PATIENT_BIT.ENVIRONMENT) {
+    writer.writeU8(Math.max(0, ENV_ORDER.indexOf(patient.environment)));
   }
 
-  if (pMask & (1 << 15)) {
+  if (pMask & PATIENT_BIT.STATUS_FLAGS) {
     writer.writeU8(statusFlags);
     if (statusFlags & (1 << 6)) {
       writer.writeCompactNum(clamp(patient.fireStacks, 1, 100));
     }
   }
 
-  if (pMask & (1 << 16)) {
+  if (pMask & PATIENT_BIT.TOUCH_PROTECTION) {
     writer.writeU8(Math.round(clamp(patient.touchProtection, 0, 1) * 100));
   }
 
-  if (pMask & (1 << 17)) {
+  if (pMask & PATIENT_BIT.CLOTHING_DETAILED) {
     const cp = patient.clothingProtection;
     let zoneByte = 0;
     CLOTHING_ZONE_ORDER.forEach((z, idx) => {
@@ -589,15 +374,12 @@ function readPatient(reader: ByteReader): PatientConfig {
   }
 
   const base = makeBasePatient();
+  const scalars: Partial<Record<NumericPatientKey, number>> = {};
 
-  const brute = pMask & (1 << 0) ? clamp(reader.readCompactNum(), 0, 400) : base.brute;
-  const burn = pMask & (1 << 1) ? clamp(reader.readCompactNum(), 0, 400) : base.burn;
-  const tox = pMask & (1 << 2) ? clamp(reader.readCompactNum(), 0, 400) : base.tox;
-  const oxy = pMask & (1 << 3) ? clamp(reader.readCompactNum(), 0, 400) : base.oxy;
-  const stamina = pMask & (1 << 4) ? clamp(reader.readCompactNum(), 0, 120) : base.stamina;
+  readScalarFields(reader, pMask, base, DAMAGE_SCALAR_FIELDS, scalars);
 
   const rawOrgans: Record<OrganSlot, number> = { ...base.organs };
-  if (pMask & (1 << 5)) {
+  if (pMask & PATIENT_BIT.ORGANS) {
     const orgMask = reader.readU8();
     if (orgMask & 0x80) {
       throw new Error('分享链接器官掩码无效，无法解析场景。');
@@ -610,7 +392,7 @@ function readPatient(reader: ByteReader): PatientConfig {
   }
 
   const allergies: string[] = [];
-  if (pMask & (1 << 6)) {
+  if (pMask & PATIENT_BIT.ALLERGIES) {
     const count = reader.readVarUint();
     if (count > REAGENT_SHARE_ORDER.length) {
       throw new Error('分享链接过敏原数量异常，无法解析场景。');
@@ -626,24 +408,16 @@ function readPatient(reader: ByteReader): PatientConfig {
     }
   }
 
-  let liverType = base.liverType;
-  if (pMask & (1 << 7)) {
-    const ltIdx = reader.readU8();
-    if (ltIdx >= LIVER_TYPE_ORDER.length) {
-      throw new Error('分享链接包含未知的肝脏型号，无法解析场景。');
-    }
-    liverType = LIVER_TYPE_ORDER[ltIdx];
-  }
+  const liverType =
+    pMask & PATIENT_BIT.LIVER_TYPE
+      ? readEnumU8(reader, LIVER_TYPE_ORDER, '分享链接包含未知的肝脏型号，无法解析场景。')
+      : base.liverType;
 
-  const metabolismEfficiency =
-    pMask & (1 << 8) ? clamp(reader.readCompactNum(), 0.25, 3) : base.metabolismEfficiency;
-  const bloodVolume =
-    pMask & (1 << 9) ? clamp(reader.readCompactNum(), 0, BLOOD_VOLUME_NORMAL) : base.bloodVolume;
-  const bleedFlow = pMask & (1 << 10) ? clamp(reader.readCompactNum(), 0, 30) : base.bleedFlow;
+  readScalarFields(reader, pMask, base, BLOOD_SCALAR_FIELDS, scalars);
 
   let woundSeverity = base.woundSeverity;
   let woundCount = base.woundCount;
-  if (pMask & (1 << 11)) {
+  if (pMask & PATIENT_BIT.WOUNDS) {
     const wb = reader.readU8();
     const wsIdx = wb >> 5;
     if (wsIdx >= WOUND_ORDER.length) {
@@ -653,17 +427,12 @@ function readPatient(reader: ByteReader): PatientConfig {
     woundCount = woundSeverity === 'none' ? 0 : Math.round(clamp(wb & 0x1f, 0, 20));
   }
 
-  const bodyTemp = pMask & (1 << 12) ? clamp(reader.readCompactNum(), 50, 1000) : base.bodyTemp;
-  const ambientTemp = pMask & (1 << 13) ? clamp(reader.readCompactNum(), 2.7, 1200) : base.ambientTemp;
+  readScalarFields(reader, pMask, base, TEMP_SCALAR_FIELDS, scalars);
 
-  let environment = base.environment;
-  if (pMask & (1 << 14)) {
-    const evIdx = reader.readU8();
-    if (evIdx >= ENV_ORDER.length) {
-      throw new Error('分享链接包含未知的环境预设，无法解析场景。');
-    }
-    environment = ENV_ORDER[evIdx];
-  }
+  const environment =
+    pMask & PATIENT_BIT.ENVIRONMENT
+      ? readEnumU8(reader, ENV_ORDER, '分享链接包含未知的环境预设，无法解析场景。')
+      : base.environment;
 
   let onFire = base.onFire;
   let fireStacks = base.fireStacks;
@@ -672,7 +441,7 @@ function readPatient(reader: ByteReader): PatientConfig {
   let inStasis = base.inStasis;
   let husked = base.husked;
   let chemicalAllergy = base.chemicalAllergy;
-  if (pMask & (1 << 15)) {
+  if (pMask & PATIENT_BIT.STATUS_FLAGS) {
     const sf = reader.readU8();
     if (sf & 0x80) {
       throw new Error('分享链接状态标志位无效，无法解析场景。');
@@ -683,16 +452,15 @@ function readPatient(reader: ByteReader): PatientConfig {
     inStasis = Boolean(sf & (1 << 3));
     husked = Boolean(sf & (1 << 4));
     chemicalAllergy = Boolean(sf & (1 << 5));
-    const hasCustomFireStacks = Boolean(sf & (1 << 6));
-    const parsedStacks = hasCustomFireStacks ? clamp(reader.readCompactNum(), 1, 100) : 10;
+    const parsedStacks = sf & (1 << 6) ? clamp(reader.readCompactNum(), 1, 100) : 10;
     fireStacks = onFire ? parsedStacks : 0;
   }
 
   const touchProtection =
-    pMask & (1 << 16) ? clamp(reader.readU8() / 100, 0, 1) : base.touchProtection;
+    pMask & PATIENT_BIT.TOUCH_PROTECTION ? clamp(reader.readU8() / 100, 0, 1) : base.touchProtection;
 
   let clothingProtection = makeDefaultClothingProtection();
-  if (pMask & (1 << 17)) {
+  if (pMask & PATIENT_BIT.CLOTHING_DETAILED) {
     const zoneByte = reader.readU8();
     const zones = { ...clothingProtection.zones };
     for (let idx = 0; idx < CLOTHING_ZONE_ORDER.length; idx++) {
@@ -709,19 +477,10 @@ function readPatient(reader: ByteReader): PatientConfig {
   const liverMax = LIVER_PRESETS[liverType].liverless ? 0 : LIVER_PRESETS[liverType].maxHealth;
 
   return makeBasePatient({
-    brute,
-    burn,
-    tox,
-    oxy,
-    stamina,
+    ...scalars,
     liverType,
-    metabolismEfficiency,
-    bloodVolume,
-    bleedFlow,
     woundSeverity,
     woundCount,
-    bodyTemp,
-    ambientTemp,
     environment,
     onFire,
     fireStacks,
@@ -735,12 +494,12 @@ function readPatient(reader: ByteReader): PatientConfig {
     chemicalAllergy,
     organs: {
       liver: clamp(rawOrgans.liver, 0, liverMax),
-      heart: clamp(rawOrgans.heart, 0, 100),
-      lungs: clamp(rawOrgans.lungs, 0, 100),
-      stomach: clamp(rawOrgans.stomach, 0, 100),
-      brain: clamp(rawOrgans.brain, 0, 200),
-      eyes: clamp(rawOrgans.eyes, 0, 50),
-      ears: clamp(rawOrgans.ears, 0, 100),
+      heart: clamp(rawOrgans.heart, 0, HEART_MAX_HEALTH),
+      lungs: clamp(rawOrgans.lungs, 0, STANDARD_ORGAN_THRESHOLD),
+      stomach: clamp(rawOrgans.stomach, 0, STANDARD_ORGAN_THRESHOLD),
+      brain: clamp(rawOrgans.brain, 0, BRAIN_DAMAGE_DEATH),
+      eyes: clamp(rawOrgans.eyes, 0, EYES_MAX_HEALTH),
+      ears: clamp(rawOrgans.ears, 0, STANDARD_ORGAN_THRESHOLD),
     },
   });
 }
@@ -750,10 +509,10 @@ function writeDoses(writer: ByteWriter, validDoses: { dose: DoseEvent; reagentId
   for (const { dose: d, reagentIdx } of validDoses) {
     const methodIdx = Math.max(0, METHOD_ORDER.indexOf(d.method));
     const st = Math.round(clamp(d.startTime, 0, MAX_DURATION_SECONDS));
-    const purPct = Math.round(clamp(d.purity, 0.05, 1) * 100);
-    const tm = Math.round(clamp(d.temp, 5, 1200));
-    const iv = Number(clamp(d.ivRate, 0.5, 20).toFixed(2));
-    const gid = d.groupId !== undefined ? Math.round(clamp(d.groupId, 1, 99)) : 0;
+    const purPct = Math.round(clamp(d.purity, DOSE_BOUNDS.purity.min, DOSE_BOUNDS.purity.max) * 100);
+    const tm = Math.round(clamp(d.temp, DOSE_BOUNDS.temp.min, DOSE_BOUNDS.temp.max));
+    const iv = Number(clamp(d.ivRate, DOSE_BOUNDS.ivRate.min, DOSE_BOUNDS.ivRate.max).toFixed(2));
+    const gid = d.groupId !== undefined ? Math.round(clamp(d.groupId, GROUP_ID_MIN, GROUP_ID_MAX)) : 0;
 
     const hasStart = st !== 0;
     const hasCustomPurity = purPct !== 100;
@@ -771,7 +530,7 @@ function writeDoses(writer: ByteWriter, validDoses: { dose: DoseEvent; reagentId
 
     writer.writeU8(dFlags);
     writer.writeVarUint(reagentIdx);
-    writer.writeCompactNum(clamp(d.volume, 0.1, 500));
+    writer.writeCompactNum(clamp(d.volume, DOSE_BOUNDS.volume.min, DOSE_BOUNDS.volume.max));
 
     if (hasStart) writer.writeVarUint(st);
     if (hasCustomPurity) writer.writeU8(purPct);
@@ -834,7 +593,7 @@ function readDoses(reader: ByteReader, version: number): DoseEvent[] {
       } else if (method === 'IV_DRIP') {
         const ivSub = reader.readU8();
         const gid = ivSub & 0x7f;
-        if (gid > 99) {
+        if (gid > GROUP_ID_MAX) {
           throw new Error('分享链接容器分组编号无效，无法解析场景。');
         }
         groupId = gid > 0 ? gid : undefined;
@@ -843,7 +602,7 @@ function readDoses(reader: ByteReader, version: number): DoseEvent[] {
         }
       } else {
         const gid = reader.readU8();
-        if (gid < 1 || gid > 99) {
+        if (gid < GROUP_ID_MIN || gid > GROUP_ID_MAX) {
           throw new Error('分享链接容器分组编号无效，无法解析场景。');
         }
         groupId = gid;
@@ -973,6 +732,10 @@ export function buildScenarioShareUrl(scenario: SimScenario, baseHref?: string):
   return url.toString();
 }
 
+function getScenarioParam(paramStr: string): string | null {
+  return new URLSearchParams(paramStr).get(SCENARIO_HASH_KEY);
+}
+
 export function extractScenarioPayloadFromInput(rawInput: string): string | null {
   const trimmed = rawInput.trim();
   if (!trimmed) return null;
@@ -981,12 +744,10 @@ export function extractScenarioPayloadFromInput(rawInput: string): string | null
     try {
       const url = new URL(trimmed);
       if (url.hash.length > 1) {
-        const fromHash = new URLSearchParams(url.hash.slice(1)).get(SCENARIO_HASH_KEY);
+        const fromHash = getScenarioParam(url.hash.slice(1));
         if (fromHash !== null) return fromHash;
       }
-      const fromQuery = url.searchParams.get(SCENARIO_HASH_KEY);
-      if (fromQuery !== null) return fromQuery;
-      return null;
+      return url.searchParams.get(SCENARIO_HASH_KEY);
     } catch {
       return null;
     }
@@ -994,20 +755,18 @@ export function extractScenarioPayloadFromInput(rawInput: string): string | null
 
   const hashIdx = trimmed.indexOf('#');
   if (hashIdx !== -1) {
-    const hashStr = trimmed.slice(hashIdx + 1);
-    const fromHash = new URLSearchParams(hashStr).get(SCENARIO_HASH_KEY);
+    const fromHash = getScenarioParam(trimmed.slice(hashIdx + 1));
     if (fromHash !== null) return fromHash;
   }
 
   const queryIdx = trimmed.indexOf('?');
   if (queryIdx !== -1) {
-    const queryStr = trimmed.slice(queryIdx + 1).split('#')[0];
-    const fromQuery = new URLSearchParams(queryStr).get(SCENARIO_HASH_KEY);
+    const fromQuery = getScenarioParam(trimmed.slice(queryIdx + 1).split('#')[0]);
     if (fromQuery !== null) return fromQuery;
   }
 
   if (trimmed.startsWith(`${SCENARIO_HASH_KEY}=`)) {
-    return new URLSearchParams(trimmed).get(SCENARIO_HASH_KEY);
+    return getScenarioParam(trimmed);
   }
 
   if (/^[A-Za-z0-9\-_]+$/.test(trimmed)) {

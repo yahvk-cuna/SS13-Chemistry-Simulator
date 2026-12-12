@@ -187,13 +187,23 @@ describe('dual-mode RNG contract', () => {
     const allowedFiles = new Set(['regimenStorage.ts']);
     const violations: string[] = [];
 
-    for (const file of readdirSync(ENGINE_DIR)) {
-      if (!file.endsWith('.ts') || allowedFiles.has(file)) continue;
-      const content = readFileSync(resolve(ENGINE_DIR, file), 'utf8');
-      if (/\bMath\.random\s*\(/.test(content)) {
-        violations.push(file);
+    const scanDir = (dir: string, prefix = '') => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          if (entry.name === '__tests__') continue;
+          scanDir(resolve(dir, entry.name), `${prefix}${entry.name}/`);
+          continue;
+        }
+        if (!entry.name.endsWith('.ts')) continue;
+        const rel = `${prefix}${entry.name}`;
+        if (allowedFiles.has(rel)) continue;
+        const content = readFileSync(resolve(dir, entry.name), 'utf8');
+        if (/\bMath\.random\s*\(/.test(content)) {
+          violations.push(rel);
+        }
       }
-    }
+    };
+    scanDir(ENGINE_DIR);
 
     expect(violations).toEqual([]);
   });

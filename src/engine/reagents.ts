@@ -13,11 +13,37 @@ import {
   metabolizeFreeConstant,
   roundStep,
 } from './constants';
+import { isExtremeAllergyCandidate } from './reagentMeta';
+import { damageRandomOrgan } from './rng';
 import type { OrganSlot, ReagentDef, ReagentInstance, SimContext } from './types';
+
+export * from './reagentMeta';
 
 function normP(inst: ReagentInstance, def: ReagentDef): number {
   const base = def.defaultPurity || 1;
   return inst.creationPurity / base;
+}
+
+function addStaminaDamage(ctx: SimContext, delta: number): void {
+  ctx.state.stamina = Math.min(MAX_STAMINA, ctx.state.stamina + delta);
+  ctx.markStaminaHit();
+}
+
+function purgeBloodReagents(
+  ctx: SimContext,
+  baseAmount: number,
+  predicate: (r: ReagentInstance, def: ReagentDef | undefined) => boolean,
+  usePurgeMultiplier = true,
+): number {
+  let count = 0;
+  for (const r of [...ctx.state.blood]) {
+    const def = REAGENTS[r.id];
+    if (!predicate(r, def)) continue;
+    count += 1;
+    const mult = usePurgeMultiplier ? (def?.purgeMultiplier ?? 1) : 1;
+    ctx.removeBloodReagent(r.id, baseAmount * mult);
+  }
+  return count;
 }
 
 function makeOmnizineLike(opts: {
@@ -119,12 +145,7 @@ function makeCoagulant(opts: {
           0.1 * metabolizeFreeConstant(0.5, rate) * ctx.randRange(3, 4) * ratio * p;
         ctx.state.oxy += oxyAmt;
         const organDmg = metabolizeFreeConstant(0.5, rate) * ratio * p;
-        if (ctx.rngMode === 'expected') {
-          ctx.adjustOrganDamage('lungs', organDmg * 0.5);
-          ctx.adjustOrganDamage('heart', organDmg * 0.5);
-        } else {
-          ctx.adjustOrganDamage(ctx.rng() < 0.5 ? 'lungs' : 'heart', organDmg);
-        }
+        damageRandomOrgan(ctx, ['lungs', 'heart'], organDmg);
       }
     },
   };
@@ -275,6 +296,55 @@ function makeAcidToxin(opts: {
   };
 }
 
+function makeOpioidDrug(opts: {
+  id: string;
+  enName: string;
+  zhName: string;
+  aliases?: string[];
+  targets: string[];
+  color: string;
+  ph: number;
+  overdoseThreshold: number;
+  inverseChemVal?: number;
+  inverseChemId?: string;
+  healCoeff: number;
+  toxCoeff?: number;
+  summaryZh: string;
+  mechanicsNoteZh: string;
+}): ReagentDef {
+  return {
+    id: opts.id,
+    enName: opts.enName,
+    zhName: opts.zhName,
+    aliases: opts.aliases,
+    category: 'drug',
+    targets: opts.targets,
+    color: opts.color,
+    ph: opts.ph,
+    metabolizationRate: 0.5 * REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: opts.overdoseThreshold,
+    inverseChemVal: opts.inverseChemVal ?? 0,
+    inverseChemId: opts.inverseChemId,
+    isMedicine: false,
+    isDrug: true,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: opts.summaryZh,
+    mechanicsNoteZh: opts.mechanicsNoteZh,
+    onMobLife(ctx, _inst, _ratio, dt) {
+      if (opts.toxCoeff) ctx.state.tox += opts.toxCoeff * REM * dt;
+      ctx.state.brute = Math.max(0, ctx.state.brute - opts.healCoeff * REM * dt);
+      ctx.state.burn = Math.max(0, ctx.state.burn - opts.healCoeff * REM * dt);
+    },
+    overdoseProcess(ctx, inst, _ratio, dt) {
+      ctx.adjustOrganDamage('brain', 0.5 * REM * dt);
+      ctx.state.tox += 1 * REM * dt;
+      ctx.state.drowsiness += 1 * REM * normP(inst, this) * dt;
+    },
+  };
+}
+
 const ALL_REAGENTS: ReagentDef[] = [
   // ==================== CORE C2 MEDICINES ====================
   {
@@ -391,12 +461,10 @@ const ALL_REAGENTS: ReagentDef[] = [
       if (stam >= 10 && stam <= 40) sleepy = 3;
       else if (stam >= 41 && stam <= 60) sleepy = 2.5;
       else if (stam >= 61) sleepy = 2;
-      ctx.state.stamina = Math.min(120, ctx.state.stamina + sleepy * ratio * dt);
-      ctx.markStaminaHit();
+      addStaminaDamage(ctx, sleepy * ratio * dt);
     },
     overdoseProcess(ctx, _inst, ratio, dt) {
-      ctx.state.stamina = Math.min(120, ctx.state.stamina + 3 * ratio * dt);
-      ctx.markStaminaHit();
+      addStaminaDamage(ctx, 3 * ratio * dt);
       if (ctx.state.stamina >= 80) {
         ctx.state.drowsiness += 2 * ratio * dt;
       }
@@ -601,12 +669,11 @@ const ALL_REAGENTS: ReagentDef[] = [
       ctx.adjustOrganDamage('lungs', 0.5 * ratio * dt, undefined, true);
       const hasAnacea = ctx.state.blood.some((r) => r.id === 'anacea' && r.volume > 0);
       if (!hasAnacea) {
-        for (const r of [...ctx.state.blood]) {
-          if (r.id === 'multiver') continue;
-          const rDef = REAGENTS[r.id];
-          if (medibonus >= 3 && rDef?.isMedicine) continue;
-          ctx.removeBloodReagent(r.id, 3 * (rDef?.purgeMultiplier ?? 1) * ratio * dt);
-        }
+        purgeBloodReagents(
+          ctx,
+          3 * ratio * dt,
+          (r, rDef) => r.id !== 'multiver' && !(medibonus >= 3 && rDef?.isMedicine),
+        );
       }
     },
   },
@@ -691,10 +758,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.adjustOrganDamage('liver', 0.54 * ratio * dt, undefined, true);
       ctx.state.tox = Math.max(0, ctx.state.tox - 1.34 * ratio * dt);
-      for (const r of [...ctx.state.blood]) {
-        if (r.id === 'syriniver' || r.id === 'musiver') continue;
-        ctx.removeBloodReagent(r.id, 0.27 * ratio * dt);
-      }
+      purgeBloodReagents(ctx, 0.27 * ratio * dt, (r) => r.id !== 'syriniver' && r.id !== 'musiver', false);
     },
     overdoseProcess(ctx, _inst, ratio, dt) {
       ctx.adjustOrganDamage('liver', 1 * ratio * dt, undefined, true);
@@ -723,11 +787,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     onMobLife(ctx, inst, ratio, dt) {
       ctx.adjustOrganDamage('liver', 0.2 * ratio * dt, undefined, true);
       ctx.state.tox = Math.max(0, ctx.state.tox - 3 * normP(inst, this) * ratio * dt);
-      for (const r of [...ctx.state.blood]) {
-        if (r.id === 'syriniver' || r.id === 'musiver') continue;
-        const mult = REAGENTS[r.id]?.purgeMultiplier ?? 1;
-        ctx.removeBloodReagent(r.id, 0.4 * mult * ratio * dt);
-      }
+      purgeBloodReagents(ctx, 0.4 * ratio * dt, (r) => r.id !== 'syriniver' && r.id !== 'musiver');
     },
     overdoseStart(ctx) {
       ctx.addEvent('danger', 'overdose', '穆西弗过量：肌无力创伤', '触发绝对韧性肌无力创伤、重度肝损伤与厌恶呕吐！');
@@ -757,8 +817,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     mechanicsNoteZh: '纯度影响：窒息治疗按 纯度/75% 缩放（满纯6点/t），耐力消耗固定。',
     onMobLife(ctx, inst, ratio, dt) {
       ctx.state.oxy = Math.max(0, ctx.state.oxy - 4.5 * ratio * dt * normP(inst, this));
-      ctx.state.stamina = Math.min(120, ctx.state.stamina + 2 * ratio * dt);
-      ctx.markStaminaHit();
+      addStaminaDamage(ctx, 2 * ratio * dt);
       if (inst.data.drowsyNext === undefined) {
         inst.data.drowsyNext = ctx.time + 15;
       } else if (ctx.time >= Number(inst.data.drowsyNext)) {
@@ -852,8 +911,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     },
     overdoseProcess(ctx, _inst, ratio, dt) {
       ctx.state.traits.delete('TRAIT_STABLEHEART');
-      ctx.state.stamina = Math.min(120, ctx.state.stamina + 10 * ratio * dt);
-      ctx.markStaminaHit();
+      addStaminaDamage(ctx, 10 * ratio * dt);
       ctx.adjustOrganDamage('heart', 10 * ratio * dt, undefined, true);
       if (!ctx.state.heartAttack) {
         ctx.state.heartAttack = true;
@@ -1053,11 +1111,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     mechanicsNoteZh: '能压制安纳西对药物的清除速率。',
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.state.tox = Math.max(0, ctx.state.tox - 2 * ratio * dt);
-      for (const r of [...ctx.state.blood]) {
-        if (r.id === 'pen_acid') continue;
-        const mult = REAGENTS[r.id]?.purgeMultiplier ?? 1;
-        ctx.removeBloodReagent(r.id, 2 * mult * ratio * dt);
-      }
+      purgeBloodReagents(ctx, 2 * ratio * dt, (r) => r.id !== 'pen_acid');
     },
   },
   {
@@ -1117,11 +1171,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     summaryZh: '快速血液清除剂：每 tick 清除 3u 所有其他试剂，但生命>0时造成 (HP/40) 毒素；生命<0时反而治疗毒素。',
     mechanicsNoteZh: '过量 20u 每 tick 额外造成 2.5 毒素并加快自身清除 2u/tick。',
     onMobLife(ctx, _inst, ratio, dt) {
-      for (const r of [...ctx.state.blood]) {
-        if (r.id === 'calomel') continue;
-        const mult = REAGENTS[r.id]?.purgeMultiplier ?? 1;
-        ctx.removeBloodReagent(r.id, 1.5 * mult * ratio * dt);
-      }
+      purgeBloodReagents(ctx, 1.5 * ratio * dt, (r) => r.id !== 'calomel');
       const toxAmt = roundStep(ctx.state.health / 40, 0.1);
       ctx.state.tox = Math.max(0, ctx.state.tox + 0.5 * toxAmt * ratio * dt);
     },
@@ -1149,13 +1199,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     summaryZh: '极速清除毒素类试剂(5u/tick)，外伤低时每 tick 治 3 毒素；若外伤较高会严重反伤毒素！无毒素时加速自净。',
     mechanicsNoteZh: '毒素调整=(round(钝伤/15,0.1)+round(烧伤/30,0.1)-3)×1u/tick；过量10u造成 3 毒素/tick。',
     onMobLife(ctx, _inst, ratio, dt) {
-      let toxinCount = 0;
-      for (const r of [...ctx.state.blood]) {
-        const def = REAGENTS[r.id];
-        if (!def?.isToxin) continue;
-        toxinCount += 1;
-        ctx.removeBloodReagent(r.id, 25 * (def.purgeMultiplier ?? 1) * ratio * dt);
-      }
+      const toxinCount = purgeBloodReagents(ctx, 25 * ratio * dt, (_r, def) => Boolean(def?.isToxin));
       const toxFactor =
         roundStep(ctx.state.brute / 15, 0.1) + roundStep(ctx.state.burn / 30, 0.1) - 3;
       ctx.state.tox = Math.max(0, ctx.state.tox + 5 * toxFactor * ratio * dt);
@@ -1576,8 +1620,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     overdoseProcess(ctx, _inst, ratio) {
       const p = ctx.chance(18);
       if (p > 0) {
-        ctx.state.stamina = Math.min(120, ctx.state.stamina + 5 * ratio * p);
-        ctx.markStaminaHit();
+        addStaminaDamage(ctx, 5 * ratio * p);
         ctx.state.tox += 2 * ratio * p;
         ctx.state.losebreath += p;
       }
@@ -1605,11 +1648,7 @@ const ALL_REAGENTS: ReagentDef[] = [
       ctx.state.confusion = 0;
       ctx.state.dizzy = 0;
       ctx.state.drowsiness = 0;
-      for (const r of [...ctx.state.blood]) {
-        if (REAGENTS[r.id]?.isAlcohol) {
-          ctx.removeBloodReagent(r.id, 4 * ratio * dt * normP(inst, this));
-        }
-      }
+      purgeBloodReagents(ctx, 4 * ratio * dt * normP(inst, this), (_r, def) => Boolean(def?.isAlcohol), false);
       ctx.state.tox = Math.max(0, ctx.state.tox - 0.1 * ratio * dt);
     },
   },
@@ -1817,20 +1856,17 @@ const ALL_REAGENTS: ReagentDef[] = [
         ctx.state.losebreath += ctx.chance(30);
       } else if (prog <= 80) {
         ctx.state.oxy += 2 * ratio * dt;
-        ctx.state.stamina = Math.min(120, ctx.state.stamina + 2 * ratio * dt);
-        ctx.markStaminaHit();
+        addStaminaDamage(ctx, 2 * ratio * dt);
         ctx.state.losebreath += ctx.chance(30);
       } else {
         ctx.state.traits.delete('TRAIT_SLEEPIMMUNE');
         if (prog === 81) {
           ctx.state.oxy += 2 * ratio * dt;
-          ctx.state.stamina = Math.min(120, ctx.state.stamina + 2 * ratio * dt);
-          ctx.markStaminaHit();
+          addStaminaDamage(ctx, 2 * ratio * dt);
         } else {
           ctx.state.sleeping = Math.max(ctx.state.sleeping, 20);
           ctx.state.oxy += 30 * ratio * dt;
-          ctx.state.stamina = Math.min(120, ctx.state.stamina + 30 * ratio * dt);
-          ctx.markStaminaHit();
+          addStaminaDamage(ctx, 30 * ratio * dt);
         }
       }
     },
@@ -1896,11 +1932,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     summaryZh: '快速清除体内致幻/兴奋毒品(5u/tick)，减轻颤抖幻觉；但每 tick 耗费 2.5 耐力并造成困倦与脑伤风险。',
     mechanicsNoteZh: '若耐力损耗>=100会自动加速清除自身。',
     onMobLife(ctx, inst, ratio, dt) {
-      for (const r of [...ctx.state.blood]) {
-        const def = REAGENTS[r.id];
-        if (!def?.isDrug) continue;
-        ctx.removeBloodReagent(r.id, 2.5 * (def.purgeMultiplier ?? 1) * ratio * dt);
-      }
+      purgeBloodReagents(ctx, 2.5 * ratio * dt, (_r, def) => Boolean(def?.isDrug));
       ctx.state.drowsiness += 5 * ratio * dt;
       ctx.state.jitter = Math.max(0, ctx.state.jitter - 7.5 * ratio * dt);
       if (ctx.state.stamina >= 100) {
@@ -1910,8 +1942,7 @@ const ALL_REAGENTS: ReagentDef[] = [
       if (p > 0) {
         ctx.adjustOrganDamage('brain', p, 50, true);
       }
-      ctx.state.stamina = Math.min(120, ctx.state.stamina + 3.125 * ratio * dt);
-      ctx.markStaminaHit();
+      addStaminaDamage(ctx, 3.125 * ratio * dt);
     },
   },
   {
@@ -2060,8 +2091,7 @@ const ALL_REAGENTS: ReagentDef[] = [
         const sevIndex =
           ctx.state.woundSeverity === 'critical' ? 3 : ctx.state.woundSeverity === 'severe' ? 2 : 1;
         const crash = (sevIndex + 1) * 3 * ctx.state.woundCount;
-        ctx.state.stamina = Math.min(120, ctx.state.stamina + crash);
-        ctx.markStaminaHit();
+        addStaminaDamage(ctx, crash);
         ctx.addEvent('warn', 'status', '决心退潮疲惫爆发', `决心消退，受到 ${crash} 点耐力冲击！`);
       }
     },
@@ -2086,8 +2116,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.state.drowsiness += 2 * ratio * ctx.chance(8);
       if (ctx.state.stamina <= 0) {
-        ctx.state.stamina = Math.min(120, ctx.state.stamina + 10 * ratio * ctx.chance(15));
-        ctx.markStaminaHit();
+        addStaminaDamage(ctx, 10 * ratio * ctx.chance(15));
       }
       ctx.state.disgust = Math.max(0, ctx.state.disgust - 10 * ratio * dt);
     },
@@ -2111,11 +2140,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     summaryZh: '阿片受体拮抗剂：接触或蒸气均可入血，每 tick 清除 6u 吗啡等阿片药，减少困倦与失呼吸。',
     mechanicsNoteZh: 'TOUCH 可穿透皮肤入血！',
     onMobLife(ctx, _inst, ratio, dt) {
-      for (const r of [...ctx.state.blood]) {
-        if (REAGENTS[r.id]?.isOpioid) {
-          ctx.removeBloodReagent(r.id, 3 * ratio * dt);
-        }
-      }
+      purgeBloodReagents(ctx, 3 * ratio * dt, (_r, def) => Boolean(def?.isOpioid), false);
       ctx.state.drowsiness = Math.max(0, ctx.state.drowsiness - 5 * ratio * dt);
       if (ctx.state.losebreath >= 1) {
         ctx.state.losebreath = Math.max(0, ctx.state.losebreath - 1 * ratio * dt);
@@ -2165,8 +2190,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.state.confusion = Math.min(5, ctx.state.confusion + 1.5 * ratio * dt);
       ctx.state.dizzy = Math.min(12, ctx.state.dizzy + 3 * ratio * dt);
-      ctx.state.stamina = Math.min(120, ctx.state.stamina + 0.5 * ratio * dt);
-      ctx.markStaminaHit();
+      addStaminaDamage(ctx, 0.5 * ratio * dt);
     },
   },
   {
@@ -2437,8 +2461,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     overdoseProcess(ctx, _inst, ratio) {
       const p = ctx.chance(18);
       if (p > 0) {
-        ctx.state.stamina = Math.min(120, ctx.state.stamina + 2.5 * ratio * p);
-        ctx.markStaminaHit();
+        addStaminaDamage(ctx, 2.5 * ratio * p);
         ctx.state.tox += 1 * ratio * p;
         ctx.state.losebreath += p;
       }
@@ -2891,8 +2914,7 @@ const ALL_REAGENTS: ReagentDef[] = [
       if (p > 0) {
         ctx.state.bodyTemp += 15 * TEMPERATURE_DAMAGE_COEFFICIENT * ratio * p;
         ctx.state.jitter = Math.max(ctx.state.jitter, 3);
-        ctx.state.stamina = Math.min(120, ctx.state.stamina + 2.5 * ratio * p);
-        ctx.markStaminaHit();
+        addStaminaDamage(ctx, 2.5 * ratio * p);
       }
     },
   },
@@ -2968,11 +2990,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     },
     overdoseProcess(ctx, _inst, ratio, dt) {
       const slots: OrganSlot[] = ['heart', 'liver', 'lungs', 'stomach', 'eyes', 'ears', 'brain'];
-      if (ctx.rngMode === 'expected') {
-        for (const s of slots) ctx.adjustOrganDamage(s, (2 * dt) / slots.length);
-      } else {
-        ctx.adjustOrganDamage(slots[Math.floor(ctx.rng() * slots.length)], 2 * dt);
-      }
+      damageRandomOrgan(ctx, slots, 2 * dt);
       ctx.removeBloodReagent('hyoscyamine', 1 * ratio * dt);
     },
   },
@@ -3130,8 +3148,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     mechanicsNoteZh: '出自 Tianguan13 modular_reagents/medicine.dm（3 * REM * dt 心伤，5 * REM * dt 耐力伤）。',
     onMobLife(ctx, _inst, _ratio, dt) {
       ctx.adjustOrganDamage('heart', 3 * REM * dt, 85);
-      ctx.state.stamina = Math.min(120, ctx.state.stamina + 5 * REM * dt);
-      ctx.markStaminaHit();
+      addStaminaDamage(ctx, 5 * REM * dt);
     },
   },
   {
@@ -3488,14 +3505,11 @@ const ALL_REAGENTS: ReagentDef[] = [
         normP(inst, this) *
         ratio *
         dt;
-      for (const r of [...ctx.state.blood]) {
-        const def = REAGENTS[r.id];
-        if (!def?.isMedicine) continue;
-        ctx.removeBloodReagent(
-          r.id,
-          6.25 * removeAmt * (def.purgeMultiplier ?? 1) * normP(inst, this) * ratio * dt,
-        );
-      }
+      purgeBloodReagents(
+        ctx,
+        6.25 * removeAmt * normP(inst, this) * ratio * dt,
+        (_r, def) => Boolean(def?.isMedicine),
+      );
     },
   },
   {
@@ -3845,8 +3859,7 @@ const ALL_REAGENTS: ReagentDef[] = [
         ctx.state.confusion += 0.5 * ratio * dt;
         ctx.state.drowsiness += 1 * ratio * dt;
       } else if (inst.currentCycle >= 7 && inst.currentCycle <= 9) {
-        ctx.state.stamina = Math.min(120, ctx.state.stamina + 20 * ratio * dt);
-        ctx.markStaminaHit();
+        addStaminaDamage(ctx, 20 * ratio * dt);
       } else if (inst.currentCycle >= 10 && ctx.state.stat !== 'DEAD') {
         inst.data.fakeDeathActive = true;
         ctx.state.traits.add('TRAIT_FAKEDEATH');
@@ -4120,8 +4133,7 @@ const ALL_REAGENTS: ReagentDef[] = [
       const pStam = ctx.chance(10);
       if (pStam > 0) {
         ctx.state.losebreath += 1 * pStam;
-        ctx.state.stamina = Math.min(120, ctx.state.stamina + 4 * pStam);
-        ctx.markStaminaHit();
+        addStaminaDamage(ctx, 4 * pStam);
       }
       const pTox = ctx.chance(7.5);
       if (pTox > 0) {
@@ -4511,8 +4523,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     onMobEndMetabolize(ctx, inst) {
       const doseTime = (inst.data.doseTime as number) ?? 0;
       if (doseTime <= 0) return;
-      ctx.state.stamina = Math.min(120, ctx.state.stamina + doseTime);
-      ctx.markStaminaHit();
+      addStaminaDamage(ctx, doseTime);
       if (doseTime >= 60) {
         const heartDmg = 0.3 * doseTime;
         ctx.adjustOrganDamage('heart', heartDmg);
@@ -4696,125 +4707,62 @@ const ALL_REAGENTS: ReagentDef[] = [
       ctx.adjustOrganDamage('heart', heartRoll * REM * dt);
     },
   },
-  {
+  makeOpioidDrug({
     id: 'opium',
     enName: 'opium',
     zhName: '鸦片',
     aliases: ['阿片'],
-    category: 'drug',
     targets: ['钝伤', '烧伤', '镇静催眠'],
     color: '#ffe669',
     ph: 8,
-    metabolizationRate: 0.5 * REAGENTS_METABOLISM, // 0.1u/s
-    defaultPurity: 1,
     overdoseThreshold: 30,
-    inverseChemVal: 0,
-    isMedicine: false,
-    isDrug: true,
-    reverseMetabolism: false,
-    penetratesSkin: 'VAPOR',
+    healCoeff: 0.1,
     summaryZh: '罂粟提取麻醉品：代谢期微弱治疗钝/烧伤（各 -0.5/t）并致伪健康幻觉；过量 30u 引发脑伤（+2.5/t）、毒素（+5/t）与按纯度缩放的困倦！',
     mechanicsNoteZh: '出自 modular_skyrat/morenarcotics：纯度影响（过量困倦按纯度缩放）；可用氟哌啶醇清除。',
-    onMobLife(ctx, _inst, _ratio, dt) {
-      ctx.state.brute = Math.max(0, ctx.state.brute - 0.1 * REM * dt);
-      ctx.state.burn = Math.max(0, ctx.state.burn - 0.1 * REM * dt);
-    },
-    overdoseProcess(ctx, inst, _ratio, dt) {
-      ctx.adjustOrganDamage('brain', 0.5 * REM * dt);
-      ctx.state.tox += 1 * REM * dt;
-      ctx.state.drowsiness += 1 * REM * normP(inst, this) * dt;
-    },
-  },
-  {
+  }),
+  makeOpioidDrug({
     id: 'heroin',
     enName: 'heroin',
     zhName: '海洛因',
     aliases: ['二乙酰吗啡', '白粉'],
-    category: 'drug',
     targets: ['钝伤', '烧伤', '镇静催眠'],
     color: '#ffe669',
     ph: 6,
-    metabolizationRate: 0.5 * REAGENTS_METABOLISM, // 0.1u/s
-    defaultPurity: 1,
     overdoseThreshold: 20,
     inverseChemVal: 0.25,
     inverseChemId: 'blacktar_liquid',
-    isMedicine: false,
-    isDrug: true,
-    reverseMetabolism: false,
-    penetratesSkin: 'VAPOR',
+    healCoeff: 0.5,
     summaryZh: '精炼强效阿片类毒品：继承鸦片并叠加额外止痛回血（每 tick 钝/烧各 -2.5）；过量 20u 伤脑中毒致困倦；低纯度(<25%)反相为液态黑焦油海洛因！',
     mechanicsNoteZh: '出自 modular_skyrat/morenarcotics：自身 -0.4×REM×dt + 继承父类鸦片 -0.1×REM×dt = 每 tick 治疗 2.5 钝伤与 2.5 烧伤；过量困倦随纯度缩放。',
-    onMobLife(ctx, _inst, _ratio, dt) {
-      ctx.state.brute = Math.max(0, ctx.state.brute - 0.5 * REM * dt);
-      ctx.state.burn = Math.max(0, ctx.state.burn - 0.5 * REM * dt);
-    },
-    overdoseProcess(ctx, inst, _ratio, dt) {
-      ctx.adjustOrganDamage('brain', 0.5 * REM * dt);
-      ctx.state.tox += 1 * REM * dt;
-      ctx.state.drowsiness += 1 * REM * normP(inst, this) * dt;
-    },
-  },
-  {
+  }),
+  makeOpioidDrug({
     id: 'blacktar',
     enName: 'black tar heroin',
     zhName: '黑焦油海洛因',
     aliases: ['黑焦油'],
-    category: 'drug',
     targets: ['毒素', '钝伤', '烧伤', '致幻/神经'],
     color: '#242423',
     ph: 8,
-    metabolizationRate: 0.5 * REAGENTS_METABOLISM, // 0.1u/s
-    defaultPurity: 1,
     overdoseThreshold: 10,
-    inverseChemVal: 0,
-    isMedicine: false,
-    isDrug: true,
-    reverseMetabolism: false,
-    penetratesSkin: 'VAPOR',
+    healCoeff: 0.1,
+    toxCoeff: 0.5,
     summaryZh: '劣质黑焦油海洛因：每 tick 造成 +2.5 毒素（仅继承鸦片 -0.5 钝/烧），且过量阈值极低（10u），过量时伤脑、重中毒并致困倦！',
     mechanicsNoteZh: '出自 modular_skyrat/morenarcotics：继承鸦片基类，过量 10u 后每 tick 合计 +7.5 毒素与 +2.5 脑伤。',
-    onMobLife(ctx, _inst, _ratio, dt) {
-      ctx.state.tox += 0.5 * REM * dt;
-      ctx.state.brute = Math.max(0, ctx.state.brute - 0.1 * REM * dt);
-      ctx.state.burn = Math.max(0, ctx.state.burn - 0.1 * REM * dt);
-    },
-    overdoseProcess(ctx, inst, _ratio, dt) {
-      ctx.adjustOrganDamage('brain', 0.5 * REM * dt);
-      ctx.state.tox += 1 * REM * dt;
-      ctx.state.drowsiness += 1 * REM * normP(inst, this) * dt;
-    },
-  },
-  {
+  }),
+  makeOpioidDrug({
     id: 'blacktar_liquid',
     enName: 'liquid black tar heroin',
     zhName: '液态黑焦油海洛因',
     aliases: ['海洛因逆产物'],
-    category: 'drug',
     targets: ['毒素', '钝伤', '烧伤', '致幻/神经'],
     color: '#242423',
     ph: 8,
-    metabolizationRate: 0.5 * REAGENTS_METABOLISM, // 0.1u/s
-    defaultPurity: 1,
     overdoseThreshold: 10,
-    inverseChemVal: 0,
-    isMedicine: false,
-    isDrug: true,
-    reverseMetabolism: false,
-    penetratesSkin: 'VAPOR',
+    healCoeff: 0.1,
+    toxCoeff: 0.5,
     summaryZh: '海洛因低纯度(<25%)逆产物：药理完全继承黑焦油海洛因（每 tick +2.5 毒素、10u 极低过量阈值）。',
     mechanicsNoteZh: '出自 modular_skyrat/morenarcotics：海洛因纯度低于 25% 入体时自动反相为此液态黑焦油。',
-    onMobLife(ctx, _inst, _ratio, dt) {
-      ctx.state.tox += 0.5 * REM * dt;
-      ctx.state.brute = Math.max(0, ctx.state.brute - 0.1 * REM * dt);
-      ctx.state.burn = Math.max(0, ctx.state.burn - 0.1 * REM * dt);
-    },
-    overdoseProcess(ctx, inst, _ratio, dt) {
-      ctx.adjustOrganDamage('brain', 0.5 * REM * dt);
-      ctx.state.tox += 1 * REM * dt;
-      ctx.state.drowsiness += 1 * REM * normP(inst, this) * dt;
-    },
-  },
+  }),
   {
     id: 'pcp',
     enName: 'PCP',
@@ -4854,8 +4802,7 @@ const ALL_REAGENTS: ReagentDef[] = [
       ctx.state.tox += 2 * REM * dt;
       ctx.adjustOrganDamage('heart', 2 * REM * dt);
       ctx.adjustOrganDamage('brain', 2 * REM * dt);
-      ctx.state.stamina = Math.min(120, ctx.state.stamina + 15 * REM * dt);
-      ctx.markStaminaHit();
+      addStaminaDamage(ctx, 15 * REM * dt);
     },
   },
   {
@@ -5819,8 +5766,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     mechanicsNoteZh: 'toxpwr=0；每周期 data 从 15 递减 1 至下限 3，耐力损 = 0.5×data×ratio×dt 并持续刷新耐力重置计时。',
     onMobLife(ctx, inst, ratio, dt) {
       const power = typeof inst.data.power === 'number' ? inst.data.power : 15;
-      ctx.state.stamina = Math.min(MAX_STAMINA, ctx.state.stamina + 0.5 * power * ratio * dt);
-      ctx.markStaminaHit();
+      addStaminaDamage(ctx, 0.5 * power * ratio * dt);
       inst.data.power = Math.max(power - 1, 3);
     },
   },
@@ -6141,8 +6087,7 @@ const ALL_REAGENTS: ReagentDef[] = [
       if (inst.currentCycle > 10) {
         ctx.state.sleeping = Math.max(ctx.state.sleeping, 2.667 * ratio * dt);
       }
-      ctx.state.stamina = Math.min(MAX_STAMINA, ctx.state.stamina + 0.67 * ratio * dt);
-      ctx.markStaminaHit();
+      addStaminaDamage(ctx, 0.67 * ratio * dt);
     },
   },
   {
@@ -6501,8 +6446,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     summaryZh: '耐力消耗型恶搞毒剂：每秒造成 3.25 点耐力损耗；过量 50u 时每秒 2% 概率随机骨折四肢造成 20 点钝伤并伴随高额创伤加值！',
     mechanicsNoteZh: 'toxpwr=0，silent_toxin=TRUE；过量阈值 50u（默认纯度 75%，满纯上浮至 62.5u）。',
     onMobLife(ctx, _inst, ratio, dt) {
-      ctx.state.stamina = Math.min(MAX_STAMINA, ctx.state.stamina + 3.25 * ratio * dt);
-      ctx.markStaminaHit();
+      addStaminaDamage(ctx, 3.25 * ratio * dt);
     },
     overdoseProcess(ctx) {
       const p = ctx.chance(2);
@@ -6666,8 +6610,7 @@ const ALL_REAGENTS: ReagentDef[] = [
         ctx.state.disgust = Math.min(100, ctx.state.disgust + 17.5 * ratio * dt);
       } else if (c >= 13 && c <= 20) {
         dynToxpwr = 0.5;
-        ctx.state.stamina = Math.min(MAX_STAMINA, ctx.state.stamina + 22.5 * ratio * dt);
-        ctx.markStaminaHit();
+        addStaminaDamage(ctx, 22.5 * ratio * dt);
         const pBreath = ctx.chance(20);
         if (pBreath > 0) ctx.state.losebreath += 5 * ratio * pBreath;
         const pJit = ctx.chance(40);
@@ -6683,8 +6626,7 @@ const ALL_REAGENTS: ReagentDef[] = [
         const pBreath = ctx.chance(40);
         if (pBreath > 0) ctx.state.losebreath += 10 * ratio * pBreath;
         ctx.state.disgust = Math.min(100, ctx.state.disgust + 15 * ratio * dt);
-        ctx.state.stamina = Math.min(MAX_STAMINA, ctx.state.stamina + 25 * ratio * dt);
-        ctx.markStaminaHit();
+        addStaminaDamage(ctx, 25 * ratio * dt);
         tryParalyze(8);
         const pConf = ctx.chance(10);
         if (pConf > 0) ctx.state.confusion += ctx.randRange(6, 8) * pConf;
@@ -6695,8 +6637,7 @@ const ALL_REAGENTS: ReagentDef[] = [
         }
         ctx.adjustOrganDamage('brain', 1, 200);
         ctx.adjustOrganDamage('lungs', 1.4);
-        ctx.state.stamina = Math.min(MAX_STAMINA, ctx.state.stamina + 25 * ratio * dt);
-        ctx.markStaminaHit();
+        addStaminaDamage(ctx, 25 * ratio * dt);
         ctx.state.disgust = Math.min(100, ctx.state.disgust + 10 * ratio * dt);
         tryParalyze(15);
         const pConf = ctx.chance(20);
@@ -6820,205 +6761,13 @@ const ALL_REAGENTS: ReagentDef[] = [
   },
 ];
 
-/**
- * Reagents whose own therapeutic, side-effect, or toxic intensity depends on their own purity.
- * Excludes `super_melatonin`, which boosts other medicines' purity rather than scaling its own effect.
- */
-export const PURITY_DEPENDENT_EFFECT_IDS: ReadonlySet<string> = new Set([
-  // c2
-  'libital',
-  'helbital',
-  'probital',
-  'aiuri',
-  'lenturi',
-  'hercuri',
-  'synthflesh',
-  'multiver',
-  'seiver',
-  'syriniver',
-  'musiver',
-  'tirimol',
-  'convermol',
-  'penthrite',
-  // superior
-  'sal_acid',
-  'oxandrolone',
-  // unique
-  'mannitol',
-  'neurine',
-  'ephedrine',
-  'oculine',
-  'inacusiate',
-  'antihol',
-  'morphine',
-  // inverse
-  'herignis',
-  'monover',
-  'technetium',
-  'nooartrium',
-  // toxins & anesthetics
-  'toxin',
-  'amatoxin',
-  'anacea',
-  'lexorin',
-  'chloralhydrate',
-  'fentanyl',
-  'zombiepowder',
-  'acid',
-  'fluacid',
-  'nitracid',
-  'industrial_waste',
-  'c4_b_gone',
-  'plasma',
-  'hot_ice',
-  'carpotoxin',
-  'ghoulpowder',
-  'plantbgone',
-  'weedkiller',
-  'pestkiller',
-  'pestkiller_organic',
-  'spore',
-  'spore_burning',
-  'fakebeer',
-  'coffeepowder',
-  'teapowder',
-  'mushroom_powder',
-  'mutetoxin',
-  'formaldehyde',
-  'venom',
-  'cyanide',
-  'bad_food',
-  'initropidril',
-  'sulfonal',
-  'coniine',
-  'curare',
-  'rotatium',
-  'leadacetate',
-  'hunterspider',
-  'viperspider',
-  'tetrodotoxin',
-  'gatfruit',
-  'berserker',
-  // drugs
-  'krokodil',
-  'opium',
-  'heroin',
-  'blacktar',
-  'blacktar_liquid',
-  'quaalude',
-  'thc',
-  'thc_concentrated',
-]);
-
-/** Whether a reagent's own per-tick / exposure effect is independent of its own purity. */
-export function isPurityIndependentEffect(def: ReagentDef): boolean {
-  return !PURITY_DEPENDENT_EFFECT_IDS.has(def.id);
-}
-
 export const REAGENT_LIST: ReagentDef[] = ALL_REAGENTS;
 
 export const ACTIVE_REAGENT_LIST: ReagentDef[] = REAGENT_LIST.filter((r) => !r.deprecated);
 
-/**
- * Compatibility map for historical local reagent IDs renamed in later versions.
- * Keeps localStorage saved regimens and exported JSON files migrating seamlessly.
- */
-export const LEGACY_REAGENT_ID_MAP: Readonly<Record<string, string>> = {};
-
-export function resolveReagentId(rawId: string): string {
-  const trimmed = rawId.trim();
-  return LEGACY_REAGENT_ID_MAP[trimmed] ?? trimmed;
-}
-
 export const REAGENTS: Record<string, ReagentDef> = Object.fromEntries(
   REAGENT_LIST.map((r) => [r.id, r]),
 );
-
-export function getDisplayColor(hex: string): string {
-  const lower = hex.toLowerCase();
-  if (lower === '#000000' || lower === '#1b1b1b') return '#94a3b8';
-  if (lower === '#1d3535' || lower === '#273333' || lower === '#353535') return '#64748b';
-  if (lower === '#0000c8') return '#4f7cff';
-  if (lower === '#002f06') return '#22c55e';
-  if (lower === '#3c0b0b') return '#f87171';
-  if (lower === '#300040') return '#c084fc';
-  if (lower === '#2c1f63') return '#818cf8';
-  return hex;
-}
-
-export function computeEffectiveOD(def: ReagentDef, purity: number): number {
-  if (!def.overdoseThreshold) return 0;
-  return Math.max(0, def.overdoseThreshold + (purity - def.defaultPurity) * def.overdoseThreshold);
-}
-
-/**
- * Upstream `GLOB.allergy_reagent_blacklist` (code/datums/quirks/negative_quirks/allergic.dm).
- * Includes `/medicine/c2/*` (except `granibitaluri`, which lives at `/medicine/granibitaluri`),
- * `/medicine/coagulant/*`, and explicit emergency/special medicines.
- */
-export const ALLERGY_BLACKLIST_IDS: ReadonlySet<string> = new Set([
-  // /datum/reagent/medicine/c2/*
-  'libital',
-  'helbital',
-  'probital',
-  'aiuri',
-  'lenturi',
-  'hercuri',
-  'synthflesh',
-  'multiver',
-  'seiver',
-  'syriniver',
-  'musiver',
-  'tirimol',
-  'convermol',
-  'penthrite',
-  // /datum/reagent/medicine/coagulant/*
-  'coagulant',
-  'banana_peel',
-  'seraka_extract',
-  // Explicit emergency & special medicine entries
-  'adminordrazine',
-  'albuterol',
-  'changelingadrenaline',
-  'changelinghaste',
-  'cordiolis_hepatico',
-  'diphenhydramine',
-  'epinephrine',
-  'insulin',
-  'muscle_stimulant',
-  'godblood',
-  'protozine',
-  'regen_jelly',
-  'diluted_regen_jelly',
-  'salglu_solution',
-  'sansufentanyl',
-  'strange_reagent',
-  'synaphydramine',
-  'syndicate_nanites',
-]);
-
-/** Non-`/medicine` therapeutic reagents exempt from both medicine allergies. */
-const NON_MED_THERAPEUTIC_IDS: ReadonlySet<string> = new Set(['determination', 'honey', 'peptides']);
-
-/** Food reagents treated specially when purging non-food chemicals during vomit. */
-export const STOMACH_FOOD_IDS: ReadonlySet<string> = new Set(['nutriment', 'peptides', 'sugar', 'honey']);
-
-export function isExtremeAllergyCandidate(def: ReagentDef): boolean {
-  return def.isMedicine && !def.deprecated && !ALLERGY_BLACKLIST_IDS.has(def.id);
-}
-
-export function isChemicalAllergyTrigger(def: ReagentDef): boolean {
-  return (
-    (def.isMedicine || Boolean(def.isDrug)) &&
-    !ALLERGY_BLACKLIST_IDS.has(def.id) &&
-    def.id !== 'mannitol' &&
-    def.id !== 'mutadone'
-  );
-}
-
-export function isNoAllergyReagent(def: ReagentDef): boolean {
-  return def.isMedicine ? ALLERGY_BLACKLIST_IDS.has(def.id) : NON_MED_THERAPEUTIC_IDS.has(def.id);
-}
 
 export const EXTREME_ALLERGY_CANDIDATES: ReagentDef[] = REAGENT_LIST.filter(isExtremeAllergyCandidate);
 
@@ -7031,99 +6780,4 @@ export function rollRandomAllergies(count = 6, rng: () => number = Math.random):
     pool[j] = tmp;
   }
   return pool.slice(0, Math.min(count, pool.length));
-}
-
-export type HandbookCategoryGroup = 'all' | 'medicine' | 'drug' | 'toxin' | 'inverse' | 'helper';
-
-export const HANDBOOK_CATEGORY_GROUPS: ReadonlyArray<{
-  id: HandbookCategoryGroup;
-  label: string;
-}> = [
-  { id: 'all', label: '全部' },
-  { id: 'medicine', label: '医疗药物' },
-  { id: 'drug', label: '毒品' },
-  { id: 'toxin', label: '毒素' },
-  { id: 'inverse', label: '逆产物' },
-  { id: 'helper', label: '辅助 / 底物' },
-];
-
-export const REAGENT_CATEGORY_LABELS: Readonly<Record<ReagentDef['category'], string>> = {
-  c2: 'C2 医疗药',
-  superior: '高阶医疗药',
-  unique: '专效医疗药',
-  special: '特殊医疗药',
-  drug: '毒品',
-  toxin: '毒素',
-  inverse: '逆产物',
-  helper: '辅助/底物',
-};
-
-export function getReagentHandbookGroup(def: ReagentDef): Exclude<HandbookCategoryGroup, 'all'> {
-  if (
-    def.category === 'c2' ||
-    def.category === 'superior' ||
-    def.category === 'unique' ||
-    def.category === 'special'
-  ) {
-    return 'medicine';
-  }
-  return def.category;
-}
-
-export const MECHANISM_TRAITS = [
-  '无过敏',
-  '纯度无关效果',
-  '无过量(无OD)',
-  '有过量(OD)',
-  '有逆反应',
-  '无肝可代',
-  '死后生效',
-  '阿片类',
-] as const;
-
-export const EFFECT_TRAITS = [
-  '全伤',
-  '钝伤',
-  '烧伤',
-  '毒素',
-  '窒息',
-  '耐力',
-  '止血',
-  '补血',
-  '伤口愈合',
-  '清毒清除',
-  '危急抢救',
-  '止痛',
-  '大脑',
-  '心脏',
-  '肝脏',
-  '肺部',
-  '胃部',
-  '眼睛',
-  '耳朵',
-  '辐射',
-  '专效解毒',
-  '抗晕止吐',
-  '镇静催眠',
-  '促醒清醒',
-  '致幻/神经',
-  '温控灭火',
-  '尸体复活',
-  '催化/底物',
-] as const;
-
-/**
- * Derive unified filterable traits combining reagent targets and source-code pharmacology flags.
- */
-export function getReagentTraits(def: ReagentDef): string[] {
-  const traits = new Set<string>(def.targets);
-  if (isNoAllergyReagent(def)) traits.add('无过敏');
-  if (isPurityIndependentEffect(def)) traits.add('纯度无关效果');
-  if (def.overdoseThreshold === 0) traits.add('无过量(无OD)');
-  else traits.add('有过量(OD)');
-  if (def.inverseChemVal > 0) traits.add('有逆反应');
-  if (def.selfConsuming) traits.add('无肝可代');
-  if (def.deadProcess) traits.add('死后生效');
-  if (def.isOpioid) traits.add('阿片类');
-  return Array.from(traits);
 }

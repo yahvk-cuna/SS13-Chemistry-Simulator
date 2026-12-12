@@ -1,10 +1,23 @@
 import { MOB_STAT_ZH } from '../engine/constants';
 import type { SimSummary } from '../engine/types';
+import { formatSigned, getMobStatColor } from './uiMeta';
 
 interface SummaryStripProps {
   summary: SimSummary;
   baselineSummary: SimSummary | null;
 }
+
+const HEALED_METRICS: ReadonlyArray<{
+  key: 'healedBrute' | 'healedBurn' | 'healedTox' | 'healedOxy';
+  short: string;
+  full: string;
+  color: string;
+}> = [
+  { key: 'healedBrute', short: '钝', full: '钝伤', color: 'var(--c-brute)' },
+  { key: 'healedBurn', short: '烧', full: '烧伤', color: 'var(--c-burn)' },
+  { key: 'healedTox', short: '毒', full: '毒素', color: 'var(--c-tox)' },
+  { key: 'healedOxy', short: '窒', full: '窒息', color: 'var(--c-oxy)' },
+];
 
 export function SummaryStrip({ summary, baselineSummary }: SummaryStripProps) {
   const hpDelta = summary.finalHealth - summary.initialHealth;
@@ -23,17 +36,7 @@ export function SummaryStrip({ summary, baselineSummary }: SummaryStripProps) {
       <div className="kpi-card" role="group" aria-labelledby="kpi-final-hp-label">
         <span className="kpi-label" id="kpi-final-hp-label">最终结局与生命值</span>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-          <span
-            className="kpi-val"
-            style={{
-              color:
-                summary.finalStat === 'STABLE'
-                  ? 'var(--good)'
-                  : summary.finalStat === 'SOFT_CRIT'
-                    ? 'var(--warn)'
-                    : 'var(--danger)',
-            }}
-          >
+          <span className="kpi-val" style={{ color: getMobStatColor(summary.finalStat) }}>
             {summary.finalHealth.toFixed(1)}
           </span>
           <span
@@ -44,13 +47,11 @@ export function SummaryStrip({ summary, baselineSummary }: SummaryStripProps) {
           </span>
         </div>
         <span className="kpi-sub mono">
-          变化 {hpDelta >= 0 ? '+' : ''}
-          {hpDelta.toFixed(1)} · 最低 {summary.minHealth.toFixed(1)}
+          变化 {formatSigned(hpDelta)} · 最低 {summary.minHealth.toFixed(1)}
           {baselineDelta !== null && (
             <span style={{ color: baselineDelta >= 0 ? 'var(--good)' : 'var(--danger)' }}>
               {' '}
-              (较基准 {baselineDelta >= 0 ? '+' : ''}
-              {baselineDelta.toFixed(1)})
+              (较基准 {formatSigned(baselineDelta)})
             </span>
           )}
         </span>
@@ -71,34 +72,14 @@ export function SummaryStrip({ summary, baselineSummary }: SummaryStripProps) {
       <div className="kpi-card" role="group" aria-labelledby="kpi-healed-label">
         <span className="kpi-label" id="kpi-healed-label">各伤害净治疗量 (+为治愈)</span>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 3, fontSize: 11.5 }} className="mono">
-          <span
-            style={{ color: 'var(--c-brute)' }}
-            aria-label={`钝伤净治疗量 ${summary.healedBrute >= 0 ? '+' : ''}${summary.healedBrute.toFixed(1)}`}
-          >
-            钝 {summary.healedBrute >= 0 ? '+' : ''}
-            {summary.healedBrute.toFixed(1)}
-          </span>
-          <span
-            style={{ color: 'var(--c-burn)' }}
-            aria-label={`烧伤净治疗量 ${summary.healedBurn >= 0 ? '+' : ''}${summary.healedBurn.toFixed(1)}`}
-          >
-            烧 {summary.healedBurn >= 0 ? '+' : ''}
-            {summary.healedBurn.toFixed(1)}
-          </span>
-          <span
-            style={{ color: 'var(--c-tox)' }}
-            aria-label={`毒素净治疗量 ${summary.healedTox >= 0 ? '+' : ''}${summary.healedTox.toFixed(1)}`}
-          >
-            毒 {summary.healedTox >= 0 ? '+' : ''}
-            {summary.healedTox.toFixed(1)}
-          </span>
-          <span
-            style={{ color: 'var(--c-oxy)' }}
-            aria-label={`窒息净治疗量 ${summary.healedOxy >= 0 ? '+' : ''}${summary.healedOxy.toFixed(1)}`}
-          >
-            窒 {summary.healedOxy >= 0 ? '+' : ''}
-            {summary.healedOxy.toFixed(1)}
-          </span>
+          {HEALED_METRICS.map((m) => {
+            const signed = formatSigned(summary[m.key]);
+            return (
+              <span key={m.key} style={{ color: m.color }} aria-label={`${m.full}净治疗量 ${signed}`}>
+                {m.short} {signed}
+              </span>
+            );
+          })}
         </div>
       </div>
 

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { isFocusVisible } from '../utils/browser';
 
 const ANCHOR_NAME = '--app-tooltip-anchor';
 const TOOLTIP_ID = 'app-global-tooltip';
@@ -317,11 +318,7 @@ export function TooltipHost() {
         return;
       }
       // Avoid pinning a tooltip open after mouse-clicking a button
-      try {
-        if (!trigger.matches(':focus-visible')) return;
-      } catch {
-        // Proceed if :focus-visible check fails
-      }
+      if (!isFocusVisible(trigger)) return;
       openFor(trigger, true);
     };
 

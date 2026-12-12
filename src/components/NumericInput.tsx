@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { isImeComposing } from '../utils/browser';
 
 export interface NumericInputProps {
   value: number;
@@ -76,7 +77,7 @@ export function NumericInput({
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
-      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+      if (isImeComposing(e)) return;
       e.currentTarget.blur();
     } else if (e.key === 'Escape') {
       e.stopPropagation();

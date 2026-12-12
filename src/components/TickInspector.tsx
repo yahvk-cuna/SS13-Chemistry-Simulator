@@ -7,51 +7,44 @@ import {
   clamp,
 } from '../engine/constants';
 import { getDisplayColor } from '../engine/reagents';
-import type { OrganSlot, TickSnapshot } from '../engine/types';
+import type { TickSnapshot } from '../engine/types';
+import { DAMAGE_META, ORGAN_META, TRAIT_LABELS, getMobStatColor, getOrganDamagePct } from './uiMeta';
 
 interface TickInspectorProps {
   snapshot: TickSnapshot;
 }
 
-const ORGAN_ORDER: { slot: OrganSlot; label: string }[] = [
-  { slot: 'liver', label: '肝脏' },
-  { slot: 'heart', label: '心脏' },
-  { slot: 'lungs', label: '肺' },
-  { slot: 'stomach', label: '胃' },
-  { slot: 'brain', label: '大脑' },
-  { slot: 'eyes', label: '眼睛' },
-  { slot: 'ears', label: '耳朵' },
-];
+interface StatusBadge {
+  key: string;
+  className: string;
+  text: string;
+}
 
-const TRAIT_LABELS: Record<string, string> = {
-  TRAIT_ANALGESIA: '无痛觉(止痛)',
-  TRAIT_STABLEHEART: '心脏稳态',
-  TRAIT_STABLELIVER: '肝脏稳态',
-  TRAIT_NOCRITDAMAGE: '免危急恶化',
-  TRAIT_NOHARDCRIT: '免重危',
-  TRAIT_NOSOFTCRIT: '免轻危',
-  TRAIT_NODEATH: '免疫死亡',
-  TRAIT_HALT_RADIATION_EFFECTS: '免疫辐射伤害',
-  TRAIT_VIRUS_RESISTANCE: '抗病毒感染',
-  TRAIT_BATON_RESISTANCE: '抗电棍击倒',
-  TRAIT_SLEEPIMMUNE: '免疫睡眠',
-  TRAIT_COAGULATING: '凝血止血中',
-  TRAIT_EASYBLEED: '易出血体质',
-  TRAIT_IMMUNODEFICIENCY: '免疫缺陷',
-  TRAIT_PACIFISM: '和平主义',
-  TRAIT_FEARLESS: '无畏镇定',
-  TRAIT_STIMULATED: '兴奋激活',
-  TRAIT_STUNIMMUNE: '免疫眩晕',
-  TRAIT_HARDLY_WOUNDED: '抗创伤',
-  TRAIT_BLOOD_FOUNTAIN: '抗凝出血加速',
-  TRAIT_FAKEDEATH: '假死昏迷',
-  TRAIT_INVISIBLE_MAN: '隐身(土星-X)',
-  TRAIT_DISFIGURED: '面部毁容',
-  TRAIT_EMOTEMUTE: '无法做动作',
-  TRAIT_ANTICONVULSANT: '抗惊厥',
-  TRAIT_RDS_SUPPRESSED: '抑制现实扭曲',
-  TRAIT_PARALYSIS: '肢体麻痹',
-};
+function buildStatusBadges(snapshot: TickSnapshot): StatusBadge[] {
+  const badges: StatusBadge[] = [];
+  if (snapshot.activeAllergens.length > 0) {
+    badges.push({ key: 'alg-active', className: 'tag-chip danger', text: `过敏发作: ${snapshot.activeAllergens.join(' / ')}` });
+  }
+  if (snapshot.blockedAllergens.length > 0) {
+    badges.push({ key: 'alg-blocked', className: 'tag-chip warn', text: `肾上腺素阻断: ${snapshot.blockedAllergens.join(' / ')}` });
+  }
+  if (snapshot.onFire) {
+    badges.push({ key: 'fire', className: 'tag-chip danger mono', text: `着火 ${snapshot.fireStacks.toFixed(1)}层` });
+  } else if (snapshot.fireStacks > 0) {
+    badges.push({ key: 'fire-stacks', className: 'tag-chip warn mono', text: `易燃物 ${snapshot.fireStacks.toFixed(1)}层` });
+  }
+  if (snapshot.heartAttack) badges.push({ key: 'heart', className: 'tag-chip danger', text: '心脏骤停!' });
+  if (snapshot.stamcrit) badges.push({ key: 'stamcrit', className: 'tag-chip warn', text: '耐力倒地!' });
+  if (snapshot.sleeping > 0) badges.push({ key: 'sleep', className: 'tag-chip warn mono', text: `睡眠 ${snapshot.sleeping.toFixed(0)}s` });
+  if (snapshot.drowsiness > 0) badges.push({ key: 'drowsy', className: 'tag-chip mono', text: `困倦 ${snapshot.drowsiness.toFixed(0)}s` });
+  if (snapshot.dizzy > 0) badges.push({ key: 'dizzy', className: 'tag-chip mono', text: `眩晕 ${snapshot.dizzy.toFixed(0)}s` });
+  if (snapshot.jitter > 0) badges.push({ key: 'jitter', className: 'tag-chip mono', text: `颤抖 ${snapshot.jitter.toFixed(0)}s` });
+  if (snapshot.disgust > 5) badges.push({ key: 'disgust', className: 'tag-chip mono', text: `厌恶 ${snapshot.disgust.toFixed(0)}` });
+  for (const t of snapshot.traits) {
+    badges.push({ key: `trait-${t}`, className: 'tag-chip good', text: TRAIT_LABELS[t] ?? t });
+  }
+  return badges;
+}
 
 export function TickInspector({ snapshot }: TickInspectorProps) {
   const hpPct = clamp((snapshot.health + 100) / 200, 0, 1) * 100;
@@ -61,14 +54,8 @@ export function TickInspector({ snapshot }: TickInspectorProps) {
   const hasSalineInBlood = Boolean(salineReagent);
   const salineBonusBlood = Math.max(0, snapshot.effectiveBloodVolume - snapshot.bloodVolume);
   const salineRawBonus = salineReagent ? salineReagent.volume * snapshot.salineDilutionMultiplier : 0;
-  const hpBarColor =
-    snapshot.stat === 'STABLE'
-      ? 'var(--good)'
-      : snapshot.stat === 'SOFT_CRIT'
-        ? 'var(--warn)'
-        : snapshot.stat === 'HARD_CRIT'
-          ? 'var(--danger)'
-          : '#64748b';
+  const hpBarColor = getMobStatColor(snapshot.stat, '#64748b');
+  const statusBadges = buildStatusBadges(snapshot);
 
   return (
     <section className="panel" aria-labelledby="tick-inspector-heading">
@@ -107,38 +94,16 @@ export function TickInspector({ snapshot }: TickInspectorProps) {
           </div>
         </div>
 
-        {/* 5 Damage metrics */}
+        {/* 5 Damage metrics + Blood */}
         <div className="grid-3" style={{ textAlign: 'center' }} role="group" aria-label="当前伤害与有效血量">
-          <div className="sub-box" style={{ padding: '5px 4px', gap: 2 }}>
-            <span className="control-label">钝伤</span>
-            <strong className="mono" style={{ color: 'var(--c-brute)' }}>
-              {snapshot.brute.toFixed(1)}
-            </strong>
-          </div>
-          <div className="sub-box" style={{ padding: '5px 4px', gap: 2 }}>
-            <span className="control-label">烧伤</span>
-            <strong className="mono" style={{ color: 'var(--c-burn)' }}>
-              {snapshot.burn.toFixed(1)}
-            </strong>
-          </div>
-          <div className="sub-box" style={{ padding: '5px 4px', gap: 2 }}>
-            <span className="control-label">毒素</span>
-            <strong className="mono" style={{ color: 'var(--c-tox)' }}>
-              {snapshot.tox.toFixed(1)}
-            </strong>
-          </div>
-          <div className="sub-box" style={{ padding: '5px 4px', gap: 2 }}>
-            <span className="control-label">窒息</span>
-            <strong className="mono" style={{ color: 'var(--c-oxy)' }}>
-              {snapshot.oxy.toFixed(1)}
-            </strong>
-          </div>
-          <div className="sub-box" style={{ padding: '5px 4px', gap: 2 }}>
-            <span className="control-label">耐力损耗</span>
-            <strong className="mono" style={{ color: 'var(--c-stamina)' }}>
-              {snapshot.stamina.toFixed(1)}
-            </strong>
-          </div>
+          {DAMAGE_META.map((d) => (
+            <div className="sub-box" key={d.key} style={{ padding: '5px 4px', gap: 2 }}>
+              <span className="control-label">{d.key === 'stamina' ? '耐力损耗' : d.shortLabel}</span>
+              <strong className="mono" style={{ color: d.cssVar }}>
+                {snapshot[d.key].toFixed(1)}
+              </strong>
+            </div>
+          ))}
           <div className="sub-box" style={{ padding: '5px 4px', gap: 2 }}>
             <span className="control-label">有效血量</span>
             <strong className="mono" style={{ color: 'var(--c-blood)' }}>
@@ -151,17 +116,13 @@ export function TickInspector({ snapshot }: TickInspectorProps) {
         <div className="grid-2" style={{ fontSize: 11.5 }} role="group" aria-label="当前体温、血量与伤口">
           <div className="sub-box" style={{ gap: 3 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-              <span className="control-label" style={{ whiteSpace: 'nowrap' }}>
-                体表/核心温
-              </span>
+              <span className="control-label" style={{ whiteSpace: 'nowrap' }}>体表/核心温</span>
               <span className="mono" style={{ whiteSpace: 'nowrap' }}>
                 {snapshot.bodyTemp.toFixed(0)}K / {snapshot.coreTemp.toFixed(0)}K
               </span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-              <span className="control-label" style={{ whiteSpace: 'nowrap' }}>
-                血量 / 出血
-              </span>
+              <span className="control-label" style={{ whiteSpace: 'nowrap' }}>血量 / 出血</span>
               <span className="mono" style={{ whiteSpace: 'nowrap' }}>
                 {snapshot.bloodVolume.toFixed(0)}u / {snapshot.bleedFlow.toFixed(2)}
               </span>
@@ -172,9 +133,7 @@ export function TickInspector({ snapshot }: TickInspectorProps) {
                   style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}
                   data-tooltip={`盐水稀释衰减层数 ${snapshot.salineDilutionStacks.toFixed(0)} / ${SALINE_GLUCOSE_MAX_STACKS}（理论代偿 +${salineRawBonus.toFixed(1)}u，有效血量上限 ${BLOOD_VOLUME_NORMAL}u）`}
                 >
-                  <span className="control-label" style={{ whiteSpace: 'nowrap' }}>
-                    盐水代偿
-                  </span>
+                  <span className="control-label" style={{ whiteSpace: 'nowrap' }}>盐水代偿</span>
                   <span
                     className="mono"
                     style={{
@@ -186,9 +145,7 @@ export function TickInspector({ snapshot }: TickInspectorProps) {
                   </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                  <span className="control-label" style={{ whiteSpace: 'nowrap' }}>
-                    等效血量
-                  </span>
+                  <span className="control-label" style={{ whiteSpace: 'nowrap' }}>等效血量</span>
                   <span className="mono" style={{ whiteSpace: 'nowrap', color: 'var(--c-blood)' }}>
                     {snapshot.effectiveBloodVolume.toFixed(0)}u
                   </span>
@@ -216,9 +173,9 @@ export function TickInspector({ snapshot }: TickInspectorProps) {
             器官状态
           </div>
           <div className="organ-grid" role="group" aria-labelledby="tick-organs-label">
-            {ORGAN_ORDER.map(({ slot, label }) => {
+            {ORGAN_META.map(({ slot, label }) => {
               const o = snapshot.organs[slot];
-              const pct = o.maxHealth > 0 ? clamp((o.damage / o.maxHealth) * 100, 0, 100) : 100;
+              const pct = clamp(getOrganDamagePct(o), 0, 100);
               const col =
                 o.statusZh === '无功能'
                   ? 'var(--danger)'
@@ -277,9 +234,7 @@ export function TickInspector({ snapshot }: TickInspectorProps) {
                 return (
                   <div key={zone} style={{ display: 'flex', justifyContent: 'space-between', gap: 4 }}>
                     <span className="control-label">{label}</span>
-                    <span className="mono" style={{ color }}>
-                      {statusText}
-                    </span>
+                    <span className="mono" style={{ color }}>{statusText}</span>
                   </div>
                 );
               })}
@@ -288,40 +243,11 @@ export function TickInspector({ snapshot }: TickInspectorProps) {
         )}
 
         {/* Traits & Debuffs */}
-        {(snapshot.traits.length > 0 ||
-          snapshot.activeAllergens.length > 0 ||
-          snapshot.blockedAllergens.length > 0 ||
-          snapshot.onFire ||
-          snapshot.fireStacks > 0 ||
-          snapshot.heartAttack ||
-          snapshot.stamcrit ||
-          snapshot.sleeping > 0 ||
-          snapshot.drowsiness > 0 ||
-          snapshot.dizzy > 0 ||
-          snapshot.jitter > 0 ||
-          snapshot.disgust > 5) && (
+        {statusBadges.length > 0 && (
           <div className="quick-chips" role="group" aria-label="生理状态效果与免疫特性">
-            {snapshot.activeAllergens.length > 0 && (
-              <span className="tag-chip danger">过敏发作: {snapshot.activeAllergens.join(' / ')}</span>
-            )}
-            {snapshot.blockedAllergens.length > 0 && (
-              <span className="tag-chip warn">肾上腺素阻断: {snapshot.blockedAllergens.join(' / ')}</span>
-            )}
-            {snapshot.onFire ? (
-              <span className="tag-chip danger mono">着火 {snapshot.fireStacks.toFixed(1)}层</span>
-            ) : snapshot.fireStacks > 0 ? (
-              <span className="tag-chip warn mono">易燃物 {snapshot.fireStacks.toFixed(1)}层</span>
-            ) : null}
-            {snapshot.heartAttack && <span className="tag-chip danger">心脏骤停!</span>}
-            {snapshot.stamcrit && <span className="tag-chip warn">耐力倒地!</span>}
-            {snapshot.sleeping > 0 && <span className="tag-chip warn mono">睡眠 {snapshot.sleeping.toFixed(0)}s</span>}
-            {snapshot.drowsiness > 0 && <span className="tag-chip mono">困倦 {snapshot.drowsiness.toFixed(0)}s</span>}
-            {snapshot.dizzy > 0 && <span className="tag-chip mono">眩晕 {snapshot.dizzy.toFixed(0)}s</span>}
-            {snapshot.jitter > 0 && <span className="tag-chip mono">颤抖 {snapshot.jitter.toFixed(0)}s</span>}
-            {snapshot.disgust > 5 && <span className="tag-chip mono">厌恶 {snapshot.disgust.toFixed(0)}</span>}
-            {snapshot.traits.map((t) => (
-              <span key={t} className="tag-chip good">
-                {TRAIT_LABELS[t] ?? t}
+            {statusBadges.map((b) => (
+              <span key={b.key} className={b.className}>
+                {b.text}
               </span>
             ))}
           </div>

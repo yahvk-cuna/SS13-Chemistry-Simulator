@@ -1,5 +1,11 @@
 import { REAGENTS } from './reagents';
-import { ensureDoseGroups, formatGroupTitle, getContainerMeta } from './regimenStorage';
+import {
+  allocateUnusedGroupId,
+  collectUsedGroupIds,
+  ensureDoseGroups,
+  formatGroupTitle,
+  getContainerMeta,
+} from './regimenStorage';
 import type { DoseEvent } from './types';
 
 export interface GroupBlock {
@@ -15,19 +21,43 @@ export interface DndTransformResult {
   focusGroupId?: number | null;
 }
 
-function collectUsedGroupIds(blocks: GroupBlock[]): Set<number> {
+function collectBlockGroupIds(blocks: GroupBlock[]): Set<number> {
   const used = new Set<number>();
-  for (const b of blocks) {
-    used.add(b.groupId);
-  }
+  for (const b of blocks) used.add(b.groupId);
   return used;
 }
 
-function allocateGroupId(used: Set<number>): number {
-  let n = 1;
-  while (used.has(n) && n < 99) n += 1;
-  used.add(n);
-  return n;
+function applyGroupTemplate(dose: DoseEvent, targetGroupId: number, template: DoseEvent): DoseEvent {
+  return {
+    ...dose,
+    groupId: targetGroupId,
+    method: template.method,
+    startTime: template.startTime,
+    ivRate: template.ivRate,
+  };
+}
+
+function reorderByEdge<T>(
+  items: T[],
+  activeIdx: number,
+  findTargetIdx: () => number,
+  edge: 'before' | 'after',
+): void {
+  const [moved] = items.splice(activeIdx, 1);
+  const adjustedTargetIdx = findTargetIdx();
+  const insertIdx = edge === 'before' ? adjustedTargetIdx : adjustedTargetIdx + 1;
+  items.splice(insertIdx, 0, moved);
+}
+
+function expandBlockToSingletons(block: GroupBlock, used: Set<number>): GroupBlock[] {
+  return block.doses.map((member, mIdx) => {
+    const gid = mIdx === 0 ? block.groupId : allocateUnusedGroupId(used);
+    return {
+      groupId: gid,
+      key: `group:${gid}`,
+      doses: [{ ...member, groupId: gid }],
+    };
+  });
 }
 
 export function buildGroupBlocks(doses: DoseEvent[]): GroupBlock[] {
@@ -64,18 +94,7 @@ export function flattenGroupBlocks(blocks: GroupBlock[]): DoseEvent[] {
 }
 
 export function getNextGroupId(doses: DoseEvent[]): number {
-  const used = new Set<number>();
-  for (const d of doses) {
-    if (typeof d.groupId === 'number' && Number.isFinite(d.groupId)) {
-      const rounded = Math.round(d.groupId);
-      if (rounded >= 1 && rounded <= 99) {
-        used.add(rounded);
-      }
-    }
-  }
-  let n = 1;
-  while (used.has(n) && n < 99) n += 1;
-  return n;
+  return allocateUnusedGroupId(collectUsedGroupIds(doses));
 }
 
 function sameDoseIdOrder(a: DoseEvent[], b: DoseEvent[]): boolean {
@@ -124,10 +143,7 @@ export function reorderGroupBlock(
   const targetIdx = blocks.findIndex((b) => b.groupId === targetGroupId);
   if (activeIdx === -1 || targetIdx === -1) return { next: doses, changed: false };
 
-  const [moved] = blocks.splice(activeIdx, 1);
-  const adjustedTargetIdx = blocks.findIndex((b) => b.groupId === targetGroupId);
-  const insertIdx = edge === 'before' ? adjustedTargetIdx : adjustedTargetIdx + 1;
-  blocks.splice(insertIdx, 0, moved);
+  reorderByEdge(blocks, activeIdx, () => blocks.findIndex((b) => b.groupId === targetGroupId), edge);
 
   const next = flattenGroupBlocks(blocks);
   if (sameDoseIdOrder(doses, next)) return { next: doses, changed: false };
@@ -150,10 +166,12 @@ export function reorderWithinGroup(
   const targetIdx = groupBlock.doses.findIndex((d) => d.id === targetDoseId);
   if (activeIdx === -1 || targetIdx === -1) return { next: doses, changed: false };
 
-  const [moved] = groupBlock.doses.splice(activeIdx, 1);
-  const adjustedTargetIdx = groupBlock.doses.findIndex((d) => d.id === targetDoseId);
-  const insertIdx = edge === 'before' ? adjustedTargetIdx : adjustedTargetIdx + 1;
-  groupBlock.doses.splice(insertIdx, 0, moved);
+  reorderByEdge(
+    groupBlock.doses,
+    activeIdx,
+    () => groupBlock.doses.findIndex((d) => d.id === targetDoseId),
+    edge,
+  );
 
   const next = flattenGroupBlocks(blocks);
   if (sameDoseIdOrder(doses, next)) return { next: doses, changed: false };
@@ -182,13 +200,7 @@ export function moveDoseToGroup(
   }
 
   const template = targetBlock.doses[0];
-  const movedDose: DoseEvent = {
-    ...removed,
-    groupId: targetGroupId,
-    method: template.method,
-    startTime: template.startTime,
-    ivRate: template.ivRate,
-  };
+  const movedDose = applyGroupTemplate(removed, targetGroupId, template);
 
   if (insertTargetDoseId) {
     const targetMemberIdx = targetBlock.doses.findIndex((d) => d.id === insertTargetDoseId);
@@ -229,8 +241,8 @@ export function splitDoseToNewGroup(
     return { next: doses, changed: false };
   }
 
-  const used = collectUsedGroupIds(initialBlocks);
-  const newGid = allocateGroupId(used);
+  const used = collectBlockGroupIds(initialBlocks);
+  const newGid = allocateUnusedGroupId(used);
   const { blocks, removed } = removeDoseFromBlocks(initialBlocks, doseId);
   if (!removed) return { next: doses, changed: false };
 
@@ -280,15 +292,7 @@ export function mergeGroups(
 
   const sourceTitle = formatGroupTitle(sourceBlock.doses, sourceGroupId, sourceBlock.doses[0].method);
   const template = targetBlock.doses[0];
-  const syncedSources = sourceBlock.doses.map((d) => ({
-    ...d,
-    groupId: targetGroupId,
-    method: template.method,
-    startTime: template.startTime,
-    ivRate: template.ivRate,
-  }));
-
-  targetBlock.doses.push(...syncedSources);
+  targetBlock.doses.push(...sourceBlock.doses.map((d) => applyGroupTemplate(d, targetGroupId, template)));
   blocks.splice(sourceIdx, 1);
 
   const targetMeta = getContainerMeta(template.method);
@@ -317,13 +321,7 @@ export function mergeAllGroups(
   for (const b of blocks) {
     if (b.groupId === destBlock.groupId) continue;
     for (const d of b.doses) {
-      mergedDoses.push({
-        ...d,
-        groupId: destBlock.groupId,
-        method: template.method,
-        startTime: template.startTime,
-        ivRate: template.ivRate,
-      });
+      mergedDoses.push(applyGroupTemplate(d, destBlock.groupId, template));
     }
   }
 
@@ -344,16 +342,9 @@ export function splitGroup(doses: DoseEvent[], groupId: number): DndTransformRes
   }
 
   const targetBlock = blocks[idx];
-  const used = collectUsedGroupIds(blocks);
+  const used = collectBlockGroupIds(blocks);
   const meta = getContainerMeta(targetBlock.doses[0].method);
-  const replacement: GroupBlock[] = targetBlock.doses.map((member, mIdx) => {
-    const gid = mIdx === 0 ? groupId : allocateGroupId(used);
-    return {
-      groupId: gid,
-      key: `group:${gid}`,
-      doses: [{ ...member, groupId: gid }],
-    };
-  });
+  const replacement = expandBlockToSingletons(targetBlock, used);
 
   blocks.splice(idx, 1, ...replacement);
   return {
@@ -369,22 +360,15 @@ export function splitAllGroups(doses: DoseEvent[]): DndTransformResult {
   const multiCount = blocks.filter((b) => b.doses.length >= 2).length;
   if (multiCount === 0) return { next: doses, changed: false };
 
-  const used = collectUsedGroupIds(blocks);
+  const used = collectBlockGroupIds(blocks);
   const nextBlocks: GroupBlock[] = [];
 
   for (const b of blocks) {
     if (b.doses.length < 2) {
       nextBlocks.push(b);
-      continue;
+    } else {
+      nextBlocks.push(...expandBlockToSingletons(b, used));
     }
-    b.doses.forEach((member, mIdx) => {
-      const gid = mIdx === 0 ? b.groupId : allocateGroupId(used);
-      nextBlocks.push({
-        groupId: gid,
-        key: `group:${gid}`,
-        doses: [{ ...member, groupId: gid }],
-      });
-    });
   }
 
   return {

@@ -14,27 +14,29 @@
 | 文件 | 职责 |
 | :--- | :--- |
 | [flake.nix](../flake.nix) / [flake.lock](../flake.lock) / [bun.nix](../bun.nix) | Nix Flake 定义（`packages.default`、`devShells.default`、`nixosModules.default` Nginx 模块）及 `bun2nix` 离线依赖锁定 |
+| [scripts/cli-utils.ts](../scripts/cli-utils.ts) | 脚本共享基础设施：仓内/上游路径常量、JSON 读写、列表参数解析与上游 i18n 目录加载 |
 | [scripts/reagent-index.ts](../scripts/reagent-index.ts) / [scripts/reagent-index-lib.ts](../scripts/reagent-index-lib.ts) | 双模式试剂索引脚本：CLI 按 `getReagentTraits` / 关键词过滤并输出 `reagents.ts` 实时行号，或 `--write` 生成 [REAGENT_INDEX.md](REAGENT_INDEX.md) |
 | [scripts/lookup-i18n.ts](../scripts/lookup-i18n.ts) / [scripts/lookup-i18n-lib.ts](../scripts/lookup-i18n-lib.ts) | 上游官汉词库查询脚本：按优先级检索 `glossary`（含 `note`）、`tgui`、`en+zh-Hans/datum` 两跳哈希与 `health_scan_labels`（`--all` 扩展至 `obj`/`mob`/`type_vars`） |
 | [scripts/baseline-lib.ts](../scripts/baseline-lib.ts) / [scripts/baseline-diff.ts](../scripts/baseline-diff.ts) | 全量单药 5 工况烟雾基线与 6 交互黄金场景的指纹生成、聚类/离群 Diff、`E vs A` 集合交叉校验与显式范围刷新 CLI |
 | [scripts/upstream-dm-parser.ts](../scripts/upstream-dm-parser.ts) / [scripts/upstream-audit-lib.ts](../scripts/upstream-audit-lib.ts) / [scripts/upstream-audit.ts](../scripts/upstream-audit.ts) / [scripts/upstream-stamp.ts](../scripts/upstream-stamp.ts) / [scripts/upstream-manifest.json](../scripts/upstream-manifest.json) | 轻量上游 `.dm` 解析器（继承链、基础宏、`modular_*` 覆写、折叠 `LANG()` 的 `proc` 指纹）、P0–P4 AI 任务包审计与逐药/全局基线打标 |
 | [.agents/skills/upstream-sync/SKILL.md](../.agents/skills/upstream-sync/SKILL.md) | 面向 AI 的上游药品同步工作区 Skill：规定暂停确认时机、分批更新、模拟结果比对与收尾前确认清单 |
-| [src/App.tsx](../src/App.tsx) | 全局状态编排（场景恢复与 URL 同步、Snackbar Toast 与撤销、患者/全分组给药与 MRU 活动组、时长/RNG/基准对比/倍速回放、弹窗开关）与工作台总装配 |
+| [src/App.tsx](../src/App.tsx) / [src/hooks/](../src/hooks/) / [src/utils/browser.ts](../src/utils/browser.ts) | 工作台总装配与状态 Hooks（`useScenarioSync`、`usePlayback`、`useToast`、`useActiveDoseGroup`、`useMediaQuery`）及剪贴板/下载/IME/focus-visible 浏览器辅助 |
 | [src/styles/index.css](../src/styles/index.css) | 暗色医疗 HUD 主题、CSS 变量与三栏/双栏独立列滚动及窄屏单列响应式布局 |
 
 ### 1.2 核心仿真引擎（`src/engine/`）
 
 | 文件 | 核心入口与职责 |
 | :--- | :--- |
-| [src/engine/constants.ts](../src/engine/constants.ts) | 仿真时间/时长常量、容器容量上限、生理/血量/体温阈值、`MOB_STAT_ZH`、`LIVER_PRESETS` 与数值/温控工具函数 |
+| [src/engine/constants.ts](../src/engine/constants.ts) | 仿真时间/时长常量、容器容量与剂量边界（`DOSE_BOUNDS`、`GROUP_ID_*`）、生理/血量/体温阈值、`MOB_STAT_ZH`、`LIVER_PRESETS` 与数值/温控工具函数 |
 | [src/engine/types.ts](../src/engine/types.ts) | 全部引擎数据结构与状态类型（`PatientConfig`、`DoseEvent`、`ReagentDef`、`SimContext`、`SimResult`、`SimScenario` 等） |
-| [src/engine/rng.ts](../src/engine/rng.ts) | `createRng`（Mulberry32 确定性伪随机）与 `sptProbRate`（BYOND `SPT_PROB_RATE`：`1 - (1 - p)^dt`） |
+| [src/engine/rng.ts](../src/engine/rng.ts) | `createRng`（Mulberry32 确定性伪随机）、`sptProbRate`（BYOND `SPT_PROB_RATE`：`1 - (1 - p)^dt`）与双模式器官随机分布 `damageRandomOrgan` |
 | [src/engine/reactions.ts](../src/engine/reactions.ts) | `runInBodyReactions`：彭斯莱特禁忌爆炸清血、代谢/抑制因子与营养物转肽、可卡因与游离碱可卡因合并等体内即时反应 |
-| [src/engine/reagents.ts](../src/engine/reagents.ts) | 全部内置试剂定义与生命周期钩子（`REAGENT_LIST`、`REAGENTS`）、8 类互斥归类（医疗药/毒品/毒素/逆产物/辅助底物）、纯度/过敏集合、特征派生（`getReagentTraits`）与有效 OD 计算（`computeEffectiveOD`） |
-| [src/engine/simulator.ts](../src/engine/simulator.ts) | `runSimulation`（12 步 Tick 主循环与自动稳态终止）、`addToHolder` 及生命/器官状态辅助函数 |
-| [src/engine/scenarioShare.ts](../src/engine/scenarioShare.ts) | 患者/空白场景构造与 URL Hash（`#s=`）v3 紧凑二进制 Base64URL 编解码（向下兼容 v1/v2，含稳定试剂索引表 `REAGENT_SHARE_ORDER`） |
+| [src/engine/reagents.ts](../src/engine/reagents.ts) / [src/engine/reagentMeta.ts](../src/engine/reagentMeta.ts) | 全部内置试剂定义、同族工厂与药理辅助（`REAGENT_LIST`、`REAGENTS`）；`reagentMeta.ts` 集中维护归类标签、纯度/过敏集合、特征派生（`getReagentTraits`）与有效 OD 计算（`computeEffectiveOD`）并由 `reagents.ts` 重导出 |
+| [src/engine/simulator.ts](../src/engine/simulator.ts) / [src/engine/sim/](../src/engine/sim/) | `runSimulation`（12 步 Tick 主循环与容器/代谢核心）与 `sim/` 内部步骤模块（`state`、`acidClothing`、`delivery`、`allergy`、`vitals`、`autoStop`） |
+| [src/engine/patientDefaults.ts](../src/engine/patientDefaults.ts) / [src/engine/reagentShareOrder.ts](../src/engine/reagentShareOrder.ts) | 患者/空白场景构造与深拷贝工具，以及仅追加冻结的 URL 共享试剂索引表 `REAGENT_SHARE_ORDER`（均由 `scenarioShare.ts` 重导出） |
+| [src/engine/scenarioShare.ts](../src/engine/scenarioShare.ts) | URL Hash（`#s=`）v3 紧凑二进制 Base64URL 编解码（向下兼容 v1/v2，字段表驱动患者掩码编解码） |
 | [src/engine/scenarioStorage.ts](../src/engine/scenarioStorage.ts) | 当前场景 `localStorage` 自动持久化（`SCENARIO_STORAGE_KEY`，复用 `scenarioShare` 编解码与全量容错） |
-| [src/engine/regimenStorage.ts](../src/engine/regimenStorage.ts) | 给药方案存档（`SAVED_REGIMENS_STORAGE_KEY`）、JSON 导入导出、全分组归一化（`ensureDoseGroups`）、容器元数据（`getContainerMeta`）与 1:1 菜谱文本导出（`formatRegimenPlainText`） |
+| [src/engine/regimenStorage.ts](../src/engine/regimenStorage.ts) / [src/engine/regimenRecipe.ts](../src/engine/regimenRecipe.ts) / [src/engine/regimenWarnings.ts](../src/engine/regimenWarnings.ts) | 给药方案存档（`SAVED_REGIMENS_STORAGE_KEY`）、JSON 导入导出、全分组/组号归一化与容器元数据；`regimenRecipe.ts` 负责 1:1 纯文本菜谱导出与禁忌判定；`regimenWarnings.ts` 负责容器汇总与起跑前配伍/过敏/容量预警 |
 | [src/engine/doseDnd.ts](../src/engine/doseDnd.ts) | 全分组拖拽排序、跨组移动、拆出新组、叠放合并与批量合并/拆分的纯状态变换 |
 | [src/engine/__tests__/simulator.test.ts](../src/engine/__tests__/simulator.test.ts) | 核心药理、反应、过敏、自动时长与共享静滴回归测试 |
 | [src/engine/__tests__/scenarioStorage.test.ts](../src/engine/__tests__/scenarioStorage.test.ts) | 场景持久化、URL Hash 同步与 v1/v2/v3 编解码测试 |
@@ -48,15 +50,15 @@
 
 | 文件 | 职责 |
 | :--- | :--- |
-| [src/components/NumericInput.tsx](../src/components/NumericInput.tsx) | 通用受控数字输入框：编辑期保留临时文本，失焦/`Enter` 校验提交，`Esc` 取消 |
-| [src/components/HeaderBar.tsx](../src/components/HeaderBar.tsx) | 顶部栏：自动/固定时长切换、期望/随机模式与种子、基准对比、分享/导入、重置、药品图鉴与关于入口 |
-| [src/components/PatientPanel.tsx](../src/components/PatientPanel.tsx) | 可折叠患者初始状态面板：五维伤害与快捷填充、器官损伤与肝脏型号、血量/出血/伤口、体温/环境、穿衣与体表酸蚀防护（简化/详细4区）、药物过敏与化学过敏配置 |
-| [src/components/RegimenPanel.tsx](../src/components/RegimenPanel.tsx) | 全分组给药工作区：存档管理与 JSON 导入导出、1:1 纯文本菜谱抽屉、MRU 活动分组与单药轻量卡片、手柄拖拽、速添胶囊与配伍/过敏预警 |
+| [src/components/NumericInput.tsx](../src/components/NumericInput.tsx) / [src/components/ui/](../src/components/ui/) / [src/components/uiMeta.ts](../src/components/uiMeta.ts) | 通用受控数字输入、共享 UI 基元（`ModalDialog`、`CollapsibleSection`、`SliderNumericRow`）与前端展示元数据（器官/五维伤势/特性译名/状态着色） |
+| [src/components/HeaderBar.tsx](../src/components/HeaderBar.tsx) | 顶部栏（自动/固定时长、期望/随机模式与种子、基准对比、分享/导入、重置、图鉴与关于入口） |
+| [src/components/PatientPanel.tsx](../src/components/PatientPanel.tsx) / [src/components/patient/](../src/components/patient/) | 可折叠患者初始状态面板：五维伤害与快捷填充、器官损伤与肝脏型号、血量/出血/伤口、体温/环境，以及拆分的穿衣酸蚀（`ClothingProtectionSection`）与过敏配置（`AllergySection`） |
+| [src/components/RegimenPanel.tsx](../src/components/RegimenPanel.tsx) / [src/components/regimen/](../src/components/regimen/) | 全分组给药工作区主编排（含拖拽浮层与药品详情卡）与子模块（`SavedRegimensDrawer`、`RecipeExportDrawer`、`DoseGroupCard`、`DoseMemberEditor`、`useRegimenDnd`、`useReagentPopovers`） |
 | [src/components/RegimenDndPrimitives.tsx](../src/components/RegimenDndPrimitives.tsx) | `@dnd-kit/core` 仅手柄触发的分组/成员拖拽与拆出放置封装 |
 | [src/components/ReagentFloat.tsx](../src/components/ReagentFloat.tsx) | 药品详情浮层（悬停提示与点击固定多浮窗共用）：跟随锚点定位、视口/滚动列边界夹取与离开视口自动收起 |
 | [src/components/ScenarioShareModal.tsx](../src/components/ScenarioShareModal.tsx) | 场景 `#s=` 分享链接预览复制与链接/编码粘贴导入弹窗 |
 | [src/components/SummaryStrip.tsx](../src/components/SummaryStrip.tsx) | KPI 汇总卡：终末 HP/状态（含基准差值）、状态累计耗时、四维净治疗量、峰值器官损伤、药理风险警报 |
-| [src/components/TimelineCharts.tsx](../src/components/TimelineCharts.tsx) | 原生 SVG 多图联动看板（宽屏独立四图、中窄屏合并 Tab）、有效 OD 参考线、倍速回放与时间轴拖拽 |
+| [src/components/TimelineCharts.tsx](../src/components/TimelineCharts.tsx) / [src/components/charts/](../src/components/charts/) | 原生 SVG 多图联动看板（含时间轴回放条、宽屏独立四图、中窄屏按需挂载单 Tab），共享 `ChartSvgFrame` 与四张独立图表组件（`HealthDamageChart`、`ReagentConcentrationChart`、`OrganDamageChart`、`VitalsChart`） |
 | [src/components/TickInspector.tsx](../src/components/TickInspector.tsx) | 选中 Tick 生理切片检视：HP、血量/体温/伤口、器官进度条、生理特性、过敏状态与血/胃/缓释余量 |
 | [src/components/EventLog.tsx](../src/components/EventLog.tsx) | 分类筛选事件日志：当前时刻统一外框分组、未发生事件降暗、切 Tick 自动滚动与点击跳转（支持右栏与嵌入 Tab） |
 | [src/components/ResultJumpButton.tsx](../src/components/ResultJumpButton.tsx) | 窄屏结果区离开视口时在右下角显示的「查看结果 · HP · 状态」悬浮跳转按钮 |
@@ -98,7 +100,7 @@
 11. **耐力 10 秒重置与 Stamcrit**：本 tick 未受耐力伤则累加 `timeSinceStaminaDamage`，满 `10s` 清零；未保护下耐力达 `100` 触发 `stamcrit` 并缓冲 `+30`（上限 `120`）。
 12. **终末 HP 与状态评级**：`HP = 100 - brute - burn - tox - oxy`；`<= 0` `SOFT_CRIT`，`<= -30` `HARD_CRIT`，`<= -100` / 脑伤 `>= 200` / 有效血量 `<= 112` 为 `DEAD`。
 
-### 2.2 入体纯度反相与有效过量阈值（见 [simulator.ts](../src/engine/simulator.ts) `addToHolder`、[reagents.ts](../src/engine/reagents.ts) `computeEffectiveOD`）
+### 2.2 入体纯度反相与有效过量阈值（见 [simulator.ts](../src/engine/simulator.ts) `addToHolder`、[reagentMeta.ts](../src/engine/reagentMeta.ts) `computeEffectiveOD`）
 
 - 当 `isLivingHolder && purity < 1 && inverseChemVal > 0 && purity < inverseChemVal` 时，入体按 `invPurity = min(1 - inverseChemVal + purity + 0.01, 1)` 转为 `inverseChemId`。
 - 有效 OD 阈值：`max(0, overdoseThreshold + (purity - defaultPurity) * overdoseThreshold)`（75% 基准药物拉到 100% 纯度时有效 OD 上浮 25%）；入血时记录至 `SimResult.reagentEffectiveODs` 供图 2 展示。
@@ -121,7 +123,7 @@
 ## 4. 扩展指引、系统不变量与已知坑点
 
 ### 扩展指引与模拟边界
-- **新增/同步与软弃用试剂**：优先遵循 [upstream-sync Skill](../.agents/skills/upstream-sync/SKILL.md) 执行 `bun run upstream:audit` → 在 [reagents.ts](../src/engine/reagents.ts) 更新或追加 `ReagentDef`（同步检查逆产物、`PURITY_DEPENDENT_EFFECT_IDS`、`ALLERGY_BLACKLIST_IDS`、`STOMACH_FOOD_IDS`；改译名保留旧名至 `aliases`；上游删药采用 `deprecated` 软弃用保留定义并在新选药池默认隐藏）→ 新增 ID **仅在 [scenarioShare.ts](../src/engine/scenarioShare.ts) 的 `REAGENT_SHARE_ORDER` 与前缀冻结锁末尾追加**，并在 [upstream-manifest.json](../scripts/upstream-manifest.json) 登记溯源映射 → 经终审后刷新基线、运行 `bun run docs:gen` 并同步推进 `UPSTREAM_BASELINE`、`UPSTREAM_CACHE.md` 与清单 `baseCommit`。
+- **新增/同步与软弃用试剂**：优先遵循 [upstream-sync Skill](../.agents/skills/upstream-sync/SKILL.md) 执行 `bun run upstream:audit` → 在 [reagents.ts](../src/engine/reagents.ts) 更新或追加 `ReagentDef`（同步在 [reagentMeta.ts](../src/engine/reagentMeta.ts) 检查逆产物、`PURITY_DEPENDENT_EFFECT_IDS`、`ALLERGY_BLACKLIST_IDS`、`STOMACH_FOOD_IDS`；改译名保留旧名至 `aliases`；上游删药采用 `deprecated` 软弃用保留定义并在新选药池默认隐藏）→ 新增 ID **仅在 [reagentShareOrder.ts](../src/engine/reagentShareOrder.ts) 的 `REAGENT_SHARE_ORDER` 与前缀冻结锁末尾追加**，并在 [upstream-manifest.json](../scripts/upstream-manifest.json) 登记溯源映射 → 经终审后刷新基线、运行 `bun run docs:gen` 并同步推进 `UPSTREAM_BASELINE`、`UPSTREAM_CACHE.md` 与清单 `baseCommit`。
 - **新增体内反应**：编辑 [reactions.ts](../src/engine/reactions.ts) 的 `runInBodyReactions(ctx)`；危险反应调用 `ctx.addEvent('danger', 'reaction', ...)` 即可自动计入 KPI 警报卡。
 - **当前模拟边界（未纳入范围）**：烧杯加药合成 / pH 与反应热计算、传染病/病毒进度曲线、呼吸系统吸入气溶胶混合模拟。
 

@@ -11,13 +11,13 @@ import {
   isNoAllergyReagent,
   rollRandomAllergies,
 } from '../reagents';
+import { formatRegimenPlainText } from '../regimenRecipe';
 import {
   cloneRegimenDoses,
   cloneRegimenDosesForAppend,
   createDefaultDose,
   createOrUpdateSavedRegimen,
   ensureDoseGroups,
-  formatRegimenPlainText,
   parseRegimensJson,
   sanitizeDoseEvent,
   serializeRegimensJson,

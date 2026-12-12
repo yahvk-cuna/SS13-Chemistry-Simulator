@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MOB_STAT_ZH } from '../engine/constants';
 import type { SimSummary } from '../engine/types';
+import { getMobStatColor } from './uiMeta';
 
 interface ResultJumpButtonProps {
   summary: SimSummary;
@@ -50,12 +51,7 @@ export function ResultJumpButton({
 
   const statText = MOB_STAT_ZH[summary.finalStat];
   const hpText = summary.finalHealth.toFixed(1);
-  const dotColor =
-    summary.finalStat === 'STABLE'
-      ? 'var(--good)'
-      : summary.finalStat === 'SOFT_CRIT'
-        ? 'var(--warn)'
-        : 'var(--danger)';
+  const dotColor = getMobStatColor(summary.finalStat);
 
   const handleJump = () => {
     const target = document.getElementById(targetId);

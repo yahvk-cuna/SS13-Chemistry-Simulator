@@ -1,5 +1,11 @@
 import { Activity } from 'lucide-react';
-import { BLOOD_VOLUME_NORMAL, MOB_STAT_ZH, SALINE_GLUCOSE_MAX_STACKS, clamp } from '../engine/constants';
+import {
+  BLOOD_VOLUME_NORMAL,
+  CLOTHING_ZONE_META,
+  MOB_STAT_ZH,
+  SALINE_GLUCOSE_MAX_STACKS,
+  clamp,
+} from '../engine/constants';
 import { getDisplayColor } from '../engine/reagents';
 import type { OrganSlot, TickSnapshot } from '../engine/types';
 
@@ -40,6 +46,11 @@ const TRAIT_LABELS: Record<string, string> = {
   TRAIT_BLOOD_FOUNTAIN: '抗凝出血加速',
   TRAIT_FAKEDEATH: '假死昏迷',
   TRAIT_INVISIBLE_MAN: '隐身(土星-X)',
+  TRAIT_DISFIGURED: '面部毁容',
+  TRAIT_EMOTEMUTE: '无法做动作',
+  TRAIT_ANTICONVULSANT: '抗惊厥',
+  TRAIT_RDS_SUPPRESSED: '抑制现实扭曲',
+  TRAIT_PARALYSIS: '肢体麻痹',
 };
 
 export function TickInspector({ snapshot }: TickInspectorProps) {
@@ -240,10 +251,48 @@ export function TickInspector({ snapshot }: TickInspectorProps) {
           </div>
         </div>
 
+        {/* Detailed Clothing Status */}
+        {snapshot.clothingMode === 'detailed' && (
+          <div className="sub-box" style={{ gap: 4 }} role="region" aria-label="穿衣防护状态">
+            <div className="control-label">穿衣防护与酸蚀耐久</div>
+            <div className="grid-2" style={{ gap: 4, fontSize: 11 }}>
+              {CLOTHING_ZONE_META.map(({ zone, label }) => {
+                const z = snapshot.clothingZones[zone];
+                const statusText =
+                  z.coverage === 'acidproof'
+                    ? '耐酸护具'
+                    : z.coverage === 'none'
+                      ? '裸露'
+                      : z.melted
+                        ? '已熔穿!'
+                        : `${z.integrity.toFixed(0)}/${z.maxIntegrity}${z.acidVolume > 0 ? ` · 酸${z.acidVolume.toFixed(0)}u` : ''}`;
+                const color =
+                  z.coverage === 'acidproof'
+                    ? 'var(--good)'
+                    : z.coverage === 'none' || z.melted
+                      ? 'var(--danger)'
+                      : z.acidVolume > 0 || z.integrity < z.maxIntegrity
+                        ? 'var(--warn)'
+                        : 'var(--text-muted)';
+                return (
+                  <div key={zone} style={{ display: 'flex', justifyContent: 'space-between', gap: 4 }}>
+                    <span className="control-label">{label}</span>
+                    <span className="mono" style={{ color }}>
+                      {statusText}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Traits & Debuffs */}
         {(snapshot.traits.length > 0 ||
           snapshot.activeAllergens.length > 0 ||
           snapshot.blockedAllergens.length > 0 ||
+          snapshot.onFire ||
+          snapshot.fireStacks > 0 ||
           snapshot.heartAttack ||
           snapshot.stamcrit ||
           snapshot.sleeping > 0 ||
@@ -258,6 +307,11 @@ export function TickInspector({ snapshot }: TickInspectorProps) {
             {snapshot.blockedAllergens.length > 0 && (
               <span className="tag-chip warn">肾上腺素阻断: {snapshot.blockedAllergens.join(' / ')}</span>
             )}
+            {snapshot.onFire ? (
+              <span className="tag-chip danger mono">着火 {snapshot.fireStacks.toFixed(1)}层</span>
+            ) : snapshot.fireStacks > 0 ? (
+              <span className="tag-chip warn mono">易燃物 {snapshot.fireStacks.toFixed(1)}层</span>
+            ) : null}
             {snapshot.heartAttack && <span className="tag-chip danger">心脏骤停!</span>}
             {snapshot.stamcrit && <span className="tag-chip warn">耐力倒地!</span>}
             {snapshot.sleeping > 0 && <span className="tag-chip warn mono">睡眠 {snapshot.sleeping.toFixed(0)}s</span>}

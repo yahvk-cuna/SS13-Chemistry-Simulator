@@ -30,13 +30,15 @@
     - 覆写提示：`rezadone` 与 `regen_jelly` 的 `expose_mob` 在 `modular_skyrat/master_files/code/modules/reagents/medicine_reagents/medicine_reagents.dm` 中有扩展覆写
   - `drug` → 主线默认 `code/modules/reagents/chemistry/reagents/drug_reagents.dm`（`nicotine` 在 `modular_skyrat/master_files/code/modules/reagents/chemistry/reagents.dm` 有成瘾权重覆写）
     - 例外：`twitch` / `demoneye` 位于 `modular_skyrat/modules/deforest_medical_items/code/chemicals/`；`cocaine` / `freebase_cocaine` / `opium` / `heroin` / `blacktar` / `blacktar_liquid` / `pcp` / `quaalude` / `thc` / `thc_concentrated` 位于 `modular_skyrat/modules/morenarcotics/code/`（`cocaine.dm` 另含可卡因与游离碱可卡因的体内即时合并反应）；`copium` 位于 `modular_zzplurt/code/modules/reagents/chemistry/reagents/drug_reagents.dm`
-  - `toxin` → `code/modules/reagents/chemistry/reagents/toxin_reagents.dm`（`toxin`、`amatoxin`、`anacea`、`lexorin`、`histamine`、`mindbreaker`、`chloralhydrate`、`fentanyl`、`zombiepowder`）
+  - `toxin` → 默认 `code/modules/reagents/chemistry/reagents/toxin_reagents.dm`（已全量收录全部常规毒素与强酸系，含 `acid`、`fluacid`、`nitracid`、`industrial_waste`、`cyanide`、`plasma`、`tetrodotoxin` 等；其中 `modular_skyrat/modules/customization/modules/reagents/chemistry/reagents/toxin_reagents.dm` 为 `plasma` 与 `acid` 覆写了 `process_flags = REAGENT_ORGANIC | REAGENT_SYNTHETIC`）
+    - 例外：`bio_acid`（`/datum/reagent/toxin/acid/bio_acid`）位于 `code/modules/antagonists/changeling/powers/_biodegrade_bioacid.dm`；`c4_b_gone`（`/datum/reagent/toxin/acid/c4_b_gone`）位于 `modular_zubbers/code/game/objects/items/grenades/plastic.dm`
   - `inverse` → 默认 `code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm`（位于 `reagents/impure_reagents/` 子目录，含 `permonid`、`monkey_dust`、`epoetin_alfa`、`sadness` 等毒品逆产物）
-    - 例外：`lidopaine`（`/datum/reagent/inverse/lidocaine`）位于 `modular_skyrat/modules/modular_reagents/code/reagents/medicine.dm`；`chloralax`（`/datum/reagent/impurity/chloralax`）位于 `code/modules/reagents/chemistry/reagents/impure_reagents/impure_toxin_reagents.dm`；`toxic_monomers`（`/datum/reagent/inverse` 基类）位于 `code/modules/reagents/chemistry/reagents/impure_reagents.dm`
-  - `helper` → 按类型分属 3 个文件：
+    - 例外：`lidopaine`（`/datum/reagent/inverse/lidocaine`）位于 `modular_skyrat/modules/modular_reagents/code/reagents/medicine.dm`；`chloralax` / `methanol` / `ipecacide` / `rosenol` 位于 `code/modules/reagents/chemistry/reagents/impure_reagents/impure_toxin_reagents.dm`；`toxic_monomers`（`/datum/reagent/inverse` 基类）位于 `code/modules/reagents/chemistry/reagents/impure_reagents.dm`
+  - `helper` → 按类型分属 4 个文件：
     - 食物/糖（`nutriment`、`peptides`、`sugar`，`/datum/reagent/consumable` 基类含 `REAGENT_UNAFFECTED_BY_METABOLISM` 与营养值，另含 `caramel` 焦糖）：`code/modules/reagents/chemistry/reagents/food_reagents.dm`
     - 饮品（`ethanol`）：`code/modules/reagents/chemistry/reagents/drinks/alcohol_reagents.dm`（位于 `reagents/drinks/` 子目录）
-    - 常规溶剂、麻醉气体与独立试剂（`water`、`nitrous_oxide`、`impedrezene`）：`code/modules/reagents/chemistry/reagents/other_reagents.dm`
+    - 常规溶剂、麻醉气体与接触灼烧剂（`water`、`nitrous_oxide`、`impedrezene`、`hydrogen_peroxide`、`acetone_oxide`、`fuel`）：`code/modules/reagents/chemistry/reagents/other_reagents.dm`
+    - 纵火与高温烧伤剂（`clf3`、`phlogiston`、`napalm`、`thermite`）：`code/modules/reagents/chemistry/reagents/pyrotechnic_reagents.dm`
 - **后续扩展待接入目录**：
   - `code/modules/reagents/chemistry/reagents/` 下还有 `atmos_gas_reagents.dm`、`pyrotechnic_reagents.dm`、`catalyst_reagents.dm`、`reaction_agents_reagents.dm`、`unique/`（含 `code/modules/reagents/chemistry/reagents/unique/eigenstasium.dm` 中的 `/datum/reagent/eigenstate` 本征素）
   - 模组目录中的其余未接入药物与边缘子类型：
@@ -74,6 +76,9 @@
   - `code/datums/status_effects/debuffs/stamcrit.dm`（耐力损耗 `>= 100` 触发倒地及 10 秒重置定时器）
   - `code/controllers/subsystem/mobs.dm` & `code/controllers/subsystem/processing/processing.dm`：`SSmobs` 周期 `wait = 2 SECONDS`，`SSprocessing` 周期 `wait = 1 SECONDS`（嵌入物/贴片驱动）
   - `code/modules/reagents/stacked_effects/stacked_effects.dm`：`GLOB.stacked_metabolization_effect`（`metabolize()` 末尾的多试剂协同副作用钩子，当前主要为咖啡/茶类饮品组合效果）
+- **酸液腐蚀与试剂暴露管线**：
+  - `code/modules/mob/living/living_defense.dm` & `code/modules/mob/living/carbon/human/human_defense.dm`：`/mob/living/expose_reagents`（按 `BIO` 护甲折算 `TOUCH|VAPOR` 透皮系数）、`/mob/living/carbon/human/expose_reagents`（内外供气屏蔽 `INHALE`）与 `/mob/living/carbon/human/acid_act(acidpwr, acid_volume, bodyzone_hit)`（`acidity = acidpwr * min(acid_volume * 0.005, 0.1)`；有衣物部位优先腐蚀最外层非 `UNACIDABLE` 衣物，裸露部位受 `acidity` 钝伤 + `2 * acidity` 烧伤，裸头按 `min(acidpwr * acid_volume * 0.1, 90)%` 触发毁容/剃发与 2 倍伤害；未指定部位时同时腐蚀背槽、腰带与手持物品）
+  - `code/game/objects/obj_defense.dm`、`code/__DEFINES/acid.dm`、`code/modules/clothing/clothing.dm` & `code/datums/components/acid.dm`：`/obj/acid_act` 挂载 `/datum/component/acid`（由 `SSacid` 驱动持续腐蚀，含物品默认 `max_integrity = 200`、`MOVABLE_ACID_VOLUME_MAX = 300`、`ACID_DECAY_BASE = 1`、`ACID_DECAY_SCALING = 1` 及地面酸蚀衰减）
 
 ---
 

@@ -1,4 +1,6 @@
 import {
+  ACID_DECAY_BASE,
+  ACID_DECAY_SCALING,
   AUTO_MIN_DURATION_SECONDS,
   AUTO_TAIL_TICKS,
   BLOOD_REGEN_FACTOR,
@@ -17,6 +19,8 @@ import {
   BRAIN_DAMAGE_DEATH,
   CHEMICAL_QUANTISATION_LEVEL,
   CHEMICAL_VOLUME_ROUNDING,
+  CLOTHING_DEFAULT_INTEGRITY,
+  CLOTHING_ZONE_META,
   COLD_DAMAGE_LEVEL_1,
   COLD_DAMAGE_LEVEL_2,
   COLD_DAMAGE_LEVEL_3,
@@ -29,6 +33,8 @@ import {
   MAX_DURATION_SECONDS,
   MAX_HEALTH,
   MAX_STAMINA,
+  MOVABLE_ACID_DAMAGE_MAX,
+  MOVABLE_ACID_VOLUME_MAX,
   PATCH_TRANSFER_PER_TICK,
   REM,
   SALINE_DILUTION_CAP,
@@ -50,6 +56,9 @@ import { REAGENTS, STOMACH_FOOD_IDS, isChemicalAllergyTrigger } from './reagents
 import { createRng, sptProbRate } from './rng';
 import type {
   ActiveTransferComponent,
+  ClothingZone,
+  ClothingZoneRuntimeState,
+  ClothingZoneSnapshot,
   DoseEvent,
   MobStat,
   OrganSlot,
@@ -129,6 +138,27 @@ function createInitialState(patient: PatientConfig): SimMutableState {
   );
   const stat = computeStat(health, organs.brain.damage, new Set(), 'STABLE', patient.bloodVolume);
 
+  const cp = patient.clothingProtection ?? {
+    mode: 'simple' as const,
+    zones: { head: 'none' as const, chest: 'normal' as const, arms: 'normal' as const, legs: 'normal' as const },
+    integrity: CLOTHING_DEFAULT_INTEGRITY,
+  };
+  const maxInt = clamp(Math.round(cp.integrity ?? CLOTHING_DEFAULT_INTEGRITY), 10, 1000);
+  const clothingZones = {} as Record<ClothingZone, ClothingZoneRuntimeState>;
+  for (const meta of CLOTHING_ZONE_META) {
+    const cov = cp.zones?.[meta.zone] ?? (meta.zone === 'head' ? 'none' : 'normal');
+    clothingZones[meta.zone] = {
+      zone: meta.zone,
+      label: meta.label,
+      coverage: cov,
+      integrity: cov === 'normal' ? maxInt : 0,
+      maxIntegrity: cov === 'normal' ? maxInt : 0,
+      acidPower: 0,
+      acidVolume: 0,
+      melted: false,
+    };
+  }
+
   return {
     brute: patient.brute,
     burn: patient.burn,
@@ -158,6 +188,9 @@ function createInitialState(patient: PatientConfig): SimMutableState {
     unconscious: patient.unconscious,
     inStasis: patient.inStasis,
     touchProtection: clamp(patient.touchProtection, 0, 1),
+    clothingMode: cp.mode ?? 'simple',
+    clothingZones,
+    disfigured: false,
     husked: patient.husked,
     allergies: [...(patient.allergies ?? [])],
     chemicalAllergy: Boolean(patient.chemicalAllergy),
@@ -252,6 +285,9 @@ function syncTraits(state: SimMutableState): void {
   if (state.liverType === 'none' || state.organs.liver.failing) {
     next.delete('TRAIT_INVISIBLE_MAN');
   }
+  if (state.disfigured) {
+    next.add('TRAIT_DISFIGURED');
+  }
   state.traits = next;
 }
 
@@ -303,6 +339,17 @@ function takeSnapshot(
       statusZh: organStatusLabel(org),
     };
   }
+  const clothingSnap = {} as Record<ClothingZone, ClothingZoneSnapshot>;
+  for (const meta of CLOTHING_ZONE_META) {
+    const z = state.clothingZones[meta.zone];
+    clothingSnap[meta.zone] = {
+      coverage: z.coverage,
+      integrity: Number(z.integrity.toFixed(1)),
+      maxIntegrity: z.maxIntegrity,
+      acidVolume: Number(z.acidVolume.toFixed(1)),
+      melted: z.melted,
+    };
+  }
   return {
     tick,
     time,
@@ -334,6 +381,11 @@ function takeSnapshot(
     eyeBlur: Number(state.eyeBlur.toFixed(1)),
     heartAttack: state.heartAttack,
     husked: state.husked,
+    onFire: state.onFire,
+    fireStacks: Number(state.fireStacks.toFixed(2)),
+    disfigured: state.disfigured,
+    clothingMode: state.clothingMode,
+    clothingZones: clothingSnap,
     organs: organsSnap,
     traits: Array.from(state.traits),
     bloodReagents: state.blood.map((r) => snapshotReagent(r, allergyInfo?.stateById.get(r.id))),
@@ -423,6 +475,123 @@ export function runSimulation(
     addEvent: (severity, category, title, detail) => addEvent(severity, category, title, detail),
     markStaminaHit: () => {
       state.staminaHitThisTick = true;
+    },
+    applyAcidAct: (acidpwr, volume, sourceLabel = '强酸') => {
+      if (acidpwr <= 0 || volume <= 0) return;
+      const acidity = acidpwr * Math.min(volume * 0.005, 0.1);
+      if (state.clothingMode === 'simple') {
+        const exposedRatio = clamp(1 - state.touchProtection, 0, 1);
+        if (exposedRatio <= 0) {
+          addEvent('info', 'status', `衣物防护挡下体表酸蚀（${sourceLabel}）`, `简化模式生物防护 100%，酸液 (${volume.toFixed(1)}u, 强度 ${acidpwr}) 未伤及体表。`);
+          return;
+        }
+        let bruteDmg = 6 * exposedRatio * acidity;
+        let burnDmg = 12 * exposedRatio * acidity;
+        const disfigPct = Math.min(acidpwr * volume * 0.1, 90) * exposedRatio;
+        if (options.rngMode === 'expected') {
+          const p = clamp(disfigPct / 100, 0, 1);
+          bruteDmg += acidity * p;
+          burnDmg += acidity * 2 * p;
+          if (p >= 0.5 && !state.disfigured) {
+            state.disfigured = true;
+            addEvent('danger', 'status', `酸液毁容（${sourceLabel}）`, `头部裸露毁容期望概率 ${disfigPct.toFixed(0)}%，造成额外面部腐蚀。`);
+          }
+        } else if (rng() * 100 < disfigPct) {
+          bruteDmg += acidity;
+          burnDmg += acidity * 2;
+          if (!state.disfigured) {
+            state.disfigured = true;
+            addEvent('danger', 'status', `酸液毁容（${sourceLabel}）`, `酸液腐蚀裸露头部，触发毁容与 2 倍头部伤害！`);
+          }
+        }
+        state.brute += bruteDmg;
+        state.burn += burnDmg;
+        return;
+      }
+
+      // Detailed 4-zone clothing protection & acid_act (human_defense.dm:386-523)
+      let totalBrute = 0;
+      let totalBurn = 0;
+      for (const meta of CLOTHING_ZONE_META) {
+        const z = state.clothingZones[meta.zone];
+        if (z.coverage === 'acidproof') continue;
+        if (z.coverage === 'normal' && !z.melted) {
+          if (z.acidVolume > 0) {
+            z.acidPower = (z.acidPower * z.acidVolume + acidpwr * volume) / (z.acidVolume + volume);
+            z.acidVolume = clamp(z.acidVolume + volume, 0, MOVABLE_ACID_VOLUME_MAX);
+          } else {
+            z.acidPower = acidpwr;
+            z.acidVolume = clamp(volume, 0, MOVABLE_ACID_VOLUME_MAX);
+          }
+          continue;
+        }
+        // Exposed zone (none or melted)
+        if (meta.zone === 'head') {
+          const disfigPct = Math.min(acidpwr * volume * 0.1, 90);
+          let mod = 1;
+          if (options.rngMode === 'expected') {
+            const p = clamp(disfigPct / 100, 0, 1);
+            mod = 1 + p;
+            if (p >= 0.5 && !state.disfigured) {
+              state.disfigured = true;
+              addEvent('danger', 'status', `酸液毁容（${sourceLabel}）`, `头部裸露遭受强酸腐蚀（毁容概率 ${disfigPct.toFixed(0)}%），伤害加倍！`);
+            }
+          } else if (rng() * 100 < disfigPct) {
+            mod = 2;
+            if (!state.disfigured) {
+              state.disfigured = true;
+              addEvent('danger', 'status', `酸液毁容（${sourceLabel}）`, `强酸腐蚀裸露头部，触发毁容与 2 倍头部伤害！`);
+            }
+          }
+          totalBrute += acidity * mod;
+          totalBurn += acidity * mod * 2;
+        } else {
+          totalBrute += meta.bodypartCount * acidity;
+          totalBurn += meta.bodypartCount * acidity * 2;
+        }
+      }
+      state.brute += totalBrute;
+      state.burn += totalBurn;
+    },
+    adjustFireStacks: (delta, maxCap = 20) => {
+      state.fireStacks = clamp(state.fireStacks + delta, 0, maxCap);
+      if (state.fireStacks <= 0) state.onFire = false;
+    },
+    igniteMob: () => {
+      if (state.fireStacks > 0 && !state.onFire) {
+        state.onFire = true;
+        addEvent('danger', 'status', '体表点燃着火！', `体表火焰层数 ${state.fireStacks.toFixed(1)}，开始持续升温并灼烧。`);
+      }
+    },
+    hasHeadCover: () =>
+      state.clothingMode === 'detailed'
+        ? state.clothingZones.head.coverage !== 'none' && !state.clothingZones.head.melted
+        : state.touchProtection >= 0.5,
+    hasRadProtection: () =>
+      state.clothingMode === 'detailed'
+        ? CLOTHING_ZONE_META.every(
+            (m) => state.clothingZones[m.zone].coverage !== 'none' && !state.clothingZones[m.zone].melted,
+          ) && state.touchProtection >= 0.75
+        : state.touchProtection >= 1,
+    triggerVomit: (opts) => {
+      const loseBlood = Boolean(opts?.loseBlood);
+      if (loseBlood) {
+        state.bloodVolume = Math.max(0, state.bloodVolume - 20);
+        if (opts?.sourceLabel) {
+          addEvent('warn', 'status', `呕血（${opts.sourceLabel}）`, '触发剧烈吐血，流失 20u 血液。');
+        }
+        return;
+      }
+      state.tox = Math.max(0, state.tox - 3);
+      if (state.stomach.length > 0) {
+        for (const bit of state.stomach) {
+          bit.volume = Math.max(0, bit.volume * 0.9);
+          if (opts?.purgeNonFood !== false && !STOMACH_FOOD_IDS.has(bit.id)) {
+            bit.volume = Math.max(0, bit.volume - Math.min(bit.volume, 10));
+          }
+        }
+        state.stomach = state.stomach.filter((r) => r.volume >= CHEMICAL_VOLUME_ROUNDING);
+      }
     },
   };
 
@@ -771,6 +940,12 @@ export function runSimulation(
     }
     if (state.irradiated && !state.traits.has('TRAIT_HALT_RADIATION_EFFECTS')) return null;
     if (state.stamina > 0 || state.stamcrit) return null;
+    if (
+      state.clothingMode === 'detailed' &&
+      CLOTHING_ZONE_META.some((m) => state.clothingZones[m.zone].acidVolume > 0 && !state.clothingZones[m.zone].melted)
+    ) {
+      return null;
+    }
 
     return 'steady';
   }
@@ -963,11 +1138,39 @@ export function runSimulation(
       }
     }
 
+    // 1c. Detailed Clothing Acid Corrosion (SSacid: 1s per step, acid.dm:134-150)
+    if (state.clothingMode === 'detailed') {
+      for (const meta of CLOTHING_ZONE_META) {
+        const z = state.clothingZones[meta.zone];
+        if (z.coverage !== 'normal' || z.melted || z.acidVolume <= 0) continue;
+        for (let s = 0; s < dt; s++) {
+          if (z.acidVolume <= 0 || z.melted) break;
+          const dmg = Math.min(
+            1 + Math.round(Math.sqrt(z.acidPower * z.acidVolume) * 0.3),
+            MOVABLE_ACID_DAMAGE_MAX,
+          );
+          z.integrity = Math.max(0, z.integrity - dmg);
+          const decay = ACID_DECAY_BASE + ACID_DECAY_SCALING * Math.round(Math.sqrt(z.acidVolume));
+          z.acidVolume = Math.max(0, z.acidVolume - decay);
+          if (z.integrity <= 0) {
+            z.melted = true;
+            z.acidVolume = 0;
+            addEvent(
+              'danger',
+              'status',
+              `衣物被酸熔穿（${z.label}）`,
+              `${z.label}衣物耐久归零已溶解，后续酸液将直接烧伤该裸露部位！`,
+            );
+          }
+        }
+      }
+    }
+
     // 2. Stomach Digestion into Bloodstream (_stomach.dm:75-103)
     if (!state.inStasis && state.stat !== 'DEAD' && !state.organs.stomach.failing) {
       for (const bit of [...state.stomach]) {
         const def = REAGENTS[bit.id];
-        if (!def || bit.metabolizationRate <= 0) continue;
+        if (!def) continue;
         const rateMin = Math.max(bit.metabolizationRate, STOMACH_METABOLISM_CONSTANT);
         const amount = Math.min(
           (roundStep(STOMACH_DEFAULT_EFFICIENCY * bit.volume, 0.05) + rateMin) * dt,
@@ -1048,8 +1251,9 @@ export function runSimulation(
 
         // Toxin liver damage (mob_life.dm:54-60)
         if (def.isToxin && !liverless && !liverPreset.liverless && !liver.robotic) {
+          const effToxpwr = typeof inst.data.toxpwr === 'number' ? inst.data.toxpwr : (def.toxpwr ?? 0);
           totalToxinLiverDmg +=
-            ((totalAmt / 15) * (def.toxpwr ?? 0) * (def.liverDamageMultiplier ?? 1)) /
+            ((totalAmt / 15) * effToxpwr * (def.liverDamageMultiplier ?? 1)) /
             liverPreset.liverResistance;
         }
       }
@@ -1361,8 +1565,12 @@ export function runSimulation(
       if (state.organs.heart.damage > state.organs.heart.highThreshold) nextBreath -= 1;
 
       if (tick % nextBreath === 0 || state.failedLastBreath) {
-        const lexorinBlocking = state.blood.some((r) => r.id === 'lexorin' && r.metabolizing);
-        if (!lexorinBlocking) {
+        const breathBlocking = state.blood.some(
+          (r) =>
+            r.metabolizing &&
+            (r.id === 'lexorin' || (r.id === 'tetrodotoxin' && r.currentCycle > 28)),
+        );
+        if (!breathBlocking) {
           if (state.organs.lungs.failing) {
             state.losebreath += 1;
           } else if (state.stat === 'HARD_CRIT') {
@@ -1511,10 +1719,15 @@ export function runSimulation(
 
     if (state.stamina >= 100 && !state.stamcrit && state.stat !== 'DEAD') {
       const chgAdr = state.blood.find((r) => r.id === 'changelingadrenaline' && r.metabolizing);
+      const berserkerInst = state.blood.find((r) => r.id === 'berserker' && r.metabolizing);
       if (chgAdr && chgAdr.volume > 0) {
         chgAdr.volume = Math.max(0, chgAdr.volume - Math.min(chgAdr.volume, 1));
         state.stamina = 90;
         addEvent('info', 'status', '化形肾上腺素抵消耐力倒地', '消耗 1u 药液并将耐力损耗锁定在 90。');
+      } else if (berserkerInst && berserkerInst.volume > 0) {
+        berserkerInst.volume = 0;
+        state.stamina = 90;
+        addEvent('info', 'status', '狂战士毒素抵消耐力倒地', '一次性耗尽体内狂战士毒素并将耐力损耗锁定在 90。');
       } else {
         state.stamcrit = true;
         state.stamina = Math.min(MAX_STAMINA, state.stamina + 30);

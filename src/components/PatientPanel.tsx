@@ -1,6 +1,14 @@
 import { ChevronDown, ChevronRight, Dices, HeartPulse, ShieldAlert, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { BLOOD_VOLUME_NORMAL, BODYTEMP_NORMAL, LIVER_PRESETS, MAX_HEALTH } from '../engine/constants';
+import {
+  BLOOD_VOLUME_NORMAL,
+  BODYTEMP_NORMAL,
+  CLOTHING_DEFAULT_INTEGRITY,
+  CLOTHING_PRESETS,
+  CLOTHING_ZONE_META,
+  LIVER_PRESETS,
+  MAX_HEALTH,
+} from '../engine/constants';
 import {
   ACTIVE_REAGENT_LIST,
   EXTREME_ALLERGY_CANDIDATES,
@@ -9,7 +17,16 @@ import {
   isExtremeAllergyCandidate,
   rollRandomAllergies,
 } from '../engine/reagents';
-import type { EnvironmentPreset, LiverTypeId, OrganSlot, PatientConfig, WoundSeverity } from '../engine/types';
+import type {
+  ClothingProtectionMode,
+  ClothingZone,
+  ClothingZoneCoverage,
+  EnvironmentPreset,
+  LiverTypeId,
+  OrganSlot,
+  PatientConfig,
+  WoundSeverity,
+} from '../engine/types';
 import { NumericInput } from './NumericInput';
 
 interface PatientPanelProps {
@@ -452,7 +469,7 @@ export function PatientPanel({ patient, onChange }: PatientPanelProps) {
               </div>
               <div>
                 <div className="control-label" style={{ marginBottom: 4 }}>
-                  衣物生物防护
+                  衣物生物防护 (%)
                 </div>
                 <NumericInput
                   className="ui-input mono"
@@ -467,6 +484,131 @@ export function PatientPanel({ patient, onChange }: PatientPanelProps) {
                   onCommit={(v) => setField('touchProtection', v / 100)}
                 />
               </div>
+            </div>
+
+            {/* Clothing & Acid Protection Simulation */}
+            <div
+              role="group"
+              aria-label="穿衣防护模拟设置"
+              style={{ borderTop: '1px solid var(--border)', paddingTop: 7, display: 'flex', flexDirection: 'column', gap: 6 }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                <label className="control-label" htmlFor="patient-clothing-mode">
+                  穿衣与体表酸蚀模拟
+                </label>
+                <select
+                  id="patient-clothing-mode"
+                  className="ui-select"
+                  style={{ width: 'auto', minWidth: 155 }}
+                  value={patient.clothingProtection.mode}
+                  onChange={(e) =>
+                    setField('clothingProtection', {
+                      ...patient.clothingProtection,
+                      mode: e.target.value as ClothingProtectionMode,
+                    })
+                  }
+                >
+                  <option value="simple">简化模拟 (按生物防护率)</option>
+                  <option value="detailed">详细穿衣 (4区遮挡+熔穿)</option>
+                </select>
+              </div>
+              {patient.clothingProtection.mode === 'simple' ? (
+                <div className="dose-sub" style={{ lineHeight: 1.4 }}>
+                  按上方「衣物生物防护」折算体表裸露比例（0%=全裸，100%=挡下体表酸蚀），不追踪单件衣物耐久熔穿。
+                </div>
+              ) : (
+                <>
+                  <div className="quick-chips" role="group" aria-label="穿衣防护预设">
+                    {CLOTHING_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() =>
+                          onChange({
+                            ...patient,
+                            touchProtection: preset.touchProtection,
+                            clothingProtection: {
+                              mode: 'detailed',
+                              zones: { ...preset.zones },
+                              integrity: preset.integrity,
+                            },
+                          })
+                        }
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid-2" style={{ gap: 6 }}>
+                    {CLOTHING_ZONE_META.map(({ zone, label }) => (
+                      <div key={zone}>
+                        <label
+                          className="control-label"
+                          htmlFor={`patient-clothing-zone-${zone}`}
+                          style={{ marginBottom: 3, display: 'block' }}
+                        >
+                          {label}
+                        </label>
+                        <select
+                          id={`patient-clothing-zone-${zone}`}
+                          className="ui-select"
+                          style={{ width: '100%' }}
+                          value={patient.clothingProtection.zones[zone]}
+                          onChange={(e) =>
+                            setField('clothingProtection', {
+                              ...patient.clothingProtection,
+                              zones: {
+                                ...patient.clothingProtection.zones,
+                                [zone as ClothingZone]: e.target.value as ClothingZoneCoverage,
+                              },
+                            })
+                          }
+                        >
+                          <option value="none">裸露无衣</option>
+                          <option value="normal">常规衣物 (可熔穿)</option>
+                          <option value="acidproof">耐酸护具 (UNACIDABLE)</option>
+                        </select>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="slider-row">
+                    <label className="slider-label" htmlFor="patient-clothing-integrity">
+                      衣物耐久
+                    </label>
+                    <input
+                      id="patient-clothing-integrity"
+                      type="range"
+                      min={20}
+                      max={400}
+                      step={10}
+                      value={patient.clothingProtection.integrity}
+                      onChange={(e) =>
+                        setField('clothingProtection', {
+                          ...patient.clothingProtection,
+                          integrity: Number(e.target.value),
+                        })
+                      }
+                    />
+                    <NumericInput
+                      className="num-input-sm"
+                      min={10}
+                      max={1000}
+                      step={10}
+                      integer
+                      fallback={CLOTHING_DEFAULT_INTEGRITY}
+                      ariaLabel="衣物初始耐久"
+                      value={patient.clothingProtection.integrity}
+                      onCommit={(v) =>
+                        setField('clothingProtection', {
+                          ...patient.clothingProtection,
+                          integrity: v,
+                        })
+                      }
+                    />
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="quick-chips" role="group" aria-label="生理与环境状态开关">

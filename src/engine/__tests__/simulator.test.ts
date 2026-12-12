@@ -1170,4 +1170,197 @@ describe('Tianguan13 Pharmacology Simulator', () => {
     );
     expect(heartAttack.events.some((e) => e.title.includes('急性心梗'))).toBe(true);
   });
+
+  it('simulates Sulfuric, Fluorosulfuric, and Nitric Acid across INJECT/INGEST/TOUCH/VAPOR/PATCH routes', () => {
+    // Sulfuric Acid INJECT 10u: immediate 1.5 * min(6, 10) = 9 brute + systemic tox (1 tox/tick)
+    const injAcid = runSimulation(
+      makeBasePatient(),
+      [dose('acid', 10, { method: 'INJECT', purity: 1.0 })],
+      { durationSeconds: 10, rngMode: 'expected', seed: 1 },
+    );
+    expect(injAcid.snapshots[1].brute).toBeCloseTo(9, 1);
+    expect(injAcid.snapshots[1].tox).toBeCloseTo(1, 1);
+    expect(injAcid.snapshots[1].burn).toBeCloseTo(0, 2);
+
+    // Sulfuric Acid INGEST 10u: immediate min(6, 10) = 6 brute + stomach digestion
+    const ingAcid = runSimulation(
+      makeBasePatient(),
+      [dose('acid', 10, { method: 'INGEST', purity: 1.0 })],
+      { durationSeconds: 10, rngMode: 'expected', seed: 1 },
+    );
+    expect(ingAcid.snapshots[1].brute).toBeCloseTo(6, 1);
+
+    // Sulfuric Acid TOUCH 20u (simple mode, 0% bio): acid_act deals brute+burn, does NOT enter blood
+    const splashAcid = runSimulation(
+      makeBasePatient({ touchProtection: 0 }),
+      [dose('acid', 20, { method: 'TOUCH', purity: 1.0 })],
+      { durationSeconds: 6, rngMode: 'expected', seed: 1 },
+    );
+    expect(splashAcid.snapshots[1].brute).toBeGreaterThan(6);
+    expect(splashAcid.snapshots[1].burn).toBeGreaterThan(12);
+    expect(splashAcid.snapshots[1].bloodReagents).toEqual([]);
+
+    // Sulfuric Acid VAPOR 20u: penetrates skin AND triggers acid_act
+    const vaporAcid = runSimulation(
+      makeBasePatient({ touchProtection: 0 }),
+      [dose('acid', 20, { method: 'VAPOR', purity: 1.0 })],
+      { durationSeconds: 6, rngMode: 'expected', seed: 1 },
+    );
+    expect(vaporAcid.snapshots[1].bloodReagents.some((r) => r.id === 'acid')).toBe(true);
+    expect(vaporAcid.snapshots[1].burn).toBeGreaterThan(12);
+
+    // Fluorosulfuric & Nitric Acid cause ongoing internal burn in blood
+    const flu = runSimulation(
+      makeBasePatient(),
+      [dose('fluacid', 15, { method: 'INJECT', purity: 0.75 })],
+      { durationSeconds: 40, rngMode: 'expected', seed: 1 },
+    );
+    expect(flu.snapshots[1].brute).toBeCloseTo(18, 1);
+    expect(flu.snapshots[flu.snapshots.length - 1].burn).toBeGreaterThan(5);
+
+    const nit = runSimulation(
+      makeBasePatient(),
+      [dose('nitracid', 15, { method: 'INJECT', purity: 0.75 })],
+      { durationSeconds: 20, rngMode: 'expected', seed: 1 },
+    );
+    expect(nit.snapshots[1].brute).toBeCloseTo(27, 1);
+    expect(nit.snapshots[nit.snapshots.length - 1].burn).toBeGreaterThan(10);
+  });
+
+  it('simulates simple vs detailed 4-zone clothing protection, acid melt-through, and acidproof immunity', () => {
+    // Simple mode 100% touchProtection blocks splash acid completely
+    const simpleBlocked = runSimulation(
+      makeBasePatient({ touchProtection: 1 }),
+      [dose('fluacid', 20, { method: 'TOUCH', purity: 1.0 })],
+      { durationSeconds: 6, rngMode: 'expected', seed: 1 },
+    );
+    expect(simpleBlocked.snapshots[1].brute).toBe(0);
+    expect(simpleBlocked.snapshots[1].burn).toBe(0);
+
+    // Detailed mode: crew preset (head exposed, chest/arms/legs normal clothing integrity=40)
+    // Heavy fluacid (acidpwr=42) melts normal clothing quickly, exposing bodyparts to subsequent splash!
+    const detailedMelt = runSimulation(
+      makeBasePatient({
+        clothingProtection: {
+          mode: 'detailed',
+          zones: { head: 'none', chest: 'normal', arms: 'normal', legs: 'normal' },
+          integrity: 40,
+        },
+      }),
+      [
+        dose('fluacid', 30, { method: 'TOUCH', startTime: 0, purity: 1.0 }),
+        dose('fluacid', 30, { method: 'TOUCH', startTime: 20, purity: 1.0 }),
+      ],
+      { durationSeconds: 30, rngMode: 'expected', seed: 1 },
+    );
+    expect(detailedMelt.snapshots[1].clothingZones.head.coverage).toBe('none');
+    expect(detailedMelt.snapshots[1].clothingZones.chest.integrity).toBeLessThan(40);
+    expect(detailedMelt.events.some((e) => e.title.includes('衣物被酸熔穿'))).toBe(true);
+    const afterMelt = detailedMelt.snapshots[detailedMelt.snapshots.length - 1];
+    expect(afterMelt.clothingZones.chest.melted).toBe(true);
+    expect(afterMelt.burn).toBeGreaterThan(25);
+
+    // Detailed mode: all acidproof (UNACIDABLE) takes 0 splash damage and never melts
+    const acidproof = runSimulation(
+      makeBasePatient({
+        touchProtection: 1,
+        clothingProtection: {
+          mode: 'detailed',
+          zones: { head: 'acidproof', chest: 'acidproof', arms: 'acidproof', legs: 'acidproof' },
+          integrity: 200,
+        },
+      }),
+      [dose('fluacid', 50, { method: 'TOUCH', purity: 1.0 })],
+      { durationSeconds: 10, rngMode: 'expected', seed: 1 },
+    );
+    expect(acidproof.snapshots[acidproof.snapshots.length - 1].brute).toBe(0);
+    expect(acidproof.snapshots[acidproof.snapshots.length - 1].burn).toBe(0);
+    expect(acidproof.snapshots[acidproof.snapshots.length - 1].clothingZones.chest.melted).toBe(false);
+  });
+
+  it('simulates newly added toxins and pyrotechnic reagents (Amanitin, Delayed, Tetrodotoxin, Bungotoxin, Heparin, CLF3, Berserker, and toxin impurities)', () => {
+    // Amanitin: 0 tox during metabolism, massive delayed burst on clearance
+    const aman = runSimulation(
+      makeBasePatient({ liverType: 'none' }),
+      [dose('amanitin', 4, { purity: 1.0 })],
+      { durationSeconds: 10, rngMode: 'expected', seed: 1 },
+    );
+    // Note: liverless stops non-selfConsuming; use organic liver with 4u (>3u tolerance): lasts 20 ticks (40s)
+    expect(aman.snapshots[1].tox).toBeGreaterThan(0); // liverless penalty
+    const amanOrg = runSimulation(
+      makeBasePatient(),
+      [dose('amanitin', 5, { purity: 1.0 })],
+      { durationSeconds: 60, rngMode: 'expected', seed: 1 },
+    );
+    expect(amanOrg.snapshots[2].tox).toBe(0);
+    expect(amanOrg.snapshots[amanOrg.snapshots.length - 1].tox).toBeGreaterThan(40);
+    expect(amanOrg.events.some((e) => e.title.includes('鹅膏蕈氨酸延迟毒素爆发'))).toBe(true);
+
+    // Delayed microcapsules: 0 tox for first 31 ticks (62s), activates at tick 32 (64s)
+    const del = runSimulation(
+      makeBasePatient(),
+      [dose('delayed', 5, { purity: 1.0 })],
+      { durationSeconds: 90, rngMode: 'expected', seed: 1 },
+    );
+    expect(del.snapshots[31].tox).toBe(0);
+    expect(del.snapshots[35].tox).toBeGreaterThan(15);
+
+    // Bungotoxin: silent heart damage leading to cardiac arrest (~3 heart dmg/tick, needs >34 ticks above 3u tolerance)
+    const bungo = runSimulation(
+      makeBasePatient(),
+      [dose('bungotoxin', 12, { purity: 1.0 })],
+      { durationSeconds: 80, rngMode: 'expected', seed: 1 },
+    );
+    expect(bungo.snapshots[bungo.snapshots.length - 1].organs.heart.failing).toBe(true);
+    expect(bungo.summary.triggeredHeartAttack).toBe(true);
+
+    // Heparin: purges coagulant & grants TRAIT_BLOOD_FOUNTAIN
+    const hep = runSimulation(
+      makeBasePatient({ bleedFlow: 2 }),
+      [dose('heparin', 10, { purity: 1.0 }), dose('coagulant', 5, { purity: 1.0 })],
+      { durationSeconds: 10, rngMode: 'expected', seed: 1 },
+    );
+    expect(hep.snapshots[1].traits).toContain('TRAIT_BLOOD_FOUNTAIN');
+    expect(hep.snapshots[3].bloodReagents.find((r) => r.id === 'coagulant')).toBeUndefined();
+
+    // CLF3: contact ignition + burn
+    const clf3 = runSimulation(
+      makeBasePatient(),
+      [dose('clf3', 10, { method: 'TOUCH', purity: 1.0 })],
+      { durationSeconds: 12, rngMode: 'expected', seed: 1 },
+    );
+    expect(clf3.snapshots[1].onFire).toBe(true);
+    expect(clf3.snapshots[clf3.snapshots.length - 1].burn).toBeGreaterThan(1);
+
+    // Berserker: cancels stamcrit by setting stamina to 90 and consuming itself
+    const berk = runSimulation(
+      makeBasePatient({ stamina: 99 }),
+      [
+        dose('berserker', 5, { purity: 1.0 }),
+        dose('staminatoxin', 10, { purity: 1.0 }),
+        dose('bonehurtingjuice', 10, { purity: 1.0 }),
+      ],
+      { durationSeconds: 10, rngMode: 'expected', seed: 1 },
+    );
+    expect(berk.events.some((e) => e.title.includes('狂战士毒素抵消耐力倒地'))).toBe(true);
+
+    // Formaldehyde low purity (<25%) -> Methanol eye damage
+    const meth = runSimulation(
+      makeBasePatient(),
+      [dose('formaldehyde', 10, { purity: 0.2 })],
+      { durationSeconds: 20, rngMode: 'expected', seed: 1 },
+    );
+    expect(meth.summary.triggeredInverses).toContain('甲醛 → 甲醇');
+    expect(meth.snapshots[meth.snapshots.length - 1].organs.eyes.damage).toBeGreaterThan(0);
+
+    // Tetrodotoxin: escalates into brain/lung damage and breath blocking
+    const ttx = runSimulation(
+      makeBasePatient(),
+      [dose('tetrodotoxin', 10, { purity: 1.0 })],
+      { durationSeconds: 70, rngMode: 'expected', seed: 1 },
+    );
+    expect(ttx.snapshots[ttx.snapshots.length - 1].organs.brain.damage).toBeGreaterThan(5);
+    expect(ttx.snapshots[ttx.snapshots.length - 1].organs.lungs.damage).toBeGreaterThan(5);
+    expect(ttx.events.some((e) => e.title.includes('河豚毒素阻断呼吸'))).toBe(true);
+  });
 });

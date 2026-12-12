@@ -37,7 +37,16 @@ export interface BannerNotice {
 }
 
 function clonePatient(p: PatientConfig): PatientConfig {
-  return { ...p, organs: { ...p.organs }, allergies: [...(p.allergies ?? [])] };
+  return {
+    ...p,
+    organs: { ...p.organs },
+    allergies: [...(p.allergies ?? [])],
+    clothingProtection: {
+      mode: p.clothingProtection.mode,
+      zones: { ...p.clothingProtection.zones },
+      integrity: p.clothingProtection.integrity,
+    },
+  };
 }
 
 function cloneDoses(doses: DoseEvent[]): DoseEvent[] {

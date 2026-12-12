@@ -201,4 +201,30 @@ describe('getScenarioHistoryUrl', () => {
     expect(decoded?.doses).toHaveLength(1);
     expect(decoded?.doses[0].reagentId).toBe('libital');
   });
+
+  it('round-trips detailed clothingProtection config in #s= hash while preserving simple default', () => {
+    const scenario: SimScenario = {
+      patient: makeBasePatient({
+        touchProtection: 0.25,
+        clothingProtection: {
+          mode: 'detailed',
+          zones: { head: 'none', chest: 'acidproof', arms: 'normal', legs: 'normal' },
+          integrity: 150,
+        },
+      }),
+      doses: [createDefaultDose(REAGENTS.acid)],
+      durationSeconds: 0,
+      rngMode: 'expected',
+      seed: 42,
+    };
+    const url = getScenarioHistoryUrl(scenario, { pathname: '/', search: '' });
+    const { scenario: decoded, error } = tryReadScenarioFromHash(url.slice(1));
+    expect(error).toBeNull();
+    expect(decoded?.patient.clothingProtection).toEqual({
+      mode: 'detailed',
+      zones: { head: 'none', chest: 'acidproof', arms: 'normal', legs: 'normal' },
+      integrity: 150,
+    });
+    expect(decoded?.doses[0].reagentId).toBe('acid');
+  });
 });

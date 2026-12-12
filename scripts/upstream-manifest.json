@@ -25,8 +25,11 @@
     "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
     "code/modules/reagents/chemistry/reagents/food_reagents.dm",
     "code/modules/reagents/chemistry/reagents/other_reagents.dm",
+    "code/modules/reagents/chemistry/reagents/pyrotechnic_reagents.dm",
     "code/modules/reagents/chemistry/reagents/drinks/alcohol_reagents.dm",
+    "code/modules/antagonists/changeling/powers/_biodegrade_bioacid.dm",
     "modular_skyrat/master_files/code/modules/reagents/chemistry/reagents.dm",
+    "modular_skyrat/modules/customization/modules/reagents/chemistry/reagents/toxin_reagents.dm",
     "modular_skyrat/modules/modular_reagents/code/reagents/medicine.dm",
     "modular_skyrat/master_files/code/modules/reagents/medicine_reagents/medicine_reagents.dm",
     "modular_skyrat/modules/deforest_medical_items/code/chemicals/twitch.dm",
@@ -36,6 +39,7 @@
     "modular_skyrat/modules/morenarcotics/code/pcp.dm",
     "modular_skyrat/modules/morenarcotics/code/quaalude.dm",
     "modular_skyrat/modules/morenarcotics/code/thc.dm",
+    "modular_zubbers/code/game/objects/items/grenades/plastic.dm",
     "modular_zzplurt/code/modules/reagents/chemistry/reagents/drug_reagents.dm"
   ],
   "discoveryPrefixes": [
@@ -59,6 +63,24 @@
     "/datum/reagent/medicine/synaptizine/synaptizinevirusfood"
   ],
   "reagents": {
+    "acetone_oxide": {
+      "typePath": "/datum/reagent/acetone_oxide",
+      "file": "code/modules/reagents/chemistry/reagents/other_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "expose_mob": "sha256:1b047d0fc51f"
+      }
+    },
+    "acid": {
+      "typePath": "/datum/reagent/toxin/acid",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [
+        "modular_skyrat/modules/customization/modules/reagents/chemistry/reagents/toxin_reagents.dm"
+      ],
+      "procHashes": {
+        "expose_mob": "sha256:e0e7bcf7f84d"
+      }
+    },
     "adminordrazine": {
       "typePath": "/datum/reagent/medicine/adminordrazine",
       "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
@@ -94,6 +116,15 @@
       },
       "intentionalDiffs": {
         "zhName": "为与同译“沙丁胺醇”的 salbutamol 区分，本地展示名附加“（吸入型）”"
+      }
+    },
+    "amanitin": {
+      "typePath": "/datum/reagent/toxin/amanitin",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:4cdfe863462a",
+        "on_mob_delete": "sha256:40727993693d"
       }
     },
     "amatoxin": {
@@ -153,6 +184,12 @@
         "overdose_process": "sha256:29ec63731b40"
       }
     },
+    "bad_food": {
+      "typePath": "/datum/reagent/toxin/bad_food",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
     "bamethan": {
       "typePath": "/datum/reagent/inverse/salbutamol",
       "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
@@ -182,6 +219,28 @@
       "overrideFiles": [],
       "procHashes": {}
     },
+    "berserker": {
+      "typePath": "/datum/reagent/toxin/berserker",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:fae2e059dd82",
+        "on_mob_metabolize": "sha256:de7ab6240e7d",
+        "on_mob_end_metabolize": "sha256:52494cf49fc7"
+      }
+    },
+    "bio_acid": {
+      "typePath": "/datum/reagent/toxin/acid/bio_acid",
+      "file": "code/modules/antagonists/changeling/powers/_biodegrade_bioacid.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:ccb5426278d2",
+        "expose_mob": "sha256:67d64c4dbb04"
+      },
+      "intentionalDiffs": {
+        "defaultPurity": "上游源码误将 creation_purity 写为 100（实为百分数笔误），本地按 [0, 1] 纯度契约归一为 1"
+      }
+    },
     "blacktar": {
       "typePath": "/datum/reagent/drug/opium/blacktar",
       "file": "modular_skyrat/modules/morenarcotics/code/opium.dm",
@@ -207,6 +266,32 @@
         "on_mob_end_metabolize": "sha256:e169874df363"
       }
     },
+    "bonehurtingjuice": {
+      "typePath": "/datum/reagent/toxin/bonehurtingjuice",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:4cfb900cd4b4",
+        "overdose_process": "sha256:a125a1ab9041",
+        "on_mob_add": "sha256:7f73e0b814e6"
+      }
+    },
+    "bungotoxin": {
+      "typePath": "/datum/reagent/toxin/bungotoxin",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:367aa6b25a35"
+      }
+    },
+    "c4_b_gone": {
+      "typePath": "/datum/reagent/toxin/acid/c4_b_gone",
+      "file": "modular_zubbers/code/game/objects/items/grenades/plastic.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "expose_mob": "sha256:9ff649583317"
+      }
+    },
     "calomel": {
       "typePath": "/datum/reagent/medicine/calomel",
       "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
@@ -227,6 +312,23 @@
       "intentionalDiffs": {
         "overdoseThreshold": "上游 overdose_threshold = INFINITY，本地以 0 表示无过量阈值",
         "overdose_threshold": "上游 overdose_threshold = INFINITY，本地以 0 表示无过量阈值"
+      }
+    },
+    "carnivorousblood": {
+      "typePath": "/datum/reagent/toxin/carnivorousblood",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:991e26ca0f59",
+        "expose_mob": "sha256:9321d559d243"
+      }
+    },
+    "carpotoxin": {
+      "typePath": "/datum/reagent/toxin/carpotoxin",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_add": "sha256:ffc607326c21"
       }
     },
     "changelingadrenaline": {
@@ -266,6 +368,15 @@
         "on_mob_life": "sha256:827e21b762e7"
       }
     },
+    "clf3": {
+      "typePath": "/datum/reagent/clf3",
+      "file": "code/modules/reagents/chemistry/reagents/pyrotechnic_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:84e9f4edc01f",
+        "expose_mob": "sha256:68ba73ee10f0"
+      }
+    },
     "coagulant": {
       "typePath": "/datum/reagent/medicine/coagulant",
       "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
@@ -287,6 +398,20 @@
         "overdose_process": "sha256:6c8d1e5e645a",
         "on_mob_metabolize": "sha256:d96b78540e62",
         "on_mob_end_metabolize": "sha256:1c1d97b4a333"
+      }
+    },
+    "coffeepowder": {
+      "typePath": "/datum/reagent/toxin/coffeepowder",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
+    "coniine": {
+      "typePath": "/datum/reagent/toxin/coniine",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:e50bfc2ec40f"
       }
     },
     "convermol": {
@@ -341,6 +466,30 @@
       "overrideFiles": [],
       "procHashes": {
         "on_mob_life": "sha256:59edf4290267"
+      }
+    },
+    "curare": {
+      "typePath": "/datum/reagent/toxin/curare",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:57de12b83752"
+      }
+    },
+    "cyanide": {
+      "typePath": "/datum/reagent/toxin/cyanide",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:c7cc71b49870"
+      }
+    },
+    "delayed": {
+      "typePath": "/datum/reagent/toxin/delayed",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:db71b6fb2dbf"
       }
     },
     "demoneye": {
@@ -425,12 +574,36 @@
         "expose_mob": "sha256:6102fde5bda1"
       }
     },
+    "fakebeer": {
+      "typePath": "/datum/reagent/toxin/fakebeer",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:23d2bced8faa"
+      }
+    },
     "fentanyl": {
       "typePath": "/datum/reagent/toxin/fentanyl",
       "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
       "overrideFiles": [],
       "procHashes": {
         "on_mob_life": "sha256:b4a838956ac0"
+      }
+    },
+    "fluacid": {
+      "typePath": "/datum/reagent/toxin/acid/fluacid",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:59ffdecac73f"
+      }
+    },
+    "formaldehyde": {
+      "typePath": "/datum/reagent/toxin/formaldehyde",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:fb414587f269"
       }
     },
     "freebase_cocaine": {
@@ -443,6 +616,37 @@
         "overdose_process": "sha256:553378be227b",
         "on_mob_metabolize": "sha256:a3a275faadae",
         "on_mob_end_metabolize": "sha256:61229da6ffbd"
+      }
+    },
+    "fuel": {
+      "typePath": "/datum/reagent/fuel",
+      "file": "code/modules/reagents/chemistry/reagents/other_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:1b82489c7e7c",
+        "expose_mob": "sha256:06d1df3c494f"
+      }
+    },
+    "gatfruit": {
+      "typePath": "/datum/reagent/toxin/gatfruit",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
+    "ghoulpowder": {
+      "typePath": "/datum/reagent/toxin/ghoulpowder",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:f6e3da1f5ad5"
+      }
+    },
+    "gibbium": {
+      "typePath": "/datum/reagent/toxin/gibbium",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:afd794566a52"
       }
     },
     "godblood": {
@@ -510,6 +714,14 @@
         "on_mob_delete": "sha256:6a6e60dc947a"
       }
     },
+    "heparin": {
+      "typePath": "/datum/reagent/toxin/heparin",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:48d839537cfc"
+      }
+    },
     "hercuri": {
       "typePath": "/datum/reagent/medicine/c2/hercuri",
       "file": "code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm",
@@ -562,6 +774,30 @@
         "expose_mob": "sha256:6fc15441bb4e"
       }
     },
+    "hot_ice": {
+      "typePath": "/datum/reagent/toxin/hot_ice",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:08db97d5cd12",
+        "on_mob_metabolize": "sha256:94dee8c67c64",
+        "on_mob_end_metabolize": "sha256:abf5001a7268"
+      }
+    },
+    "hunterspider": {
+      "typePath": "/datum/reagent/toxin/hunterspider",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
+    "hydrogen_peroxide": {
+      "typePath": "/datum/reagent/hydrogen_peroxide",
+      "file": "code/modules/reagents/chemistry/reagents/other_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "expose_mob": "sha256:84448ef16b17"
+      }
+    },
     "hyoscyamine": {
       "typePath": "/datum/reagent/inverse/atropine",
       "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
@@ -597,6 +833,20 @@
         "on_mob_life": "sha256:92be2e0ef81d"
       }
     },
+    "industrial_waste": {
+      "typePath": "/datum/reagent/toxin/acid/industrial_waste",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
+    "initropidril": {
+      "typePath": "/datum/reagent/toxin/initropidril",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:b7a84bce119f"
+      }
+    },
     "inreziniver": {
       "typePath": "/datum/reagent/inverse/rezadone",
       "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
@@ -612,6 +862,22 @@
       "overrideFiles": [],
       "procHashes": {
         "on_mob_life": "sha256:748613db03a7"
+      }
+    },
+    "ipecacide": {
+      "typePath": "/datum/reagent/impurity/ipecacide",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_add": "sha256:d2b6706a8775"
+      }
+    },
+    "itching_powder": {
+      "typePath": "/datum/reagent/toxin/itching_powder",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:8a259ec908ae"
       }
     },
     "krokodil": {
@@ -634,6 +900,14 @@
         "expose_mob": "sha256:0468ae2bb13a",
         "on_mob_metabolize": "sha256:7e5d184ed779",
         "on_mob_end_metabolize": "sha256:d8d4bed5fe00"
+      }
+    },
+    "leadacetate": {
+      "typePath": "/datum/reagent/toxin/leadacetate",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:b7acbdd43acf"
       }
     },
     "lentslurri": {
@@ -707,6 +981,14 @@
         "on_mob_life": "sha256:445aa879bbb2"
       }
     },
+    "lipolicide": {
+      "typePath": "/datum/reagent/toxin/lipolicide",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:13e706a9fa58"
+      }
+    },
     "maint_powder": {
       "typePath": "/datum/reagent/drug/maint/powder",
       "file": "code/modules/reagents/chemistry/reagents/drug_reagents.dm",
@@ -765,17 +1047,33 @@
         "on_mob_end_metabolize": "sha256:84d4c3e36303"
       }
     },
+    "methanol": {
+      "typePath": "/datum/reagent/impurity/methanol",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:725a00d5aa9f"
+      }
+    },
+    "mimesbane": {
+      "typePath": "/datum/reagent/toxin/mimesbane",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
     "mindbreaker": {
       "typePath": "/datum/reagent/toxin/mindbreaker",
       "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
       "overrideFiles": [],
       "procHashes": {
         "on_mob_life": "sha256:10e41f54a6d9"
-      },
-      "intentionalDiffs": {
-        "inverseChemId": "上游逆产物 /datum/reagent/impurity/rosenol（致幻杂质）暂未纳入当前医疗模拟范围",
-        "inverseChemVal": "同 inverseChemId：暂未纳入 rosenol 逆转化模拟"
       }
+    },
+    "mindbreaker_fish": {
+      "typePath": "/datum/reagent/toxin/mindbreaker/fish",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
     },
     "mine_salve": {
       "typePath": "/datum/reagent/medicine/mine_salve",
@@ -844,6 +1142,12 @@
         "on_mob_end_metabolize": "sha256:02c745ff918f"
       }
     },
+    "mushroom_powder": {
+      "typePath": "/datum/reagent/toxin/mushroom_powder",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
     "mushroomhallucinogen": {
       "typePath": "/datum/reagent/drug/mushroomhallucinogen",
       "file": "code/modules/reagents/chemistry/reagents/drug_reagents.dm",
@@ -877,12 +1181,38 @@
         "on_mob_metabolize": "sha256:627abbf0c440"
       }
     },
+    "mutagen": {
+      "typePath": "/datum/reagent/toxin/mutagen",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:9b2c99d5896f",
+        "expose_mob": "sha256:c31ad50902e6"
+      }
+    },
+    "mutetoxin": {
+      "typePath": "/datum/reagent/toxin/mutetoxin",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:30d65a45bdf1"
+      }
+    },
     "naloxone": {
       "typePath": "/datum/reagent/medicine/naloxone",
       "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
       "overrideFiles": [],
       "procHashes": {
         "on_mob_life": "sha256:1b40ede69649"
+      }
+    },
+    "napalm": {
+      "typePath": "/datum/reagent/napalm",
+      "file": "code/modules/reagents/chemistry/reagents/pyrotechnic_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:a56676061422",
+        "expose_mob": "sha256:2f7605a302f1"
       }
     },
     "neruwhine": {
@@ -914,6 +1244,14 @@
       "procHashes": {
         "on_mob_life": "sha256:cdadf56eab3b",
         "overdose_process": "sha256:ee2be43e6204"
+      }
+    },
+    "nitracid": {
+      "typePath": "/datum/reagent/toxin/acid/nitracid",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:8175af902a60"
       }
     },
     "nitrous_oxide": {
@@ -1015,6 +1353,14 @@
         "metabolizationRate": "历史基线保留 0.1（上游继承 /inverse 为 0.2），待后续专项同步确认"
       }
     },
+    "pancuronium": {
+      "typePath": "/datum/reagent/toxin/pancuronium",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:60d5e8e1a00e"
+      }
+    },
     "pcp": {
       "typePath": "/datum/reagent/drug/pcp",
       "file": "modular_skyrat/modules/morenarcotics/code/pcp.dm",
@@ -1078,6 +1424,59 @@
         "on_mob_life": "sha256:38220202211c",
         "overdose_process": "sha256:17ec63d5185f",
         "expose_mob": "sha256:ecaf763b9686"
+      }
+    },
+    "pestkiller": {
+      "typePath": "/datum/reagent/toxin/pestkiller",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:9fd6adbef5e0"
+      }
+    },
+    "pestkiller_organic": {
+      "typePath": "/datum/reagent/toxin/pestkiller/organic",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
+    "phlogiston": {
+      "typePath": "/datum/reagent/phlogiston",
+      "file": "code/modules/reagents/chemistry/reagents/pyrotechnic_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:db926264063d",
+        "expose_mob": "sha256:9b11522ab729"
+      }
+    },
+    "plantbgone": {
+      "typePath": "/datum/reagent/toxin/plantbgone",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "expose_mob": "sha256:8039d270c035"
+      }
+    },
+    "plasma": {
+      "typePath": "/datum/reagent/toxin/plasma",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [
+        "modular_skyrat/modules/customization/modules/reagents/chemistry/reagents/toxin_reagents.dm"
+      ],
+      "procHashes": {
+        "on_mob_life": "sha256:fe77f2c57035",
+        "expose_mob": "sha256:a7f33cce9ff7",
+        "on_mob_metabolize": "sha256:d8f662a4ce2e",
+        "on_mob_end_metabolize": "sha256:6273e3ac04b8"
+      }
+    },
+    "polonium": {
+      "typePath": "/datum/reagent/toxin/polonium",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:ff9f420320d9",
+        "expose_mob": "sha256:88c7224012c7"
       }
     },
     "polypyr": {
@@ -1195,6 +1594,23 @@
         "expose_mob": "sha256:890d1e3eb49a"
       }
     },
+    "rosenol": {
+      "typePath": "/datum/reagent/impurity/rosenol",
+      "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:1452861f1bd0"
+      }
+    },
+    "rotatium": {
+      "typePath": "/datum/reagent/toxin/rotatium",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:4e5007438fd8",
+        "on_mob_end_metabolize": "sha256:8b07d6811794"
+      }
+    },
     "sadness": {
       "typePath": "/datum/reagent/inverse/happiness",
       "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
@@ -1287,6 +1703,22 @@
         "on_mob_life": "sha256:b20693effb76"
       }
     },
+    "slimejelly": {
+      "typePath": "/datum/reagent/toxin/slimejelly",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:5231910220cd"
+      }
+    },
+    "sodium_thiopental": {
+      "typePath": "/datum/reagent/toxin/sodium_thiopental",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:de2cf3fbd458"
+      }
+    },
     "space_drugs": {
       "typePath": "/datum/reagent/drug/space_drugs",
       "file": "code/modules/reagents/chemistry/reagents/drug_reagents.dm",
@@ -1302,6 +1734,48 @@
       "file": "code/modules/reagents/chemistry/reagents/medicine_reagents.dm",
       "overrideFiles": [],
       "procHashes": {}
+    },
+    "spewium": {
+      "typePath": "/datum/reagent/toxin/spewium",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:0a1411d857b8",
+        "overdose_process": "sha256:6046cf9dba76"
+      }
+    },
+    "spider_serum": {
+      "typePath": "/datum/reagent/toxin/spider_serum",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:83e0036163b4"
+      }
+    },
+    "spore": {
+      "typePath": "/datum/reagent/toxin/spore",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:51168f8743ac",
+        "expose_mob": "sha256:75217810fa7b"
+      }
+    },
+    "spore_burning": {
+      "typePath": "/datum/reagent/toxin/spore_burning",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:0d71392c201c"
+      }
+    },
+    "staminatoxin": {
+      "typePath": "/datum/reagent/toxin/staminatoxin",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:13b0a5937beb"
+      }
     },
     "stimulants": {
       "typePath": "/datum/reagent/medicine/stimulants",
@@ -1334,6 +1808,14 @@
       },
       "intentionalDiffs": {
         "zhName": "上游 datum.json 试剂译名为“糖”（tgui.json 的“糖类”系食物过敏分类标签）"
+      }
+    },
+    "sulfonal": {
+      "typePath": "/datum/reagent/toxin/sulfonal",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:c3b0fe6c2e11"
       }
     },
     "super_melatonin": {
@@ -1401,12 +1883,29 @@
         "expose_mob": "sha256:f4091b8e0030"
       }
     },
+    "teapowder": {
+      "typePath": "/datum/reagent/toxin/teapowder",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
+    },
     "technetium": {
       "typePath": "/datum/reagent/inverse/technetium",
       "file": "code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm",
       "overrideFiles": [],
       "procHashes": {
         "on_mob_life": "sha256:be64eec1c5ba"
+      }
+    },
+    "tetrodotoxin": {
+      "typePath": "/datum/reagent/toxin/tetrodotoxin",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:5740c57b6fea",
+        "on_mob_add": "sha256:e80d0f8705a3",
+        "on_mob_metabolize": "sha256:ca4a2b70c321",
+        "on_mob_end_metabolize": "sha256:601e8a3007cd"
       }
     },
     "thc": {
@@ -1424,6 +1923,14 @@
       "file": "modular_skyrat/modules/morenarcotics/code/thc.dm",
       "overrideFiles": [],
       "procHashes": {}
+    },
+    "thermite": {
+      "typePath": "/datum/reagent/thermite",
+      "file": "code/modules/reagents/chemistry/reagents/pyrotechnic_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:6f8aff50fd57"
+      }
     },
     "tinacusiate": {
       "typePath": "/datum/reagent/impurity/inacusiate",
@@ -1471,6 +1978,23 @@
         "on_mob_end_metabolize": "sha256:e59a0cba25bb"
       }
     },
+    "venom": {
+      "typePath": "/datum/reagent/toxin/venom",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:cdb7588ab342",
+        "on_mob_end_metabolize": "sha256:ce7e7d72661c"
+      }
+    },
+    "viperspider": {
+      "typePath": "/datum/reagent/toxin/viperspider",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {
+        "on_mob_life": "sha256:3e04cf6d4b08"
+      }
+    },
     "water": {
       "typePath": "/datum/reagent/water",
       "file": "code/modules/reagents/chemistry/reagents/other_reagents.dm",
@@ -1482,6 +2006,12 @@
       "intentionalDiffs": {
         "penetratesSkin": "本地仅模拟水体表泼洒灭火/降温效果，设为 NONE 避免蒸气进入血药浓度曲线"
       }
+    },
+    "weedkiller": {
+      "typePath": "/datum/reagent/toxin/plantbgone/weedkiller",
+      "file": "code/modules/reagents/chemistry/reagents/toxin_reagents.dm",
+      "overrideFiles": [],
+      "procHashes": {}
     },
     "zombiepowder": {
       "typePath": "/datum/reagent/toxin/zombiepowder",

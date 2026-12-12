@@ -1,6 +1,7 @@
 import {
   BODYTEMP_HEAT_DAMAGE_LIMIT,
   BODYTEMP_NORMAL,
+  MAX_STAMINA,
   REAGENTS_METABOLISM,
   REAGENT_STANDARD_PURITY,
   REM,
@@ -12,7 +13,7 @@ import {
   metabolizeFreeConstant,
   roundStep,
 } from './constants';
-import type { OrganSlot, ReagentDef, ReagentInstance } from './types';
+import type { OrganSlot, ReagentDef, ReagentInstance, SimContext } from './types';
 
 function normP(inst: ReagentInstance, def: ReagentDef): number {
   const base = def.defaultPurity || 1;
@@ -129,6 +130,27 @@ function makeCoagulant(opts: {
   };
 }
 
+function applyBaseToxinLife(
+  ctx: SimContext,
+  inst: ReagentInstance,
+  def: ReagentDef,
+  ratio: number,
+  dt: number,
+  toxpwrOverride?: number,
+): void {
+  const tp = toxpwrOverride ?? def.toxpwr ?? 0;
+  const reqHealth = def.healthRequired ?? -100;
+  if (tp > 0 && ctx.state.health > reqHealth) {
+    const dmg =
+      metabolizeFreeConstant(0.5, inst.metabolizationRate) *
+      tp *
+      normP(inst, def) *
+      ratio *
+      dt;
+    ctx.state.tox += dmg;
+  }
+}
+
 function makeSimpleToxin(opts: {
   id: string;
   enName: string;
@@ -139,6 +161,11 @@ function makeSimpleToxin(opts: {
   toxpwr: number;
   rateMult?: number;
   defaultPurity?: number;
+  silentToxin?: boolean;
+  liverDamageMultiplier?: number;
+  healthRequired?: number;
+  metabolizedTraits?: string[];
+  targets?: string[];
   summaryZh: string;
   mechanicsNoteZh: string;
 }): ReagentDef {
@@ -149,7 +176,7 @@ function makeSimpleToxin(opts: {
     zhName: opts.zhName,
     aliases: opts.aliases,
     category: 'toxin',
-    targets: ['毒素'],
+    targets: opts.targets ?? ['毒素'],
     color: opts.color,
     ph: opts.ph,
     metabolizationRate: rate,
@@ -159,22 +186,91 @@ function makeSimpleToxin(opts: {
     isMedicine: false,
     isToxin: true,
     toxpwr: opts.toxpwr,
-    liverDamageMultiplier: 1,
+    silentToxin: opts.silentToxin,
+    liverDamageMultiplier: opts.liverDamageMultiplier ?? 1,
     liverToleranceMultiplier: 1,
+    healthRequired: opts.healthRequired,
+    metabolizedTraits: opts.metabolizedTraits,
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: opts.summaryZh,
     mechanicsNoteZh: `${opts.mechanicsNoteZh}${!opts.mechanicsNoteZh || /[。！？!?]$/.test(opts.mechanicsNoteZh.trim()) ? '' : '；'}纯度影响：毒素伤害按纯度线性缩放。`,
-    onMobLife: (ctx, inst, ratio, dt) => {
-      if (opts.toxpwr && ctx.state.health > -100) {
-        const dmg =
-          metabolizeFreeConstant(0.5, inst.metabolizationRate) *
-          opts.toxpwr *
-          (inst.creationPurity / (opts.defaultPurity ?? 1)) *
-          ratio *
-          dt;
-        ctx.state.tox += dmg;
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+    },
+  };
+}
+
+function makeAcidToxin(opts: {
+  id: string;
+  enName: string;
+  zhName: string;
+  aliases?: string[];
+  color: string;
+  ph: number;
+  toxpwr: number;
+  acidpwr: number;
+  defaultPurity?: number;
+  penetratesSkin?: ReagentDef['penetratesSkin'];
+  targets?: string[];
+  summaryZh: string;
+  mechanicsNoteZh: string;
+  extraExposeMob?: (
+    this: ReagentDef,
+    ctx: SimContext,
+    method: Parameters<NonNullable<ReagentDef['exposeMob']>>[1],
+    volume: number,
+    purity: number,
+    temp: number,
+    touchProtection: number,
+  ) => void;
+  extraOnMobLife?: (
+    this: ReagentDef,
+    ctx: SimContext,
+    inst: ReagentInstance,
+    ratio: number,
+    dt: number,
+  ) => void;
+}): ReagentDef {
+  return {
+    id: opts.id,
+    enName: opts.enName,
+    zhName: opts.zhName,
+    aliases: opts.aliases,
+    category: 'toxin',
+    targets: opts.targets ?? ['钝伤', '烧伤', '毒素'],
+    color: opts.color,
+    ph: opts.ph,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: opts.defaultPurity ?? 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: opts.toxpwr,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    selfConsuming: true,
+    reverseMetabolism: false,
+    penetratesSkin: opts.penetratesSkin ?? 'VAPOR',
+    summaryZh: opts.summaryZh,
+    mechanicsNoteZh: opts.mechanicsNoteZh,
+    exposeMob(ctx, method, volume, purity, temp, touchProtection) {
+      opts.extraExposeMob?.call(this, ctx, method, volume, purity, temp, touchProtection);
+      const rv = roundStep(volume, 0.1);
+      if (method === 'INGEST') {
+        ctx.state.brute += Math.min(6 * opts.toxpwr, rv * opts.toxpwr);
+        return;
       }
+      if (method === 'INJECT' || method === 'IV_DRIP') {
+        ctx.state.brute += 1.5 * Math.min(6 * opts.toxpwr, rv * opts.toxpwr);
+        return;
+      }
+      ctx.applyAcidAct(opts.acidpwr, rv, opts.zhName);
+    },
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+      opts.extraOnMobLife?.call(this, ctx, inst, ratio, dt);
     },
   };
 }
@@ -3474,7 +3570,8 @@ const ALL_REAGENTS: ReagentDef[] = [
     metabolizationRate: REAGENTS_METABOLISM,
     defaultPurity: REAGENT_STANDARD_PURITY,
     overdoseThreshold: 0,
-    inverseChemVal: 0,
+    inverseChemVal: 0.25,
+    inverseChemId: 'rosenol',
     isMedicine: false,
     isToxin: true,
     toxpwr: 0,
@@ -3482,8 +3579,9 @@ const ALL_REAGENTS: ReagentDef[] = [
     liverToleranceMultiplier: 1,
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
-    summaryZh: '致幻毒素，可用突触嗪或双苯突触嗪加速清除（受肝脏毒素耐受过滤与氨化汞清除）。',
-    mechanicsNoteZh: '',
+    metabolizedTraits: ['TRAIT_RDS_SUPPRESSED'],
+    summaryZh: '致幻毒素，可用突触嗪或双苯突触嗪加速清除（受肝脏毒素耐受过滤与氨化汞清除）；低纯度(<25%)转为罗森诺尔。',
+    mechanicsNoteZh: '纯度 <25% 时入体转化为罗森诺尔（rosenol）。',
   },
   {
     id: 'ethanol',
@@ -4867,6 +4965,1859 @@ const ALL_REAGENTS: ReagentDef[] = [
       ctx.addEvent('warn', 'overdose', '自欺剂过量', '过度自我安慰引发反胃不适。');
     },
   },
+
+  // ==================== ACIDS (强酸家族) ====================
+  makeAcidToxin({
+    id: 'acid',
+    enName: 'Sulfuric Acid',
+    zhName: '硫酸',
+    aliases: ['sacid', 'H2SO4'],
+    color: '#00FF32',
+    ph: 2.75,
+    toxpwr: 1,
+    acidpwr: 10,
+    summaryZh: '基础强酸：注射瞬时最高 9 钝伤、口服最高 6 钝伤；泼洒/喷雾/贴片触发体表与衣物酸蚀（acidpwr=10），入血后造成 0.5/s 毒素伤与肝损。',
+    mechanicsNoteZh: 'self_consuming=TRUE（无肝可代）；纯泼洒不入血，喷雾/贴片可入血；入血无体内持续烧伤，纯度影响毒素伤害。',
+  }),
+  makeAcidToxin({
+    id: 'fluacid',
+    enName: 'Fluorosulfuric Acid',
+    zhName: '氟硫酸',
+    aliases: ['氟磺酸', '超强酸'],
+    color: '#5050FF',
+    ph: 0,
+    toxpwr: 2,
+    acidpwr: 42,
+    defaultPurity: REAGENT_STANDARD_PURITY,
+    summaryZh: '高腐蚀超强酸：注射瞬时最高 18 钝伤、口服最高 12 钝伤；体表酸蚀极强（acidpwr=42），入血除双倍毒伤外还随周期递增持续烧伤。',
+    mechanicsNoteZh: 'self_consuming=TRUE；入血额外烧伤 = 0.5×((周期-1)/15)×ratio×纯度倍率×dt，停留越久灼烧越痛。',
+    extraOnMobLife(ctx, inst, ratio, dt) {
+      ctx.state.burn += 0.5 * ((inst.currentCycle - 1) / 15) * ratio * normP(inst, this) * dt;
+    },
+  }),
+  makeAcidToxin({
+    id: 'nitracid',
+    enName: 'Nitric Acid',
+    zhName: '硝酸',
+    color: '#5050FF',
+    ph: 1.3,
+    toxpwr: 3,
+    acidpwr: 5,
+    defaultPurity: REAGENT_STANDARD_PURITY,
+    summaryZh: '剧毒氧化性强酸：注射瞬时最高 27 钝伤、口服最高 18 钝伤；体表酸蚀较温和（acidpwr=5），但入血后 3× 毒伤并按体内残留量持续烧伤。',
+    mechanicsNoteZh: 'self_consuming=TRUE；入血额外烧伤 = 0.5×(当前残留量/10)×ratio×纯度倍率×dt，高剂量爆发烧伤极高。',
+    extraOnMobLife(ctx, inst, ratio, dt) {
+      ctx.state.burn += 0.5 * (inst.volume / 10) * ratio * normP(inst, this) * dt;
+    },
+  }),
+  makeAcidToxin({
+    id: 'industrial_waste',
+    enName: 'Industrial Waste',
+    zhName: '工业废料',
+    aliases: ['矿石精炼废液'],
+    color: '#1eff00',
+    ph: 0,
+    toxpwr: 2,
+    acidpwr: 30,
+    defaultPurity: REAGENT_STANDARD_PURITY,
+    penetratesSkin: 'TOUCH_VAPOR',
+    summaryZh: '高毒强腐蚀工业废液：泼洒与喷雾均可直接透皮入血，体表酸蚀强（acidpwr=30），入血造成 2× 毒素伤害与肝损。',
+    mechanicsNoteZh: 'penetrates_skin=TOUCH|VAPOR，self_consuming=TRUE；注射最高 18 钝伤、口服最高 12 钝伤。',
+  }),
+  {
+    id: 'bio_acid',
+    enName: 'adaptive bio-acid',
+    zhName: '适应性生物酸',
+    aliases: ['生物酸', '变形怪酸'],
+    category: 'toxin',
+    targets: ['钝伤', '烧伤'],
+    color: '#9455ff',
+    ph: 0,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    selfConsuming: true,
+    reverseMetabolism: false,
+    penetratesSkin: 'TOUCH_VAPOR',
+    summaryZh: '变形怪生物酸：接触即按 3×V×(1-生物防护) 造成高额烧伤并固定触发 acid_act(10, 50) 腐蚀衣物与裸露体表。',
+    mechanicsNoteZh: 'toxpwr=0（入血后不造成额外毒素伤，仅偶发惨叫）；上游 penetrations_skin=TOUCH，对非变形怪目标生效。',
+    exposeMob(ctx, _method, volume, _purity, _temp, touchProtection) {
+      const rv = roundStep(volume, 0.1);
+      ctx.state.burn += roundStep(rv * Math.max(0, 1 - touchProtection), 0.1) * 3;
+      ctx.applyAcidAct(10, 50, '适应性生物酸');
+    },
+  },
+  makeAcidToxin({
+    id: 'c4_b_gone',
+    enName: 'c4-b-gone',
+    zhName: 'c4-b-gone',
+    aliases: ['C4脱胶剂', 'C4剥离酸'],
+    color: '#C6BED8',
+    ph: 2.75,
+    toxpwr: 1,
+    acidpwr: 10,
+    summaryZh: '专利酸性脱胶剂：可安全剥离附着在体表的 C4 炸药，但对人体伤害与腐蚀参数完全继承硫酸。',
+    mechanicsNoteZh: '出自 modular_zubbers/plastic.dm：泼洒或喷雾时剥离体表 C4，同时照常执行硫酸酸蚀与入血毒伤。',
+    extraExposeMob(ctx, method) {
+      if (method === 'TOUCH' || method === 'VAPOR') {
+        ctx.addEvent('info', 'status', 'C4 脱胶剂生效', '溶解体表粘合剂，若身上附着 C4 将立即脱落（同时承受硫酸腐蚀）。');
+      }
+    },
+  }),
+
+  // ==================== CONTACT BURN & PYROTECHNIC AGENTS ====================
+  {
+    id: 'hydrogen_peroxide',
+    enName: 'Hydrogen Peroxide',
+    zhName: '过氧化氢',
+    aliases: ['双氧水', 'H2O2'],
+    category: 'helper',
+    targets: ['烧伤'],
+    color: '#AAAAAA77',
+    ph: 6.2,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '强氧化剂双氧水：泼洒或喷雾接触时造成 2×(1-生物防护) 烧伤；入血后无额外代谢伤害。',
+    mechanicsNoteZh: '出自 other_reagents.dm：仅 TOUCH/VAPOR 触发接触灼伤，注射或口服无直接伤害。',
+    exposeMob(ctx, method, _volume, _purity, _temp, touchProtection) {
+      if (method !== 'TOUCH' && method !== 'VAPOR') return;
+      const dmg = 2 * Math.max(1 - touchProtection, 0);
+      if (dmg > 0) ctx.state.burn += dmg;
+    },
+  },
+  {
+    id: 'acetone_oxide',
+    enName: 'Acetone Oxide',
+    zhName: '过氧化丙酮',
+    aliases: ['丙酮氧化物'],
+    category: 'helper',
+    targets: ['烧伤', '温控灭火'],
+    color: '#966199',
+    ph: 7,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '高活性易燃氧化物：泼洒时造成 2×(1-生物防护) 烧伤并叠加 V/10 层体表易燃火层。',
+    mechanicsNoteZh: '出自 other_reagents.dm：仅 TOUCH 生效，叠加火层后若遇明火/点燃将迅速烧伤。',
+    exposeMob(ctx, method, volume, _purity, _temp, touchProtection) {
+      if (method !== 'TOUCH') return;
+      const dmg = 2 * Math.max(1 - touchProtection, 0);
+      if (dmg > 0) ctx.state.burn += dmg;
+      ctx.adjustFireStacks(volume / 10);
+    },
+  },
+  {
+    id: 'fuel',
+    enName: 'Welding Fuel',
+    zhName: '焊接燃料',
+    aliases: ['焊枪燃料', '燃料'],
+    category: 'helper',
+    targets: ['毒素', '温控灭火'],
+    color: '#660000',
+    ph: 4,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    reverseMetabolism: false,
+    penetratesSkin: 'NONE',
+    summaryZh: '易燃工业燃料：泼洒/喷雾叠加 V/10 层火层（不自动点燃），入血后每秒造成 0.5 点毒素伤害。',
+    mechanicsNoteZh: '出自 other_reagents.dm：不属 /toxin 子类（不受肝脏低剂量耐受过滤，也不伤肝）；penetrates_skin=NONE。',
+    exposeMob(ctx, method, volume) {
+      if (method === 'TOUCH' || method === 'VAPOR') {
+        ctx.adjustFireStacks(volume / 10);
+      }
+    },
+    onMobLife(ctx, _inst, _ratio, dt) {
+      ctx.state.tox += 0.5 * dt;
+    },
+  },
+  {
+    id: 'clf3',
+    enName: 'Chlorine Trifluoride',
+    zhName: '三氟化氯',
+    aliases: ['CLF3'],
+    category: 'helper',
+    targets: ['烧伤', '温控灭火'],
+    color: '#FFC8C8',
+    ph: 7,
+    metabolizationRate: 10 * REAGENTS_METABOLISM, // 2.0u/s
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    reverseMetabolism: false,
+    penetratesSkin: 'NONE',
+    summaryZh: '极端自燃纵火剂：任何接触/施用立即叠加 min(V/5, 10) 层火层并强制点燃；入血以 2.0u/s 极速消耗并持续叠火与灼烧。',
+    mechanicsNoteZh: '出自 pyrotechnic_reagents.dm：penetrates_skin=NONE，代谢速率高达 10× 常规值。',
+    exposeMob(ctx, _method, volume) {
+      ctx.adjustFireStacks(Math.min(volume / 5, 10));
+      ctx.igniteMob();
+    },
+    onMobLife(ctx, _inst, ratio, dt) {
+      ctx.adjustFireStacks(0.1 * ratio * dt);
+      ctx.state.burn += 0.015 * Math.max(ctx.state.fireStacks, 1) * ratio * dt;
+    },
+  },
+  {
+    id: 'phlogiston',
+    enName: 'Phlogiston',
+    zhName: '燃素',
+    category: 'helper',
+    targets: ['烧伤', '温控灭火'],
+    color: '#FA00AF',
+    ph: 7,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    selfConsuming: true,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '持续纵火烧伤剂：任何接触立即叠火、灼烧并强制点燃；入血后无肝也能持续叠火(+0.5/s)并按火层造成高额体内烧伤。',
+    mechanicsNoteZh: '出自 pyrotechnic_reagents.dm：self_consuming=TRUE；体内每 tick 额外烧伤 0.15×max(火层,0.15)×ratio×dt 并维持燃烧。',
+    exposeMob(ctx, _method, _volume, _purity, _temp, touchProtection) {
+      ctx.adjustFireStacks(1);
+      ctx.state.burn += Math.max(0.3 * ctx.state.fireStacks * (1 - touchProtection), 0.3);
+      ctx.igniteMob();
+    },
+    onMobLife(ctx, _inst, ratio, dt) {
+      ctx.adjustFireStacks(0.5 * ratio * dt);
+      ctx.state.burn += 0.15 * Math.max(ctx.state.fireStacks, 0.15) * ratio * dt;
+    },
+  },
+  {
+    id: 'napalm',
+    enName: 'Napalm',
+    zhName: '凝固汽油',
+    aliases: ['凝固汽油弹'],
+    category: 'helper',
+    targets: ['烧伤', '温控灭火'],
+    color: '#FA00AF',
+    ph: 7,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    selfConsuming: true,
+    reverseMetabolism: false,
+    penetratesSkin: 'NONE',
+    summaryZh: '粘稠纵火燃料：泼洒/喷雾/贴片叠加 min(V/4, 20) 层火层，入血后持续叠加 +0.5/s 火层（不主动点燃，遇火即猛烈燃烧）。',
+    mechanicsNoteZh: '出自 pyrotechnic_reagents.dm：self_consuming=TRUE，penetrates_skin=NONE；若患者已着火将导致火层攀升至上限。',
+    exposeMob(ctx, method, volume) {
+      if (method === 'TOUCH' || method === 'VAPOR' || method === 'PATCH') {
+        ctx.adjustFireStacks(Math.min(volume / 4, 20));
+      }
+    },
+    onMobLife(ctx, _inst, ratio, dt) {
+      ctx.adjustFireStacks(0.5 * ratio * dt);
+    },
+  },
+  {
+    id: 'thermite',
+    enName: 'Thermite',
+    zhName: '铝热剂',
+    category: 'helper',
+    targets: ['烧伤'],
+    color: '#550000',
+    ph: 7,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '工业融墙铝热剂：入血后每秒造成 0.5 点体内烧伤（每 tick 1 点烧伤），无过量阈值。',
+    mechanicsNoteZh: '出自 pyrotechnic_reagents.dm：不属 /toxin 子类（不受肝脏毒素耐受过滤）。',
+    onMobLife(ctx, _inst, ratio, dt) {
+      ctx.state.burn += 0.5 * ratio * dt;
+    },
+  },
+
+  // ==================== TOXIN IMPURITIES (毒素逆产物) ====================
+  {
+    id: 'methanol',
+    enName: 'Methanol',
+    zhName: '甲醇',
+    aliases: ['甲醛逆产物'],
+    category: 'inverse',
+    targets: ['眼睛'],
+    color: '#aae7e4',
+    ph: 7,
+    metabolizationRate: 0.25 * REAGENTS_METABOLISM, // 0.05u/s
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '甲醛低纯度(<25%)逆产物：每秒造成 0.25 点有机眼部损伤，可导致失明（不额外伤肝）。',
+    mechanicsNoteZh: '出自 impure_toxin_reagents.dm：liver_damage = 0，仅损伤有机眼睛。',
+    onMobLife(ctx, _inst, ratio, dt) {
+      ctx.adjustOrganDamage('eyes', 0.25 * ratio * dt, undefined, true);
+    },
+  },
+  {
+    id: 'ipecacide',
+    enName: 'Ipecacide',
+    zhName: '吐根苷',
+    aliases: ['脂解剂逆产物'],
+    category: 'inverse',
+    targets: ['抗晕止吐'],
+    color: '#300040',
+    ph: 7,
+    metabolizationRate: 0.25 * REAGENTS_METABOLISM, // 0.05u/s
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '脂解剂低纯度(<25%)逆产物：入血瞬间大幅拉升厌恶值(+50)诱发强烈反胃与呕吐（不额外伤肝）。',
+    mechanicsNoteZh: '出自 impure_toxin_reagents.dm：liver_damage = 0，仅在当前厌恶值 < 75 时触发 +50 厌恶。',
+    onMobAdd(ctx) {
+      if (ctx.state.disgust < 75) {
+        ctx.state.disgust = Math.min(100, ctx.state.disgust + 50);
+      }
+    },
+  },
+  {
+    id: 'rosenol',
+    enName: 'Rosenol',
+    zhName: '罗森诺尔',
+    aliases: ['碎心者逆产物'],
+    category: 'inverse',
+    targets: ['致幻/神经'],
+    color: '#0963ad',
+    ph: 7,
+    metabolizationRate: 0.5 * REAGENTS_METABOLISM, // 0.1u/s
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '碎心者毒素低纯度(<25%)逆产物：无数值伤害，代谢期间概率强迫目标吟诗或说胡话。',
+    mechanicsNoteZh: '出自 impure_toxin_reagents.dm：liver_damage = 0，纯精神娱乐性副作用。',
+  },
+
+  // ==================== REMAINING UPSTREAM TOXINS (toxin_reagents.dm) ====================
+  {
+    id: 'mutagen',
+    enName: 'Unstable Mutagen',
+    zhName: '不稳定诱变剂',
+    aliases: ['诱变剂', '变异剂'],
+    category: 'toxin',
+    targets: ['毒素', '致幻/神经'],
+    color: '#00FF00',
+    ph: 2.3,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: REAGENT_STANDARD_PURITY,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '诱发随机基因突变的致畸毒剂：注射/口服/贴片必定诱变（泼洒/喷雾按剂量与防护判定），入血每秒 0.25 毒素伤。',
+    mechanicsNoteZh: 'toxpwr=0（不触发毒素伤肝）；基因突变以事件日志记录，可用突变酮清除负面突变。',
+    exposeMob(ctx, method, volume, _purity, _temp, touchProtection) {
+      if (method === 'PATCH' || method === 'INGEST' || method === 'INJECT' || method === 'IV_DRIP') {
+        ctx.addEvent('warn', 'status', '不稳定诱变剂诱发突变', '目标暴露于诱变剂，基因发生随机突变（98% 负面 / 2% 正面）。');
+      } else if (method === 'VAPOR' || method === 'TOUCH') {
+        const pct = Math.min(volume, 100) * Math.max(0, 1 - touchProtection);
+        if (ctx.rngMode === 'expected' ? pct >= 50 : ctx.rng() * 100 < pct) {
+          ctx.addEvent('warn', 'status', '不稳定诱变剂诱发突变', `体表透皮诱变触发（概率 ${pct.toFixed(0)}%），基因发生随机突变。`);
+        }
+      }
+    },
+    onMobLife(ctx, _inst, ratio, dt) {
+      ctx.state.tox += 0.25 * dt * ratio;
+    },
+  },
+  {
+    id: 'plasma',
+    enName: 'Plasma',
+    zhName: '等离子',
+    aliases: ['等离子体', '液态等离子'],
+    category: 'toxin',
+    targets: ['毒素', '温控灭火'],
+    color: '#8228A0',
+    ph: 4,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 3,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'NONE',
+    summaryZh: '剧毒易燃液态等离子：泼洒/喷雾叠加 V/5 层火层；入血每秒 1.5 毒素伤并重创肝脏，且会快速消耗体内肾上腺素（-1u/s）。',
+    mechanicsNoteZh: 'penetrates_skin=NONE；toxpwr=3，按纯度缩放；与肾上腺素同时存在时加速清除肾上腺素。',
+    exposeMob(ctx, method, volume) {
+      if (method === 'TOUCH' || method === 'VAPOR') {
+        ctx.adjustFireStacks(volume / 5);
+      }
+    },
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+      if (ctx.getBloodReagent('epinephrine')) {
+        ctx.removeBloodReagent('epinephrine', 1 * ratio * dt);
+      }
+    },
+  },
+  {
+    id: 'hot_ice',
+    enName: 'Hot Ice Slush',
+    zhName: '热冰沙冰',
+    aliases: ['冻结等离子'],
+    category: 'toxin',
+    targets: ['毒素', '温控灭火'],
+    color: '#724cb8',
+    ph: 7,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 3,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '冻结态等离子毒素：入血造成 3× 毒素伤害、消耗体内肾上腺素（-1u/s），并将体表与核心温拉回正常体温（-5.25K/s，下限正常温）。',
+    mechanicsNoteZh: 'toxpwr=3，纯度影响毒素伤害；降温下限为正常体温（310.15K），不会造成冻伤。',
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+      if (ctx.getBloodReagent('epinephrine')) {
+        ctx.removeBloodReagent('epinephrine', 1 * ratio * dt);
+      }
+      const cool = 3.5 * TEMPERATURE_DAMAGE_COEFFICIENT * ratio * dt;
+      if (ctx.state.bodyTemp > BODYTEMP_NORMAL) {
+        ctx.state.bodyTemp = Math.max(BODYTEMP_NORMAL, ctx.state.bodyTemp - cool);
+      }
+      if (ctx.state.coreTemp > BODYTEMP_NORMAL) {
+        ctx.state.coreTemp = Math.max(BODYTEMP_NORMAL, ctx.state.coreTemp - cool);
+      }
+    },
+  },
+  {
+    id: 'carnivorousblood',
+    enName: 'Carnivorous Blood',
+    zhName: '食肉之血',
+    aliases: ['噬血剂'],
+    category: 'toxin',
+    targets: ['补血'],
+    color: '#C80000',
+    ph: 7.4,
+    metabolizationRate: 1.5 * REAGENTS_METABOLISM, // 0.3u/s
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    selfConsuming: true,
+    deadProcess: true,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '活体/死体均可生效的噬血生物剂：每秒吞噬 2u 血液（死后翻倍至 4u/s；若匹配 DNA 则再 ×3），无肝照常消耗。',
+    mechanicsNoteZh: 'self_consuming=TRUE，deadProcess=TRUE；失血耗尽时自动清除，不直接造成毒素伤。',
+    onMobLife(ctx, inst, _ratio, dt) {
+      if (ctx.state.bloodVolume <= 0) {
+        inst.volume = 0;
+        return;
+      }
+      const mult = ctx.state.stat === 'DEAD' ? 2 : 1;
+      ctx.state.bloodVolume = Math.max(0, ctx.state.bloodVolume - 2 * mult * dt);
+    },
+    onMobDead(ctx, inst, _ratio, dt) {
+      if (ctx.state.bloodVolume <= 0) {
+        inst.volume = 0;
+        return;
+      }
+      ctx.state.bloodVolume = Math.max(0, ctx.state.bloodVolume - 4 * dt);
+    },
+  },
+  {
+    id: 'slimejelly',
+    enName: 'Slime Jelly',
+    zhName: '史莱姆果冻',
+    category: 'toxin',
+    targets: ['毒素', '钝伤'],
+    color: '#a6959d',
+    ph: 10,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '高风险双刃毒素：每秒 5% 概率爆发 20–60 点剧毒伤害；未触发毒伤时每秒 23% 概率治疗 5 点钝伤。',
+    mechanicsNoteZh: 'toxpwr=0（不按常规伤肝公式扣肝）；纯随机赌命式效应，期望模式按概率权重折算。',
+    onMobLife(ctx, _inst, ratio) {
+      const pTox = ctx.chance(5);
+      if (ctx.rngMode === 'expected') {
+        ctx.state.tox += 40 * ratio * pTox;
+        const pHeal = (1 - pTox) * ctx.chance(23);
+        ctx.state.brute = Math.max(0, ctx.state.brute - 5 * pHeal);
+      } else if (pTox > 0) {
+        ctx.state.tox += ctx.randRange(20, 60) * ratio;
+      } else if (ctx.chance(23) > 0) {
+        ctx.state.brute = Math.max(0, ctx.state.brute - 5);
+      }
+    },
+  },
+  makeSimpleToxin({
+    id: 'carpotoxin',
+    enName: 'Carpotoxin',
+    zhName: '鲤毒素',
+    aliases: ['太空鲤鱼毒'],
+    color: '#003333',
+    ph: 12,
+    toxpwr: 1,
+    silentToxin: true,
+    summaryZh: '太空鲤鱼神经毒：每秒造成 0.5 点毒素伤害（每 tick 1 tox）与肝脏损伤，无肝脏痛觉提示。',
+    mechanicsNoteZh: 'silent_toxin=TRUE，标准毒素代谢与肝脏耐受过滤。',
+  }),
+  {
+    id: 'ghoulpowder',
+    enName: 'Ghoul Powder',
+    zhName: '食尸鬼粉末',
+    category: 'toxin',
+    targets: ['毒素', '窒息', '致幻/神经'],
+    color: '#664700',
+    ph: 14.5,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: REAGENT_STANDARD_PURITY,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0.8,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    metabolizedTraits: ['TRAIT_FAKEDEATH'],
+    summaryZh: '活体假死毒素：赋予目标「假死」检测状态但保持清醒行动，同时每秒造成 0.4 毒素伤（受纯度缩放）与 0.5 窒息伤。',
+    mechanicsNoteZh: '默认纯度 75%；toxpwr=0.8 按 纯度/75% 缩放，窒息伤固定 0.5×ratio×dt。',
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+      ctx.state.oxy += 0.5 * ratio * dt;
+    },
+  },
+  {
+    id: 'mindbreaker_fish',
+    enName: 'Jellyfish Hallucinogen',
+    zhName: '水母致幻剂',
+    category: 'toxin',
+    targets: ['致幻/神经'],
+    color: '#B31008',
+    ph: 11,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: REAGENT_STANDARD_PURITY,
+    overdoseThreshold: 0,
+    inverseChemVal: 0.25,
+    inverseChemId: 'rosenol',
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    metabolizedTraits: ['TRAIT_RDS_SUPPRESSED'],
+    summaryZh: '水母来源的碎心者子类：致幻效果与碎心者毒素一致，但遇煎烤烹饪会立刻分解失效。',
+    mechanicsNoteZh: '继承 mindbreaker：低纯度(<25%)转为罗森诺尔，体内无数值伤害。',
+  },
+  {
+    id: 'plantbgone',
+    enName: 'Plant-B-Gone',
+    zhName: 'Plant-B-Gone',
+    aliases: ['除植物剂', '植物杀手'],
+    category: 'toxin',
+    targets: ['毒素'],
+    color: '#49002E',
+    ph: 2.7,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 1,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'NONE',
+    summaryZh: '农用除植物毒剂：喷雾（VAPOR）命中未戴面罩目标时立即造成 min(0.4×V, 10) 毒素伤；入血后每秒 0.5 毒素伤。',
+    mechanicsNoteZh: 'penetrates_skin=NONE；详细穿衣模式下头部无遮挡时触发喷雾吸入毒伤（简化模式生物防护<50%触发）。',
+    exposeMob(ctx, method, volume) {
+      if (method === 'VAPOR' && !ctx.hasHeadCover()) {
+        ctx.state.tox += Math.min(roundStep(0.4 * volume, 0.1), 10);
+      }
+    },
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+    },
+  },
+  {
+    id: 'weedkiller',
+    enName: 'Weed Killer',
+    zhName: '除草剂',
+    category: 'toxin',
+    targets: ['毒素'],
+    color: '#4B004B',
+    ph: 3,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 1,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'NONE',
+    summaryZh: '除植物剂子类：对人体机制与 Plant-B-Gone 相同（无面罩喷雾瞬时最高 10 毒伤 + 入血 0.5/s 毒伤）。',
+    mechanicsNoteZh: 'penetrates_skin=NONE；对杂草与植物生物倍率翻倍，对有机人类同 Plant-B-Gone。',
+    exposeMob(ctx, method, volume) {
+      if (method === 'VAPOR' && !ctx.hasHeadCover()) {
+        ctx.state.tox += Math.min(roundStep(0.4 * volume, 0.1), 10);
+      }
+    },
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+    },
+  },
+  makeSimpleToxin({
+    id: 'pestkiller',
+    enName: 'Pest Killer',
+    zhName: '杀虫剂',
+    color: '#4B004B',
+    ph: 3.2,
+    toxpwr: 1,
+    summaryZh: '农用杀虫剂：对有机人类造成标准 1× 毒素伤害（0.5/s）与肝损，对虫类生物额外造成双倍毒伤。',
+    mechanicsNoteZh: '本模拟器默认目标为有机人类，不触发仅限 MOB_BUG 的额外虫毒段。',
+  }),
+  makeSimpleToxin({
+    id: 'pestkiller_organic',
+    enName: 'Natural Pest Killer',
+    zhName: '天然害虫杀手',
+    aliases: ['天然杀虫剂'],
+    color: '#4b2400',
+    ph: 3.2,
+    toxpwr: 1,
+    summaryZh: '有机杀虫剂：对植物毒副作用更低，但对有机人类入血伤害与常规杀虫剂一致（toxpwr=1）。',
+    mechanicsNoteZh: '继承 pestkiller，人类入血后 0.5/s 毒素伤与肝损。',
+  }),
+  {
+    id: 'spore',
+    enName: 'Spore Toxin',
+    zhName: '孢子毒素',
+    category: 'toxin',
+    targets: ['毒素', '眼睛'],
+    color: '#9ACD32',
+    ph: 11,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 1,
+    liverDamageMultiplier: 0.7,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '畸变体孢子毒：入血每秒 0.5 毒素伤（肝损倍率 0.7×）并持续诱发视线模糊（3s/t）。',
+    mechanicsNoteZh: '吸入路径在游戏内还会概率引发剧烈咳嗽与 1s 眩晕；纯度影响毒素伤害。',
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+      ctx.state.eyeBlur = Math.max(ctx.state.eyeBlur, 3 * ratio * dt);
+    },
+  },
+  {
+    id: 'spore_burning',
+    enName: 'Burning Spore Toxin',
+    zhName: '燃烧孢子毒素',
+    category: 'toxin',
+    targets: ['毒素', '烧伤', '温控灭火'],
+    color: '#9ACD32',
+    ph: 13,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0.5,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '自燃孢子毒素：入血每秒造成 0.25 毒素伤，同时每秒叠加 +1 层火层并强制点燃目标体表！',
+    mechanicsNoteZh: 'toxpwr=0.5；体内存在期间反复点燃，需及时灭火并清毒。',
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+      ctx.adjustFireStacks(1 * ratio * dt);
+      ctx.igniteMob();
+    },
+  },
+  {
+    id: 'fakebeer',
+    enName: 'B33r',
+    zhName: 'B33r',
+    aliases: ['假啤酒'],
+    category: 'toxin',
+    targets: ['镇静催眠', '毒素'],
+    color: '#664300',
+    ph: 2,
+    metabolizationRate: 1.5 * REAGENTS_METABOLISM, // 0.3u/s
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 1.5,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '伪装成啤酒的速效安眠毒剂：第 2 周期起即强力催眠，同时附带基础毒素伤（toxpwr=1.5）；≥52t 起叠加递增剧毒！',
+    mechanicsNoteZh: '代谢速率 0.3u/s（1.5×）；继承 toxin 基类 toxpwr=1.5，纯度影响基础毒伤；≥52t 额外 +0.34×(周期-50)×ratio×dt。',
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+      if (inst.currentCycle >= 2) {
+        ctx.state.sleeping = Math.max(ctx.state.sleeping, 1.334 * ratio * dt);
+      }
+      if (inst.currentCycle >= 52) {
+        ctx.state.tox += 0.34 * (inst.currentCycle - 50) * ratio * dt;
+      }
+    },
+  },
+  makeSimpleToxin({
+    id: 'coffeepowder',
+    enName: 'Coffee Grounds',
+    zhName: '咖啡渣',
+    aliases: ['咖啡粉'],
+    color: '#5B2E0D',
+    ph: 4.2,
+    toxpwr: 0.5,
+    metabolizedTraits: ['TRAIT_STIMULATED'],
+    targets: ['毒素', '促醒清醒'],
+    summaryZh: '未冲泡的干咖啡渣：入血赋予兴奋激活特性，同时造成轻微毒素伤害（0.25/s）。',
+    mechanicsNoteZh: 'toxpwr=0.5，超过肝脏 3u 耐受后开始缓慢造成毒素伤与肝损。',
+  }),
+  makeSimpleToxin({
+    id: 'teapowder',
+    enName: 'Ground Tea Leaves',
+    zhName: '研磨茶叶',
+    aliases: ['茶叶粉'],
+    color: '#7F8400',
+    ph: 4.9,
+    toxpwr: 0.1,
+    metabolizedTraits: ['TRAIT_STIMULATED'],
+    targets: ['毒素', '促醒清醒'],
+    summaryZh: '干茶叶末：入血赋予兴奋激活特性，附带极轻微毒素伤害（0.05/s）。',
+    mechanicsNoteZh: 'toxpwr=0.1，小剂量可被健康有机肝直接过滤。',
+  }),
+  makeSimpleToxin({
+    id: 'mushroom_powder',
+    enName: 'Mushroom Powder',
+    zhName: '蘑菇粉',
+    color: '#67423A',
+    ph: 8.0,
+    toxpwr: 0.1,
+    summaryZh: '干蘑菇粉末：泡茶原料，直接入血造成极轻微毒素伤害（0.05/s）。',
+    mechanicsNoteZh: 'toxpwr=0.1，小剂量会被有机肝无伤滤除。',
+  }),
+  {
+    id: 'mutetoxin',
+    enName: 'Mute Toxin',
+    zhName: '沉默毒素',
+    aliases: ['禁言毒药'],
+    category: 'toxin',
+    targets: ['致幻/神经'],
+    color: '#F0F8FF',
+    ph: 12.2,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: REAGENT_STANDARD_PURITY,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    silentToxin: true,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '非致命失声神经毒：代谢期间持续封锁目标发声能力（约 6s×纯度/tick），不造成 HP 伤害。',
+    mechanicsNoteZh: 'toxpwr=0，silent_toxin=TRUE；默认纯度 75%，沉默时长按 纯度/75% 缩放。',
+    onMobMetabolize(ctx) {
+      ctx.addEvent('warn', 'status', '沉默毒素生效', '目标声带受抑制，进入持续失声沉默状态。');
+    },
+  },
+  {
+    id: 'staminatoxin',
+    enName: 'Tirizene',
+    zhName: '蒂利嗪',
+    aliases: ['耐力毒素', '疲劳毒'],
+    category: 'toxin',
+    targets: ['耐力'],
+    color: '#6E2828',
+    ph: 7,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    silentToxin: true,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '非致命强力耐力击倒毒：初段每 tick 造成 15 点耐力损耗并逐周期递减至 3 点，同时锁死耐力自然恢复计时器！',
+    mechanicsNoteZh: 'toxpwr=0；每周期 data 从 15 递减 1 至下限 3，耐力损 = 0.5×data×ratio×dt 并持续刷新耐力重置计时。',
+    onMobLife(ctx, inst, ratio, dt) {
+      const power = typeof inst.data.power === 'number' ? inst.data.power : 15;
+      ctx.state.stamina = Math.min(MAX_STAMINA, ctx.state.stamina + 0.5 * power * ratio * dt);
+      ctx.markStaminaHit();
+      inst.data.power = Math.max(power - 1, 3);
+    },
+  },
+  {
+    id: 'polonium',
+    enName: 'Polonium',
+    zhName: '钋',
+    aliases: ['钋-210', '放射性毒药'],
+    category: 'toxin',
+    targets: ['辐射', '毒素'],
+    color: '#787878',
+    ph: 7,
+    metabolizationRate: 0.125 * REAGENTS_METABOLISM, // 0.025u/s
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '极慢代谢强放射性毒剂（0.025u/s）：接触或入血概率直接令目标受辐射；一旦处于受辐射态，每秒额外追加 4 点毒素伤！',
+    mechanicsNoteZh: 'toxpwr=0；未辐射时按 min(残留量/5, 3)%/s 概率引发持续辐射，受辐射期间即使有防辐药，钋本身仍按 4×ratio×dt 产毒。',
+    exposeMob(ctx, method, volume) {
+      if ((method !== 'TOUCH' && method !== 'VAPOR') || ctx.hasRadProtection() || ctx.state.irradiated) return;
+      const chancePct = Math.min(volume * 3, 60);
+      if (ctx.rngMode === 'expected' ? chancePct >= 50 : ctx.rng() * 100 < chancePct) {
+        ctx.state.irradiated = true;
+        ctx.addEvent('danger', 'status', '钋接触引发辐射感染', `无防辐射装备接触 ${volume.toFixed(1)}u 钋，目标进入受辐射状态！`);
+      }
+    },
+    onMobLife(ctx, inst, ratio, dt) {
+      if (!ctx.state.irradiated) {
+        const p = Math.min(inst.volume / 5, 3);
+        if (ctx.discreteChance(p)) {
+          ctx.state.irradiated = true;
+          ctx.addEvent('danger', 'status', '体内钋引发辐射感染', '体内放射性钋触发持续辐射状态，后续周期开始高额产毒！');
+        }
+      } else {
+        ctx.state.tox += 4 * ratio * dt;
+      }
+    },
+  },
+  {
+    id: 'formaldehyde',
+    enName: 'Formaldehyde',
+    zhName: '甲醛',
+    aliases: ['防腐剂', '福尔马林'],
+    category: 'toxin',
+    targets: ['毒素'],
+    color: '#B4004B',
+    ph: 2.0,
+    metabolizationRate: 0.5 * REAGENTS_METABOLISM, // 0.1u/s
+    defaultPurity: REAGENT_STANDARD_PURITY,
+    overdoseThreshold: 0,
+    inverseChemVal: 0.25,
+    inverseChemId: 'methanol',
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 1,
+    silentToxin: true,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '防腐缓代谢弱毒剂：每秒 0.5 毒素伤，且每秒 2.5% 概率衰变生成 5–15u 组胺！低纯度(<25%)转为伤眼甲醇。',
+    mechanicsNoteZh: 'metabolization_rate=0.1u/s（0.5×）；silent_toxin=TRUE；衰变产组胺有引发组胺过量(30u)的连锁风险。',
+    onMobLife(ctx, inst, ratio, dt) {
+      const p = ctx.chance(2.5);
+      if (p > 0) {
+        const histAmt = ctx.rngMode === 'expected' ? 10 * p : (ctx.rng() < 0.5 ? 5 : 15);
+        ctx.addBloodReagent('histamine', histAmt, 1, ctx.state.chemTemp, true);
+        inst.volume = Math.max(0, inst.volume - 2.4 * ratio * dt * p);
+      }
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+    },
+  },
+  {
+    id: 'venom',
+    enName: 'Venom',
+    zhName: '毒液',
+    aliases: ['猛毒'],
+    category: 'toxin',
+    targets: ['钝伤', '毒素'],
+    color: '#F0FFF0',
+    ph: 7,
+    metabolizationRate: 0.25 * REAGENTS_METABOLISM, // 0.05u/s
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '剂量滚雪球型烈性毒液：钝伤（0.6×存量/s）与毒伤（toxpwr=0.1×存量）均随体内残留量放大，且每秒 8% 概率衰变产组胺。',
+    mechanicsNoteZh: 'metabolization_rate=0.05u/s；高剂量存量时爆发极高钝伤+毒素伤+肝损，应尽快清血并防组胺过量。',
+    onMobLife(ctx, inst, ratio, dt) {
+      const dynToxpwr = 0.1 * inst.volume;
+      inst.data.toxpwr = dynToxpwr;
+      ctx.state.brute += 2 * (0.3 * inst.volume) * ratio * dt;
+      const p = ctx.chance(8);
+      if (ctx.rngMode === 'expected') {
+        ctx.addBloodReagent('histamine', 7.5 * p, 1, ctx.state.chemTemp, true);
+        inst.volume = Math.max(0, inst.volume - 1.1 * p);
+        applyBaseToxinLife(ctx, inst, this, ratio * (1 - p), dt, dynToxpwr);
+      } else if (p > 0) {
+        ctx.addBloodReagent('histamine', ctx.rng() < 0.5 ? 5 : 10, 1, ctx.state.chemTemp, true);
+        inst.volume = Math.max(0, inst.volume - 1.1);
+      } else {
+        applyBaseToxinLife(ctx, inst, this, ratio, dt, dynToxpwr);
+      }
+    },
+  },
+  {
+    id: 'cyanide',
+    enName: 'Cyanide',
+    zhName: '氰化物',
+    aliases: ['氰化钾', '氢氰酸'],
+    category: 'toxin',
+    targets: ['毒素', '窒息'],
+    color: '#00B4FF',
+    ph: 9.3,
+    metabolizationRate: 0.125 * REAGENTS_METABOLISM, // 0.025u/s
+    defaultPurity: REAGENT_STANDARD_PURITY,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 1.25,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '经典极慢代谢暗杀毒药（0.025u/s）：持续毒素伤（toxpwr=1.25），附带每秒 2.5% 失呼吸与 4% 突发 8 点剧毒+眩晕。',
+    mechanicsNoteZh: '默认纯度 75%；基础毒伤与突发 8 点毒伤均按 纯度/75% 缩放（满纯 ×1.33），单 1u 可残留 40 秒。',
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+      const pBreath = ctx.chance(2.5);
+      if (pBreath > 0) ctx.state.losebreath += 1 * pBreath;
+      const pBurst = ctx.chance(4);
+      if (pBurst > 0) {
+        ctx.state.tox += 8 * normP(inst, this) * ratio * pBurst;
+      }
+    },
+  },
+  makeSimpleToxin({
+    id: 'bad_food',
+    enName: 'Bad Food',
+    zhName: '坏食物',
+    aliases: ['黑暗料理'],
+    color: '#d6d6d8',
+    ph: 7,
+    toxpwr: 0.5,
+    rateMult: 0.25,
+    summaryZh: '劣质料理毒素：极慢代谢（0.05u/s），持续造成缓慢毒素伤（toxpwr=0.5）与肝损。',
+    mechanicsNoteZh: 'metabolization_rate=0.05u/s（0.25×），受 METABOLIZE_FREE_CONSTANT 修正，实际每秒仍为 0.25 tox/s。',
+  }),
+  {
+    id: 'itching_powder',
+    enName: 'Itching Powder',
+    zhName: '瘙痒粉',
+    aliases: ['痒痒粉'],
+    category: 'toxin',
+    targets: ['钝伤', '毒素'],
+    color: '#C8C8C8',
+    ph: 7,
+    metabolizationRate: 0.4 * REAGENTS_METABOLISM, // 0.08u/s
+    defaultPurity: REAGENT_STANDARD_PURITY,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    silentToxin: true,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'TOUCH_VAPOR',
+    summaryZh: '接触透皮骚扰粉剂：泼洒与喷雾均可透皮入血，诱发反复抓挠（每 tick 3 次 8%/s 判定各 0.25 钝伤）并有 1.5%/s 概率衰变产 1–3u 组胺。',
+    mechanicsNoteZh: 'penetrates_skin=TOUCH|VAPOR；toxpwr=0，silent_toxin=TRUE。',
+    onMobLife(ctx, inst, ratio) {
+      for (let i = 0; i < 3; i++) {
+        const pScratch = ctx.chance(8);
+        if (pScratch > 0) {
+          ctx.state.brute += 0.25 * ratio * pScratch;
+        }
+      }
+      const pHist = ctx.chance(1.5);
+      if (pHist > 0) {
+        const histAmt = ctx.rngMode === 'expected' ? 2 * pHist : ctx.randRange(1, 3);
+        ctx.addBloodReagent('histamine', histAmt, 1, ctx.state.chemTemp, true);
+        inst.volume = Math.max(0, inst.volume - 1.2 * pHist);
+      }
+    },
+  },
+  {
+    id: 'initropidril',
+    enName: 'Initropidril',
+    zhName: '伊尼曲匹得',
+    aliases: ['骤停毒药'],
+    category: 'toxin',
+    targets: ['毒素', '窒息', '心脏'],
+    color: '#7F10C0',
+    ph: 7,
+    metabolizationRate: 0.5 * REAGENTS_METABOLISM, // 0.1u/s
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 2.5,
+    silentToxin: true,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '致命暗杀复合毒剂：2.5× 高毒伤并重创肝脏，且每秒 13% 概率随机触发「瘫痪 6s / 重度窒息(+10失呼吸+10~50窒息) / 直接心脏骤停」！',
+    mechanicsNoteZh: 'metabolization_rate=0.1u/s；silent_toxin=TRUE；已骤停时第三分支改为追加 +10 失呼吸与 5–25 窒息伤。',
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+      const p = ctx.chance(13);
+      if (p <= 0) return;
+      if (ctx.rngMode === 'expected') {
+        const share = p / 3;
+        // Branch 2: losebreath +10, oxy + 2 * avg(5,25) * ratio * dt
+        ctx.state.losebreath += 10 * share;
+        ctx.state.oxy += 2 * 15 * ratio * dt * share;
+        // Branch 3: heart attack (or oxy if already heartAttack)
+        if (!ctx.state.heartAttack) {
+          ctx.state.heartAttack = true;
+          ctx.addEvent('danger', 'organ', '伊尼曲匹得诱发心脏骤停！', '毒素触发心律崩溃，心脏停止搏动！需除颤或强心稳心。');
+        } else {
+          ctx.state.losebreath += 10 * share;
+          ctx.state.oxy += 15 * share;
+        }
+      } else {
+        const pick = Math.floor(ctx.rng() * 3) + 1;
+        if (pick === 1) {
+          ctx.addEvent('warn', 'status', '伊尼曲匹得诱发瘫痪', '毒素引起全身神经阻滞（瘫痪 6s）。');
+        } else if (pick === 2) {
+          ctx.state.losebreath += 10;
+          ctx.state.oxy += 2 * ctx.randRange(5, 25) * ratio * dt;
+        } else {
+          if (!ctx.state.heartAttack && !ctx.state.traits.has('TRAIT_STABLEHEART')) {
+            ctx.state.heartAttack = true;
+            ctx.addEvent('danger', 'organ', '伊尼曲匹得诱发心脏骤停！', '毒素直接诱发急性心脏骤停！');
+          } else {
+            ctx.state.losebreath += 10;
+            ctx.state.oxy += ctx.randRange(5, 25);
+          }
+        }
+      }
+    },
+  },
+  {
+    id: 'pancuronium',
+    enName: 'Pancuronium',
+    zhName: '泮库溴铵',
+    aliases: ['肌松毒药', '无味麻痹毒'],
+    category: 'toxin',
+    targets: ['窒息', '致幻/神经'],
+    color: '#195096',
+    ph: 7,
+    metabolizationRate: 0.25 * REAGENTS_METABOLISM, // 0.05u/s
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    silentToxin: true,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '无味无痛神经肌肉阻滞剂（0.05u/s）：第 11 周期起持续强控瘫痪（8s/tick），且每秒 10% 概率引发呼吸肌麻痹（+4 失呼吸）。',
+    mechanicsNoteZh: 'toxpwr=0，silent_toxin=TRUE；taste_mult=0（口服无味），常用于隐蔽制服或窒息暗杀。',
+    onMobLife(ctx, inst) {
+      if (inst.currentCycle === 11) {
+        ctx.addEvent('danger', 'status', '泮库溴铵强效肌松生效', '周期 >10，目标肌肉完全麻痹失能（持续眩晕控制）。');
+      }
+      const p = ctx.chance(10);
+      if (p > 0) {
+        ctx.state.losebreath += 4 * p;
+      }
+    },
+  },
+  {
+    id: 'sodium_thiopental',
+    enName: 'Sodium Thiopental',
+    zhName: '硫喷妥钠',
+    aliases: ['吐真剂', '麻醉毒'],
+    category: 'toxin',
+    targets: ['镇静催眠', '耐力'],
+    color: '#99CCFF',
+    ph: 7,
+    metabolizationRate: 0.75 * REAGENTS_METABOLISM, // 0.15u/s
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    silentToxin: true,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    addedTraits: ['TRAIT_ANTICONVULSANT'],
+    summaryZh: '巴比妥类强效麻醉剂（0.15u/s）：持续轻微消耗耐力（0.67/s），第 11 周期起令目标昏睡（2.67s/s），同时赋予抗惊厥特性。',
+    mechanicsNoteZh: 'toxpwr=0，silent_toxin=TRUE；无直接 HP 伤害，属于非致命强控麻醉毒。',
+    onMobLife(ctx, inst, ratio, dt) {
+      if (inst.currentCycle > 10) {
+        ctx.state.sleeping = Math.max(ctx.state.sleeping, 2.667 * ratio * dt);
+      }
+      ctx.state.stamina = Math.min(MAX_STAMINA, ctx.state.stamina + 0.67 * ratio * dt);
+      ctx.markStaminaHit();
+    },
+  },
+  {
+    id: 'sulfonal',
+    enName: 'Sulfonal',
+    zhName: '索佛那',
+    aliases: ['隐蔽安眠毒'],
+    category: 'toxin',
+    targets: ['镇静催眠', '毒素'],
+    color: '#7DC3A0',
+    ph: 6,
+    metabolizationRate: 0.125 * REAGENTS_METABOLISM, // 0.025u/s
+    defaultPurity: REAGENT_STANDARD_PURITY,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0.5,
+    silentToxin: true,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '极慢代谢隐蔽催眠毒（0.025u/s）：前期仅造成轻微毒素伤（0.25/s），第 23 周期起强效持续昏睡（16s×纯度/s）。',
+    mechanicsNoteZh: '默认纯度 75%，silent_toxin=TRUE；基础毒伤与昏睡时长均按 纯度/75% 缩放。',
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+      if (inst.currentCycle > 22) {
+        ctx.state.sleeping = Math.max(ctx.state.sleeping, 16 * normP(inst, this) * ratio * dt);
+      }
+    },
+  },
+  {
+    id: 'amanitin',
+    enName: 'Amanitin',
+    zhName: '鹅膏蕈氨酸',
+    aliases: ['延时剧毒', '毒伞肽'],
+    category: 'toxin',
+    targets: ['毒素'],
+    color: '#FFFFFF',
+    ph: 7,
+    metabolizationRate: 0.5 * REAGENTS_METABOLISM, // 0.1u/s
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    silentToxin: true,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '潜伏爆发型剧毒（0.1u/s）：代谢期间表面零伤害，但在体内每秒暗中蓄积 6 点毒伤（每 1u 蓄积 60 毒伤），完全排空瞬间一次性引爆！',
+    mechanicsNoteZh: 'toxpwr=0，silent_toxin=TRUE；必须尽早用解毒/清血药清除以减少蓄积时长，切忌等到自然排空。',
+    onMobLife(_ctx, inst, ratio, dt) {
+      const acc = typeof inst.data.delayedTox === 'number' ? inst.data.delayedTox : 0;
+      inst.data.delayedTox = acc + 6 * ratio * dt;
+    },
+    onMobDelete(ctx, inst) {
+      const burst = typeof inst.data.delayedTox === 'number' ? inst.data.delayedTox : 0;
+      if (burst > 0) {
+        ctx.state.tox += burst;
+        ctx.addEvent(
+          'danger',
+          'vital',
+          '鹅膏蕈氨酸延迟毒素爆发！',
+          `鹅膏蕈氨酸完全清除瞬间一次性引爆 ${burst.toFixed(1)} 点毒素伤害！`,
+        );
+      }
+    },
+  },
+  {
+    id: 'lipolicide',
+    enName: 'Lipolicide',
+    zhName: '脂解剂',
+    aliases: ['溶脂毒', '减肥毒'],
+    category: 'toxin',
+    targets: ['毒素'],
+    color: '#F0FFF0',
+    ph: 6,
+    metabolizationRate: 0.5 * REAGENTS_METABOLISM, // 0.1u/s
+    defaultPurity: REAGENT_STANDARD_PURITY,
+    overdoseThreshold: 0,
+    inverseChemVal: 0.25,
+    inverseChemId: 'ipecacide',
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    silentToxin: true,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '极速燃脂毒素（0.1u/s）：持续消耗营养值，目标处于饥饿状态（代谢效率 ≤0.8x）时每秒造成 1 点毒素伤；低纯度(<25%)转为吐根苷。',
+    mechanicsNoteZh: 'toxpwr=0，silent_toxin=TRUE；本模拟器以「饱食代谢效率 ≤0.8x（饥饿）」近似饥饿产毒条件。',
+    onMobLife(ctx, _inst, ratio, dt) {
+      if (ctx.state.metabolismEfficiency <= 0.8) {
+        ctx.state.tox += 1 * ratio * dt;
+      }
+    },
+  },
+  {
+    id: 'coniine',
+    enName: 'Coniine',
+    zhName: '毒芹碱',
+    aliases: ['毒芹素'],
+    category: 'toxin',
+    targets: ['毒素', '窒息'],
+    color: '#7DC3A0',
+    ph: 7,
+    metabolizationRate: 0.06 * REAGENTS_METABOLISM, // 0.012u/s
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 1.75,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '超慢代谢窒息毒药（0.012u/s，1u 持续 83s）：每秒 0.875 毒素伤并迅速将失呼吸层数顶满至 5，令目标持续缺氧窒息！',
+    mechanicsNoteZh: 'toxpwr=1.75（纯度缩放）+ 失呼吸强制补至 5 层；极难自然排空，需尽快使用清血/氨化汞。',
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+      if (ctx.state.losebreath < 5) {
+        ctx.state.losebreath = Math.min(ctx.state.losebreath + 41.67 * ratio * dt, 5);
+      }
+    },
+  },
+  {
+    id: 'spewium',
+    enName: 'Spewium',
+    zhName: '喷吐素',
+    aliases: ['催吐毒'],
+    category: 'toxin',
+    targets: ['清毒清除', '抗晕止吐'],
+    color: '#2f6617',
+    ph: 7,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 29,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '剧烈催吐毒剂：第 12 周期起高频呕吐（清胃并每次额外排出血液其他毒素 0.5u/s，10% 吐血）；过量 29u 且 >33t 甚至呕出内脏！',
+    mechanicsNoteZh: 'toxpwr=0；过量阈值 29u，>33t 时每秒 7.5% 概率触发呕血与器官脱出（本模拟器以失血与危险事件提示）。',
+    onMobLife(ctx, inst, ratio, dt) {
+      if (inst.currentCycle > 11) {
+        const p = ctx.chance(Math.min(31, inst.currentCycle));
+        if (p > 0) {
+          if (ctx.rngMode === 'expected') {
+            ctx.state.bloodVolume = Math.max(0, ctx.state.bloodVolume - 20 * 0.1 * p);
+            ctx.state.tox = Math.max(0, ctx.state.tox - 3 * 0.9 * p);
+          } else {
+            ctx.triggerVomit({ loseBlood: ctx.rng() < 0.1, sourceLabel: '喷吐素' });
+          }
+          for (const other of ctx.state.blood) {
+            if (other.id === inst.id) continue;
+            const odef = REAGENTS[other.id];
+            if (odef?.isToxin) {
+              other.volume = Math.max(
+                0,
+                other.volume - 0.5 * (odef.purgeMultiplier ?? 1) * ratio * dt * p,
+              );
+            }
+          }
+        }
+      }
+    },
+    overdoseProcess(ctx, inst) {
+      if (inst.currentCycle > 33) {
+        const p = ctx.chance(7.5);
+        if (p > 0) {
+          ctx.state.bloodVolume = Math.max(0, ctx.state.bloodVolume - 20 * p);
+          if (ctx.rngMode === 'random' || !inst.data.spewOrganLogged) {
+            inst.data.spewOrganLogged = true;
+            ctx.addEvent('danger', 'overdose', '喷吐素过量：呕出内脏！', '喷吐素过量且周期 >33，剧烈呕血并有器官脱出风险！');
+          }
+        }
+      }
+    },
+  },
+  {
+    id: 'curare',
+    enName: 'Curare',
+    zhName: '箭毒',
+    category: 'toxin',
+    targets: ['毒素', '窒息', '致幻/神经'],
+    color: '#191919',
+    ph: 7,
+    metabolizationRate: 0.125 * REAGENTS_METABOLISM, // 0.025u/s
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 1,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '慢代谢连锁麻痹箭毒（0.025u/s）：持续毒素伤（0.5/s）+ 高额窒息伤（2×ratio×dt），第 12 周期起进入连锁瘫痪！',
+    mechanicsNoteZh: 'toxpwr=1（纯度缩放），配合每 tick 额外窒息伤（2×ratio×dt），在 0.025u/s 速率下单 1u 持续 40 秒。',
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+      if (inst.currentCycle === 12) {
+        ctx.addEvent('danger', 'status', '箭毒连锁瘫痪触发', '箭毒进入第 12 周期，目标陷入持续全身麻痹！');
+      }
+      ctx.state.oxy += 2 * ratio * dt;
+    },
+  },
+  {
+    id: 'heparin',
+    enName: 'Heparin',
+    zhName: '肝素',
+    aliases: ['抗凝剂', '抗凝血毒'],
+    category: 'toxin',
+    targets: ['清毒清除', '止血'],
+    color: '#C8C8C8',
+    ph: 11.6,
+    metabolizationRate: 0.2 * REAGENTS_METABOLISM, // 0.04u/s
+    defaultPurity: REAGENT_STANDARD_PURITY,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    silentToxin: true,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    metabolizedTraits: ['TRAIT_BLOOD_FOUNTAIN'],
+    summaryZh: '强力抗凝毒剂（0.04u/s）：挂载抗凝出血加速（阻止自然凝血且出血每 tick +0.25），并按 5×ratio×dt 快速清除体内血石（凝血剂）！',
+    mechanicsNoteZh: 'toxpwr=0，silent_toxin=TRUE；在存在出血伤口时会令失血迅速恶化，须先清除肝素再施用凝血剂。',
+    onMobLife(ctx, _inst, ratio, dt) {
+      if (ctx.getBloodReagent('coagulant')) {
+        ctx.removeBloodReagent('coagulant', 5 * ratio * dt);
+      }
+    },
+  },
+  {
+    id: 'rotatium',
+    enName: 'Rotatium',
+    zhName: '旋转素',
+    category: 'toxin',
+    targets: ['毒素', '致幻/神经'],
+    color: '#AC88CA',
+    ph: 6.2,
+    metabolizationRate: 0.6 * REAGENTS_METABOLISM, // 0.12u/s
+    defaultPurity: REAGENT_STANDARD_PURITY,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0.5,
+    silentToxin: true,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '视角旋转恶搞毒素（0.12u/s）：每秒造成 0.25 毒素伤，第 20 周期起令玩家游戏画面持续左右摇晃旋转。',
+    mechanicsNoteZh: 'toxpwr=0.5，silent_toxin=TRUE，纯度影响毒素伤害。',
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+      if (inst.currentCycle === 20) {
+        ctx.addEvent('warn', 'status', '旋转素视角旋转生效', '目标画面开始大幅左右摇晃旋转，干扰操作与方向感。');
+      }
+    },
+  },
+  {
+    id: 'delayed',
+    enName: 'Toxin Microcapsules',
+    zhName: '毒素微胶囊',
+    aliases: ['延时毒素', '微囊毒素'],
+    category: 'toxin',
+    targets: ['毒素'],
+    color: '#CF3600',
+    ph: 7,
+    metabolizationRate: 0,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '延迟释放剧毒微囊：前 31 个周期（62s）零消耗潜伏；第 32 周期起外壳溶解，以常规速率爆发 2.5 毒素/s（5 tox/tick）并概率瘫痪！',
+    mechanicsNoteZh: 'metabolization_rate=0（潜伏期不消耗）；第 32 周期起自行消耗 0.2×代谢效率×dt 并每秒 5% 概率瘫痪 2s。',
+    onMobLife(ctx, inst, _ratio, dt) {
+      if (inst.currentCycle <= 31) return;
+      if (inst.currentCycle === 32) {
+        ctx.addEvent('danger', 'vital', '毒素微胶囊破壳激活！', '潜伏 62 秒后微胶囊溶解，开始高频释放剧毒（5 tox/tick）！');
+      }
+      const consumed = REAGENTS_METABOLISM * ctx.state.metabolismEfficiency * dt;
+      inst.volume = Math.max(0, inst.volume - consumed);
+      ctx.state.tox += 0.5 * 5 * dt;
+    },
+  },
+  {
+    id: 'mimesbane',
+    enName: "Mime's Bane",
+    zhName: '默剧演员之灾',
+    aliases: ['哑剧克星'],
+    category: 'toxin',
+    targets: ['致幻/神经'],
+    color: '#F0F8FF',
+    ph: 1.7,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: REAGENT_STANDARD_PURITY,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    silentToxin: true,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    metabolizedTraits: ['TRAIT_EMOTEMUTE'],
+    summaryZh: '非致命神经干扰毒：代谢期间禁止目标做出任何表情/手势动作（TRAIT_EMOTEMUTE），无 HP 伤害。',
+    mechanicsNoteZh: 'toxpwr=0，silent_toxin=TRUE。',
+  },
+  {
+    id: 'bonehurtingjuice',
+    enName: 'Bone Hurting Juice',
+    zhName: '骨痛汁',
+    aliases: ['痛骨汁'],
+    category: 'toxin',
+    targets: ['耐力', '钝伤'],
+    color: '#AAAAAA77',
+    ph: 3.1,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: REAGENT_STANDARD_PURITY,
+    overdoseThreshold: 50,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    silentToxin: true,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '耐力消耗型恶搞毒剂：每秒造成 3.25 点耐力损耗；过量 50u 时每秒 2% 概率随机骨折四肢造成 20 点钝伤并伴随高额创伤加值！',
+    mechanicsNoteZh: 'toxpwr=0，silent_toxin=TRUE；过量阈值 50u（默认纯度 75%，满纯上浮至 62.5u）。',
+    onMobLife(ctx, _inst, ratio, dt) {
+      ctx.state.stamina = Math.min(MAX_STAMINA, ctx.state.stamina + 3.25 * ratio * dt);
+      ctx.markStaminaHit();
+    },
+    overdoseProcess(ctx) {
+      const p = ctx.chance(2);
+      if (p > 0) {
+        ctx.state.brute += 20 * p;
+        if (ctx.rngMode === 'random') {
+          ctx.addEvent('danger', 'overdose', '骨痛汁过量：四肢骨折！', '四肢之一突然脆裂，造成 20 点钝伤与高创伤加值！');
+        }
+      }
+    },
+  },
+  {
+    id: 'bungotoxin',
+    enName: 'Bungotoxin',
+    zhName: '邦戈毒素',
+    aliases: ['邦戈果毒', '心脏毒'],
+    category: 'toxin',
+    targets: ['心脏'],
+    color: '#EBFF8E',
+    ph: 7,
+    metabolizationRate: 0.5 * REAGENTS_METABOLISM, // 0.1u/s
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    silentToxin: true,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '隐蔽专攻心脏毒剂（0.1u/s）：无表面毒素伤，每 tick 造成 3 点心脏损伤（超过肝脏耐受后约需 ~7u 代谢即可诱发心衰骤停）！',
+    mechanicsNoteZh: 'toxpwr=0，silent_toxin=TRUE；若目标同时处于眩晕状态，还会附加眩晕时长一半的混乱时间。',
+    onMobLife(ctx, _inst, ratio, dt) {
+      ctx.adjustOrganDamage('heart', 3 * ratio * dt);
+      if (ctx.state.dizzy > 0) {
+        ctx.state.confusion = Math.max(ctx.state.confusion, ctx.state.dizzy / 2);
+      }
+    },
+  },
+  {
+    id: 'leadacetate',
+    enName: 'Lead Acetate',
+    zhName: '乙酸铅',
+    aliases: ['铅糖', '醋酸铅'],
+    category: 'toxin',
+    targets: ['毒素', '大脑', '耳朵'],
+    color: '#2b2b2b',
+    ph: 7,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0.5,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '甜味重金属慢毒：每秒造成 0.25 毒素伤，同时持续损伤大脑（0.5/s）与耳朵（0.5/s），并偶发 5s 混乱。',
+    mechanicsNoteZh: 'toxpwr=0.5（纯度缩放），脑损与耳损不受纯度影响。',
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+      ctx.adjustOrganDamage('ears', 0.5 * ratio * dt);
+      ctx.adjustOrganDamage('brain', 0.5 * ratio * dt);
+      const p = ctx.chance(0.5);
+      if (p > 0) ctx.state.confusion += 5 * p;
+    },
+  },
+  makeSimpleToxin({
+    id: 'hunterspider',
+    enName: 'Spider Toxin',
+    zhName: '蜘蛛毒素',
+    aliases: ['猎蛛毒'],
+    color: '#CF3600',
+    ph: 7,
+    toxpwr: 1.5,
+    healthRequired: 40,
+    liverDamageMultiplier: 0,
+    summaryZh: '蜘蛛削弱毒：目标血量 > 40 时每秒造成 0.75 毒素伤，血量 ≤ 40 后停止产毒（不伤肝）。',
+    mechanicsNoteZh: 'health_required=40，liver_damage_multiplier=0；不会单独致死但可将目标快速削弱至 40 HP。',
+  }),
+  {
+    id: 'viperspider',
+    enName: 'Viper Spider Toxin',
+    zhName: '蝰蛇蜘蛛毒素',
+    aliases: ['毒蛇蜘蛛毒'],
+    category: 'toxin',
+    targets: ['毒素', '致幻/神经'],
+    color: '#CF3600',
+    ph: 7,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 5,
+    liverDamageMultiplier: 0,
+    liverToleranceMultiplier: 1,
+    healthRequired: 10,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '高烈度致幻蛛毒：目标血量 > 10 时每秒爆发 2.5 毒素伤（每 tick 5 tox）并持续致幻，血量 ≤ 10 后停止产毒（不伤肝）。',
+    mechanicsNoteZh: 'health_required=10，toxpwr=5，liver_damage_multiplier=0；纯度影响毒素伤害。',
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+    },
+  },
+  {
+    id: 'tetrodotoxin',
+    enName: 'Tetrodotoxin',
+    zhName: '河豚毒素',
+    aliases: ['TTX'],
+    category: 'toxin',
+    targets: ['毒素', '耐力', '窒息', '大脑', '肺部', '心脏'],
+    color: '#EEEEEE',
+    ph: 7,
+    metabolizationRate: 0.1 * REAGENTS_METABOLISM, // 0.02u/s
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    silentToxin: true,
+    liverDamageMultiplier: 1.25,
+    liverToleranceMultiplier: 0.1,
+    purgeMultiplier: 0.15,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '无味无色极难清除的阶梯式神经剧毒（0.02u/s，清毒抗性 0.15×，肝脏耐受仅 0.1×）：随周期递进引发反胃→耐力崩溃→脑肺损伤→四肢逐一麻痹→阻断呼吸(>28t)→心脏骤停(>38t)！',
+    mechanicsNoteZh: '7–12t 反胃颤抖；13–20t toxpwr=0.5+高耐力损+失呼吸；21–28t toxpwr=1+脑/肺伤；≥29t toxpwr=1.5+彻底阻断呼吸；四肢全麻且 >38t 概率心停！',
+    onMobLife(ctx, inst, ratio, dt) {
+      const c = inst.currentCycle;
+      let dynToxpwr = 0;
+      const paralyzedCount = typeof inst.data.paralyzedCount === 'number' ? inst.data.paralyzedCount : 0;
+
+      const tryParalyze = (pct: number) => {
+        if (paralyzedCount >= 4) return;
+        const hit = ctx.discreteChance(pct);
+        if (hit) {
+          const nextCount = Math.min(4, paralyzedCount + 1);
+          inst.data.paralyzedCount = nextCount;
+          ctx.addEvent(
+            'danger',
+            'status',
+            `河豚毒素肢体麻痹 (${nextCount}/4)`,
+            nextCount >= 4
+              ? '四肢已全部麻痹！周期 >38 后随时可能触发心脏骤停！'
+              : `河豚毒素导致 ${nextCount} 处四肢丧失知觉与运动能力。`,
+          );
+        }
+      };
+
+      if (c >= 7 && c <= 12) {
+        const pJit = ctx.chance(20);
+        if (pJit > 0) ctx.state.jitter = Math.max(ctx.state.jitter, 5 * ctx.randRange(2, 3) * ratio * pJit);
+        ctx.state.disgust = Math.min(100, ctx.state.disgust + 17.5 * ratio * dt);
+      } else if (c >= 13 && c <= 20) {
+        dynToxpwr = 0.5;
+        ctx.state.stamina = Math.min(MAX_STAMINA, ctx.state.stamina + 22.5 * ratio * dt);
+        ctx.markStaminaHit();
+        const pBreath = ctx.chance(20);
+        if (pBreath > 0) ctx.state.losebreath += 5 * ratio * pBreath;
+        const pJit = ctx.chance(40);
+        if (pJit > 0) ctx.state.jitter = Math.max(ctx.state.jitter, 5 * ctx.randRange(2, 3) * ratio * pJit);
+        ctx.state.disgust = Math.min(100, ctx.state.disgust + 15 * ratio * dt);
+        tryParalyze(4);
+        const pConf = ctx.chance(10);
+        if (pConf > 0) ctx.state.confusion += ctx.randRange(6, 8) * pConf;
+      } else if (c >= 21 && c <= 28) {
+        dynToxpwr = 1;
+        ctx.adjustOrganDamage('brain', 0.5);
+        ctx.adjustOrganDamage('lungs', 0.7);
+        const pBreath = ctx.chance(40);
+        if (pBreath > 0) ctx.state.losebreath += 10 * ratio * pBreath;
+        ctx.state.disgust = Math.min(100, ctx.state.disgust + 15 * ratio * dt);
+        ctx.state.stamina = Math.min(MAX_STAMINA, ctx.state.stamina + 25 * ratio * dt);
+        ctx.markStaminaHit();
+        tryParalyze(8);
+        const pConf = ctx.chance(10);
+        if (pConf > 0) ctx.state.confusion += ctx.randRange(6, 8) * pConf;
+      } else if (c >= 29) {
+        dynToxpwr = 1.5;
+        if (c === 29) {
+          ctx.addEvent('danger', 'status', '河豚毒素阻断呼吸！', '周期 >28，呼吸中枢受抑制导致完全无法自主呼吸！');
+        }
+        ctx.adjustOrganDamage('brain', 1, 200);
+        ctx.adjustOrganDamage('lungs', 1.4);
+        ctx.state.stamina = Math.min(MAX_STAMINA, ctx.state.stamina + 25 * ratio * dt);
+        ctx.markStaminaHit();
+        ctx.state.disgust = Math.min(100, ctx.state.disgust + 10 * ratio * dt);
+        tryParalyze(15);
+        const pConf = ctx.chance(20);
+        if (pConf > 0) ctx.state.confusion += ctx.randRange(6, 8) * pConf;
+      }
+
+      inst.data.toxpwr = dynToxpwr;
+      if (dynToxpwr > 0) {
+        applyBaseToxinLife(ctx, inst, this, ratio, dt, dynToxpwr);
+      }
+
+      const curParalyzed = typeof inst.data.paralyzedCount === 'number' ? inst.data.paralyzedCount : 0;
+      if (c > 38 && curParalyzed >= 4 && !ctx.state.heartAttack && ctx.discreteChance(5)) {
+        ctx.state.heartAttack = true;
+        ctx.addEvent('danger', 'organ', '河豚毒素诱发心脏骤停！', '四肢全麻且周期 >38，河豚毒素令心脏骤停！');
+      }
+    },
+  },
+  makeSimpleToxin({
+    id: 'gatfruit',
+    enName: 'Phytotoxin',
+    zhName: '植物毒素',
+    aliases: ['枪果毒素'],
+    color: '#CF3600',
+    ph: 7,
+    toxpwr: 1,
+    liverDamageMultiplier: 0,
+    summaryZh: '枪果植物毒：每秒造成 0.5 点毒素伤害，不额外损伤肝脏（liver_damage_multiplier=0）。',
+    mechanicsNoteZh: '标准毒素代谢（0.2u/s），受肝脏耐受过滤但不伤肝。',
+  }),
+  {
+    id: 'gibbium',
+    enName: 'Gibbium',
+    zhName: '吉比姆',
+    aliases: ['碎尸素', '自爆毒'],
+    category: 'toxin',
+    targets: ['致幻/神经'],
+    color: '#ff0000',
+    ph: 7,
+    metabolizationRate: 4 * REAGENTS_METABOLISM, // 0.8u/s
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    silentToxin: true,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '极快消耗的致死病菌诱发剂（0.8u/s）：持续代谢达第 5 周期即强制感染致命非传染性 GBS（不及时用太空西林将直接碎尸）！',
+    mechanicsNoteZh: 'toxpwr=0，silent_toxin=TRUE；本模拟器未建传染病进程，达第 5 周期（约需 ≥4u）时触发危险告警。',
+    onMobLife(ctx, inst) {
+      if (inst.currentCycle === 5) {
+        ctx.addEvent('danger', 'vital', '吉比姆触发致命 GBS 病症！', '吉比姆持续至第 5 周期，强制感染非传染性 GBS（终末碎尸，须尽快施用太空西林治愈）！');
+      }
+    },
+  },
+  {
+    id: 'spider_serum',
+    enName: 'Spider Serum',
+    zhName: '蜘蛛血清',
+    category: 'toxin',
+    targets: ['补血', '致幻/神经'],
+    color: '#000000',
+    ph: 7,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    summaryZh: '血肉异变血清：每 tick 有 10% 概率吐血(-20u)并产小蜘蛛；持续代谢满 30 周期（需 ≥12u）将永久异变为巨型蜘蛛！',
+    mechanicsNoteZh: 'toxpwr=0；上游每 tick 使用原版 prob(10) 判定吐血与产卵。',
+    onMobLife(ctx, inst) {
+      if (ctx.rngMode === 'expected') {
+        ctx.state.bloodVolume = Math.max(0, ctx.state.bloodVolume - 20 * 0.1);
+      } else if (ctx.rng() < 0.1) {
+        ctx.triggerVomit({ loseBlood: true, sourceLabel: '蜘蛛血清' });
+      }
+      if (inst.currentCycle === 30) {
+        ctx.addEvent('danger', 'vital', '蜘蛛血清异变完成！', '持续代谢满 30 周期，目标已完全转化为巨型蜘蛛！');
+      }
+    },
+  },
+  {
+    id: 'berserker',
+    enName: 'Berserker Toxin',
+    zhName: '狂战士毒素',
+    aliases: ['狂暴毒素'],
+    category: 'toxin',
+    targets: ['止痛', '耐力', '大脑', '毒素'],
+    color: '#ad378d',
+    ph: 7,
+    metabolizationRate: REAGENTS_METABOLISM,
+    defaultPurity: 1,
+    overdoseThreshold: 0,
+    inverseChemVal: 0,
+    isMedicine: false,
+    isToxin: true,
+    toxpwr: 0.2,
+    silentToxin: true,
+    liverDamageMultiplier: 1,
+    liverToleranceMultiplier: 1,
+    reverseMetabolism: false,
+    penetratesSkin: 'VAPOR',
+    metabolizedTraits: ['TRAIT_ANALGESIA', 'TRAIT_STIMULATED'],
+    summaryZh: '战斗狂暴神经毒：赋予止痛与兴奋，每秒大幅恢复耐力（-10/s）并在濒临耐力倒地时一次性燃尽全量抵消倒地；代价是脑伤（0.75/s）与轻微毒伤（0.1/s）。',
+    mechanicsNoteZh: 'toxpwr=0.2（纯度缩放），silent_toxin=TRUE；含致痉挛副作用与兴奋剂成瘾（30u）。',
+    onMobLife(ctx, inst, ratio, dt) {
+      applyBaseToxinLife(ctx, inst, this, ratio, dt);
+      ctx.adjustOrganDamage('brain', 0.75 * ratio * dt);
+      ctx.state.stamina = Math.max(0, ctx.state.stamina - 10 * ratio * dt);
+    },
+  },
 ];
 
 /**
@@ -4913,6 +6864,41 @@ export const PURITY_DEPENDENT_EFFECT_IDS: ReadonlySet<string> = new Set([
   'chloralhydrate',
   'fentanyl',
   'zombiepowder',
+  'acid',
+  'fluacid',
+  'nitracid',
+  'industrial_waste',
+  'c4_b_gone',
+  'plasma',
+  'hot_ice',
+  'carpotoxin',
+  'ghoulpowder',
+  'plantbgone',
+  'weedkiller',
+  'pestkiller',
+  'pestkiller_organic',
+  'spore',
+  'spore_burning',
+  'fakebeer',
+  'coffeepowder',
+  'teapowder',
+  'mushroom_powder',
+  'mutetoxin',
+  'formaldehyde',
+  'venom',
+  'cyanide',
+  'bad_food',
+  'initropidril',
+  'sulfonal',
+  'coniine',
+  'curare',
+  'rotatium',
+  'leadacetate',
+  'hunterspider',
+  'viperspider',
+  'tetrodotoxin',
+  'gatfruit',
+  'berserker',
   // drugs
   'krokodil',
   'opium',

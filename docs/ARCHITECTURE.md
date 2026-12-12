@@ -50,7 +50,7 @@
 | :--- | :--- |
 | [src/components/NumericInput.tsx](../src/components/NumericInput.tsx) | 通用受控数字输入框：编辑期保留临时文本，失焦/`Enter` 校验提交，`Esc` 取消 |
 | [src/components/HeaderBar.tsx](../src/components/HeaderBar.tsx) | 顶部栏：自动/固定时长切换、期望/随机模式与种子、基准对比、分享/导入、重置、药品图鉴与关于入口 |
-| [src/components/PatientPanel.tsx](../src/components/PatientPanel.tsx) | 可折叠患者初始状态面板：五维伤害与快捷填充、器官损伤与肝脏型号、血量/出血/伤口、体温/环境、药物过敏与化学过敏配置 |
+| [src/components/PatientPanel.tsx](../src/components/PatientPanel.tsx) | 可折叠患者初始状态面板：五维伤害与快捷填充、器官损伤与肝脏型号、血量/出血/伤口、体温/环境、穿衣与体表酸蚀防护（简化/详细4区）、药物过敏与化学过敏配置 |
 | [src/components/RegimenPanel.tsx](../src/components/RegimenPanel.tsx) | 全分组给药工作区：存档管理与 JSON 导入导出、1:1 纯文本菜谱抽屉、MRU 活动分组与单药轻量卡片、手柄拖拽、速添胶囊与配伍/过敏预警 |
 | [src/components/RegimenDndPrimitives.tsx](../src/components/RegimenDndPrimitives.tsx) | `@dnd-kit/core` 仅手柄触发的分组/成员拖拽与拆出放置封装 |
 | [src/components/ReagentFloat.tsx](../src/components/ReagentFloat.tsx) | 药品详情浮层（悬停提示与点击固定多浮窗共用）：跟随锚点定位、视口/滚动列边界夹取与离开视口自动收起 |
@@ -75,6 +75,7 @@
 
 1. **计划给药投递**：`startTime <= time` 时按途径入体（同 `groupId` 的复合贴片合入单条目共享 `0.75u/t`；同 `groupId` 的合装静滴合入单条目按 `ivRate` 共享泵速；`INJECT / INGEST / TOUCH / VAPOR` 即时投递，`INGEST` 入胃，接触/蒸气按防护率折算）并执行体内反应。
    1b. **活跃缓释处理**：复合贴片与合装静滴按各组分当前余量比例分摊本 tick 总释放量后再触发体内反应；`PATCH` 在静滞下暂停、`IV_DRIP` 不受静滞暂停；余量 `< 0.01u` 移除。
+   1c. **体表穿衣酸蚀推进（详细模式）**：当患者启用 4 区详细穿衣模拟（头/躯干/双臂/双腿）时，按 `SSacid` 1s 步长推进残酸对常规衣物（默认耐久 `200`）的腐蚀与衰减；耐久归零熔穿后该区后续酸液直接灼伤裸露肢体（简化模式直接按 `1 - touchProtection` 折算体表裸露比例；`acidproof` 护具完全免疫）。
 2. **胃部排空至血液**（非静滞、存活、胃未衰竭）：
    `amount = min((roundStep(0.05 * stomachVol, 0.05) + max(metabRate, 0.25)) * dt, stomachVol)`
    以 `creationPurity` 且 `isLivingHolder = false` 转入血液（并继承胃内实例 `data` 标记，供僵尸粉口服假死等机制使用）并触发体内反应。

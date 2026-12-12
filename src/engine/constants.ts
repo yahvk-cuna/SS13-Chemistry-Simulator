@@ -1,4 +1,67 @@
-import type { MobStat } from './types';
+import type { ClothingZone, ClothingZoneCoverage, MobStat } from './types';
+
+export const CLOTHING_DEFAULT_INTEGRITY = 200; // /obj/item/clothing::max_integrity
+export const MOVABLE_ACID_VOLUME_MAX = 300; // code/__DEFINES/acid.dm
+export const MOVABLE_ACID_DAMAGE_MAX = 300;
+export const ACID_DECAY_BASE = 1;
+export const ACID_DECAY_SCALING = 1;
+
+export const CLOTHING_ZONE_META: ReadonlyArray<{
+  zone: ClothingZone;
+  label: string;
+  bodypartCount: number;
+}> = [
+  { zone: 'head', label: '头部', bodypartCount: 1 },
+  { zone: 'chest', label: '躯干', bodypartCount: 1 },
+  { zone: 'arms', label: '双臂', bodypartCount: 2 },
+  { zone: 'legs', label: '双腿', bodypartCount: 2 },
+];
+
+export interface ClothingPreset {
+  id: string;
+  label: string;
+  touchProtection: number;
+  zones: Record<ClothingZone, ClothingZoneCoverage>;
+  integrity: number;
+}
+
+export const CLOTHING_PRESETS: ReadonlyArray<ClothingPreset> = [
+  {
+    id: 'naked',
+    label: '裸体无衣',
+    touchProtection: 0,
+    zones: { head: 'none', chest: 'none', arms: 'none', legs: 'none' },
+    integrity: CLOTHING_DEFAULT_INTEGRITY,
+  },
+  {
+    id: 'crew',
+    label: '常规船员服(露头)',
+    touchProtection: 0,
+    zones: { head: 'none', chest: 'normal', arms: 'normal', legs: 'normal' },
+    integrity: CLOTHING_DEFAULT_INTEGRITY,
+  },
+  {
+    id: 'masked_crew',
+    label: '常服+面罩',
+    touchProtection: 0.25,
+    zones: { head: 'normal', chest: 'normal', arms: 'normal', legs: 'normal' },
+    integrity: CLOTHING_DEFAULT_INTEGRITY,
+  },
+  {
+    id: 'biosuit',
+    label: '生化防护服',
+    touchProtection: 1,
+    zones: { head: 'normal', chest: 'normal', arms: 'normal', legs: 'normal' },
+    integrity: CLOTHING_DEFAULT_INTEGRITY,
+  },
+  {
+    id: 'acidproof',
+    label: '耐酸防护装',
+    touchProtection: 1,
+    zones: { head: 'acidproof', chest: 'acidproof', arms: 'acidproof', legs: 'acidproof' },
+    integrity: CLOTHING_DEFAULT_INTEGRITY,
+  },
+];
 
 export const UPSTREAM_BASELINE = {
   repo: 'TianguanStation/Tianguan13',

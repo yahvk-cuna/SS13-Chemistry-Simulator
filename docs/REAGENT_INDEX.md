@@ -4,7 +4,7 @@
 > 按多特征交集筛选或获取 `reagents.ts` 实时行号请运行：`bun run reagents -- [--trait <特征>] [--category <分类>] [关键词]`。
 > 上游 `Tianguan13` 对应 `.dm` 源码路径映射（按归类默认文件 + 例外清单）见 [UPSTREAM_CACHE.md](UPSTREAM_CACHE.md) 第 2 节。
 
-- **收录总数**：155 种
+- **收录总数**：220 种
 - **机制特征（`--trait`）**：`无过敏`、`纯度无关效果`、`无过量(无OD)`、`有过量(OD)`、`有逆反应`、`无肝可代`、`死后生效`、`阿片类`
 - **作用靶点（`--trait`）**：`全伤`、`钝伤`、`烧伤`、`毒素`、`窒息`、`耐力`、`止血`、`补血`、`伤口愈合`、`清毒清除`、`危急抢救`、`止痛`、`大脑`、`心脏`、`肝脏`、`肺部`、`胃部`、`眼睛`、`耳朵`、`辐射`、`专效解毒`、`抗晕止吐`、`镇静催眠`、`促醒清醒`、`致幻/神经`、`温控灭火`、`尸体复活`、`催化/底物`
 
@@ -124,7 +124,7 @@
 | `anacea` | 安纳西 | toxin | 清毒清除 | 0.016u/s · 无OD · 75% | 纯度影响药效 · 毒素 |
 | `lexorin` | 莱克索林 | toxin | 窒息 | 0.2u/s · 无OD · 75% | 纯度影响药效 · 毒素 |
 | `histamine` | 组胺 | toxin | 毒素 | 0.05u/s · OD 30u | 毒素 |
-| `mindbreaker` | 碎心者毒素 | toxin | 致幻/神经 | 0.2u/s · 无OD · 75% | 毒素 |
+| `mindbreaker` | 碎心者毒素 | toxin | 致幻/神经 | 0.2u/s · 无OD · 75% | 逆→`rosenol`(<25%) · 毒素 |
 | `ethanol` | 乙醇 | helper | 催化/底物 | 0.06u/s · 无OD | 酒精 |
 | `sugar` | 糖 | helper | 催化/底物 | 1u/s · OD 120u | — |
 | `water` | 水 | helper | 催化/底物、补血、温控灭火 | 0.2u/s · 无OD | — |
@@ -165,3 +165,68 @@
 | `thc` | THC | drug | 致幻/神经、镇静催眠 | 0.1u/s · OD 30u | 纯度影响药效 · 毒品 |
 | `thc_concentrated` | 浓缩 THC | drug | 致幻/神经、镇静催眠 | 0.1u/s · OD 30u | 纯度影响药效 · 毒品 |
 | `copium` | 自欺剂 | drug | 抗晕止吐、致幻/神经 | 0.1u/s · OD 30u | 毒品 |
+| `acid` | 硫酸 | toxin | 钝伤、烧伤、毒素 | 0.2u/s · 无OD | 纯度影响药效 · 无肝可代 · 毒素 |
+| `fluacid` | 氟硫酸 | toxin | 钝伤、烧伤、毒素 | 0.2u/s · 无OD · 75% | 纯度影响药效 · 无肝可代 · 毒素 |
+| `nitracid` | 硝酸 | toxin | 钝伤、烧伤、毒素 | 0.2u/s · 无OD · 75% | 纯度影响药效 · 无肝可代 · 毒素 |
+| `industrial_waste` | 工业废料 | toxin | 钝伤、烧伤、毒素 | 0.2u/s · 无OD · 75% | 纯度影响药效 · 无肝可代 · 毒素 |
+| `bio_acid` | 适应性生物酸 | toxin | 钝伤、烧伤 | 0.2u/s · 无OD | 无肝可代 · 毒素 |
+| `c4_b_gone` | c4-b-gone | toxin | 钝伤、烧伤、毒素 | 0.2u/s · 无OD | 纯度影响药效 · 无肝可代 · 毒素 |
+| `hydrogen_peroxide` | 过氧化氢 | helper | 烧伤 | 0.2u/s · 无OD | — |
+| `acetone_oxide` | 过氧化丙酮 | helper | 烧伤、温控灭火 | 0.2u/s · 无OD | — |
+| `fuel` | 焊接燃料 | helper | 毒素、温控灭火 | 0.2u/s · 无OD | — |
+| `clf3` | 三氟化氯 | helper | 烧伤、温控灭火 | 2u/s · 无OD | — |
+| `phlogiston` | 燃素 | helper | 烧伤、温控灭火 | 0.2u/s · 无OD | 无肝可代 |
+| `napalm` | 凝固汽油 | helper | 烧伤、温控灭火 | 0.2u/s · 无OD | 无肝可代 |
+| `thermite` | 铝热剂 | helper | 烧伤 | 0.2u/s · 无OD | — |
+| `methanol` | 甲醇 | inverse | 眼睛 | 0.05u/s · 无OD | 逆产物 |
+| `ipecacide` | 吐根苷 | inverse | 抗晕止吐 | 0.05u/s · 无OD | 逆产物 |
+| `rosenol` | 罗森诺尔 | inverse | 致幻/神经 | 0.1u/s · 无OD | 逆产物 |
+| `mutagen` | 不稳定诱变剂 | toxin | 毒素、致幻/神经 | 0.2u/s · 无OD · 75% | 毒素 |
+| `plasma` | 等离子 | toxin | 毒素、温控灭火 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `hot_ice` | 热冰沙冰 | toxin | 毒素、温控灭火 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `carnivorousblood` | 食肉之血 | toxin | 补血 | 0.3u/s · 无OD | 无肝可代 · 死后生效 · 毒素 |
+| `slimejelly` | 史莱姆果冻 | toxin | 毒素、钝伤 | 0.2u/s · 无OD | 毒素 |
+| `carpotoxin` | 鲤毒素 | toxin | 毒素 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `ghoulpowder` | 食尸鬼粉末 | toxin | 毒素、窒息、致幻/神经 | 0.2u/s · 无OD · 75% | 纯度影响药效 · 毒素 |
+| `mindbreaker_fish` | 水母致幻剂 | toxin | 致幻/神经 | 0.2u/s · 无OD · 75% | 逆→`rosenol`(<25%) · 毒素 |
+| `plantbgone` | Plant-B-Gone | toxin | 毒素 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `weedkiller` | 除草剂 | toxin | 毒素 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `pestkiller` | 杀虫剂 | toxin | 毒素 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `pestkiller_organic` | 天然害虫杀手 | toxin | 毒素 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `spore` | 孢子毒素 | toxin | 毒素、眼睛 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `spore_burning` | 燃烧孢子毒素 | toxin | 毒素、烧伤、温控灭火 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `fakebeer` | B33r | toxin | 镇静催眠、毒素 | 0.3u/s · 无OD | 纯度影响药效 · 毒素 |
+| `coffeepowder` | 咖啡渣 | toxin | 毒素、促醒清醒 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `teapowder` | 研磨茶叶 | toxin | 毒素、促醒清醒 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `mushroom_powder` | 蘑菇粉 | toxin | 毒素 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `mutetoxin` | 沉默毒素 | toxin | 致幻/神经 | 0.2u/s · 无OD · 75% | 纯度影响药效 · 毒素 |
+| `staminatoxin` | 蒂利嗪 | toxin | 耐力 | 0.2u/s · 无OD | 毒素 |
+| `polonium` | 钋 | toxin | 辐射、毒素 | 0.025u/s · 无OD | 毒素 |
+| `formaldehyde` | 甲醛 | toxin | 毒素 | 0.1u/s · 无OD · 75% | 纯度影响药效 · 逆→`methanol`(<25%) · 毒素 |
+| `venom` | 毒液 | toxin | 钝伤、毒素 | 0.05u/s · 无OD | 纯度影响药效 · 毒素 |
+| `cyanide` | 氰化物 | toxin | 毒素、窒息 | 0.025u/s · 无OD · 75% | 纯度影响药效 · 毒素 |
+| `bad_food` | 坏食物 | toxin | 毒素 | 0.05u/s · 无OD | 纯度影响药效 · 毒素 |
+| `itching_powder` | 瘙痒粉 | toxin | 钝伤、毒素 | 0.08u/s · 无OD · 75% | 毒素 |
+| `initropidril` | 伊尼曲匹得 | toxin | 毒素、窒息、心脏 | 0.1u/s · 无OD | 纯度影响药效 · 毒素 |
+| `pancuronium` | 泮库溴铵 | toxin | 窒息、致幻/神经 | 0.05u/s · 无OD | 毒素 |
+| `sodium_thiopental` | 硫喷妥钠 | toxin | 镇静催眠、耐力 | 0.15u/s · 无OD | 毒素 |
+| `sulfonal` | 索佛那 | toxin | 镇静催眠、毒素 | 0.025u/s · 无OD · 75% | 纯度影响药效 · 毒素 |
+| `amanitin` | 鹅膏蕈氨酸 | toxin | 毒素 | 0.1u/s · 无OD | 毒素 |
+| `lipolicide` | 脂解剂 | toxin | 毒素 | 0.1u/s · 无OD · 75% | 逆→`ipecacide`(<25%) · 毒素 |
+| `coniine` | 毒芹碱 | toxin | 毒素、窒息 | 0.012u/s · 无OD | 纯度影响药效 · 毒素 |
+| `spewium` | 喷吐素 | toxin | 清毒清除、抗晕止吐 | 0.2u/s · OD 29u | 毒素 |
+| `curare` | 箭毒 | toxin | 毒素、窒息、致幻/神经 | 0.025u/s · 无OD | 纯度影响药效 · 毒素 |
+| `heparin` | 肝素 | toxin | 清毒清除、止血 | 0.04u/s · 无OD · 75% | 毒素 |
+| `rotatium` | 旋转素 | toxin | 毒素、致幻/神经 | 0.12u/s · 无OD · 75% | 纯度影响药效 · 毒素 |
+| `delayed` | 毒素微胶囊 | toxin | 毒素 | 0u/s · 无OD | 毒素 |
+| `mimesbane` | 默剧演员之灾 | toxin | 致幻/神经 | 0.2u/s · 无OD · 75% | 毒素 |
+| `bonehurtingjuice` | 骨痛汁 | toxin | 耐力、钝伤 | 0.2u/s · OD 50u · 75% | 毒素 |
+| `bungotoxin` | 邦戈毒素 | toxin | 心脏 | 0.1u/s · 无OD | 毒素 |
+| `leadacetate` | 乙酸铅 | toxin | 毒素、大脑、耳朵 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `hunterspider` | 蜘蛛毒素 | toxin | 毒素 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `viperspider` | 蝰蛇蜘蛛毒素 | toxin | 毒素、致幻/神经 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `tetrodotoxin` | 河豚毒素 | toxin | 毒素、耐力、窒息、大脑、肺部、心脏 | 0.02u/s · 无OD | 纯度影响药效 · 毒素 |
+| `gatfruit` | 植物毒素 | toxin | 毒素 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |
+| `gibbium` | 吉比姆 | toxin | 致幻/神经 | 0.8u/s · 无OD | 毒素 |
+| `spider_serum` | 蜘蛛血清 | toxin | 补血、致幻/神经 | 0.2u/s · 无OD | 毒素 |
+| `berserker` | 狂战士毒素 | toxin | 止痛、耐力、大脑、毒素 | 0.2u/s · 无OD | 纯度影响药效 · 毒素 |

@@ -22,6 +22,37 @@ export type MobStat = 'STABLE' | 'SOFT_CRIT' | 'HARD_CRIT' | 'DEAD';
 
 export type OrganSlot = 'liver' | 'heart' | 'lungs' | 'stomach' | 'brain' | 'eyes' | 'ears';
 
+export type ClothingZone = 'head' | 'chest' | 'arms' | 'legs';
+
+export type ClothingProtectionMode = 'simple' | 'detailed';
+
+export type ClothingZoneCoverage = 'none' | 'normal' | 'acidproof';
+
+export interface ClothingProtectionConfig {
+  mode: ClothingProtectionMode;
+  zones: Record<ClothingZone, ClothingZoneCoverage>;
+  integrity: number;
+}
+
+export interface ClothingZoneRuntimeState {
+  zone: ClothingZone;
+  label: string;
+  coverage: ClothingZoneCoverage;
+  integrity: number;
+  maxIntegrity: number;
+  acidPower: number;
+  acidVolume: number;
+  melted: boolean;
+}
+
+export interface ClothingZoneSnapshot {
+  coverage: ClothingZoneCoverage;
+  integrity: number;
+  maxIntegrity: number;
+  acidVolume: number;
+  melted: boolean;
+}
+
 export type LiverTypeId = LiverPreset['id'];
 
 export type EnvironmentPreset = 'normal' | 'cryo' | 'hot' | 'vacuum';
@@ -85,6 +116,12 @@ export interface SimContext {
     detail: string,
   ) => void;
   markStaminaHit: () => void;
+  applyAcidAct: (acidpwr: number, volume: number, sourceLabel?: string) => void;
+  adjustFireStacks: (delta: number, maxCap?: number) => void;
+  igniteMob: () => void;
+  hasHeadCover: () => boolean;
+  hasRadProtection: () => boolean;
+  triggerVomit: (opts?: { loseBlood?: boolean; purgeNonFood?: boolean; sourceLabel?: string }) => void;
 }
 
 export interface ReagentDeprecationInfo {
@@ -190,6 +227,7 @@ export interface PatientConfig {
   unconscious: boolean;
   inStasis: boolean;
   touchProtection: number;
+  clothingProtection: ClothingProtectionConfig;
   husked: boolean;
   allergies: string[];
   chemicalAllergy: boolean;
@@ -250,6 +288,9 @@ export interface SimMutableState {
   unconscious: boolean;
   inStasis: boolean;
   touchProtection: number;
+  clothingMode: ClothingProtectionMode;
+  clothingZones: Record<ClothingZone, ClothingZoneRuntimeState>;
+  disfigured: boolean;
   husked: boolean;
   allergies: string[];
   chemicalAllergy: boolean;
@@ -322,6 +363,11 @@ export interface TickSnapshot {
   eyeBlur: number;
   heartAttack: boolean;
   husked: boolean;
+  onFire: boolean;
+  fireStacks: number;
+  disfigured: boolean;
+  clothingMode: ClothingProtectionMode;
+  clothingZones: Record<ClothingZone, ClothingZoneSnapshot>;
   organs: Record<OrganSlot, { damage: number; maxHealth: number; failing: boolean; statusZh: string }>;
   traits: string[];
   bloodReagents: ReagentSnapshot[];

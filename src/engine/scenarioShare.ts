@@ -1,6 +1,7 @@
 import {
   BLOOD_VOLUME_NORMAL,
   BODYTEMP_NORMAL,
+  CLOTHING_DEFAULT_INTEGRITY,
   DEFAULT_FIXED_DURATION_SECONDS,
   LIVER_PRESETS,
   MAX_DURATION_SECONDS,
@@ -10,6 +11,9 @@ import {
 import { REAGENTS, resolveReagentId } from './reagents';
 import { sanitizeDoseEvent } from './regimenStorage';
 import type {
+  ClothingProtectionConfig,
+  ClothingZone,
+  ClothingZoneCoverage,
   DeliveryMethod,
   DoseEvent,
   EnvironmentPreset,
@@ -192,6 +196,71 @@ export const REAGENT_SHARE_ORDER = [
   'thc',
   'thc_concentrated',
   'copium',
+  'acid',
+  'fluacid',
+  'nitracid',
+  'industrial_waste',
+  'bio_acid',
+  'c4_b_gone',
+  'hydrogen_peroxide',
+  'acetone_oxide',
+  'fuel',
+  'clf3',
+  'phlogiston',
+  'napalm',
+  'thermite',
+  'methanol',
+  'ipecacide',
+  'rosenol',
+  'mutagen',
+  'plasma',
+  'hot_ice',
+  'carnivorousblood',
+  'slimejelly',
+  'carpotoxin',
+  'ghoulpowder',
+  'mindbreaker_fish',
+  'plantbgone',
+  'weedkiller',
+  'pestkiller',
+  'pestkiller_organic',
+  'spore',
+  'spore_burning',
+  'fakebeer',
+  'coffeepowder',
+  'teapowder',
+  'mushroom_powder',
+  'mutetoxin',
+  'staminatoxin',
+  'polonium',
+  'formaldehyde',
+  'venom',
+  'cyanide',
+  'bad_food',
+  'itching_powder',
+  'initropidril',
+  'pancuronium',
+  'sodium_thiopental',
+  'sulfonal',
+  'amanitin',
+  'lipolicide',
+  'coniine',
+  'spewium',
+  'curare',
+  'heparin',
+  'rotatium',
+  'delayed',
+  'mimesbane',
+  'bonehurtingjuice',
+  'bungotoxin',
+  'leadacetate',
+  'hunterspider',
+  'viperspider',
+  'tetrodotoxin',
+  'gatfruit',
+  'gibbium',
+  'spider_serum',
+  'berserker',
 ] as const;
 
 const REAGENT_INDEX_BY_ID: ReadonlyMap<string, number> = new Map(
@@ -203,8 +272,19 @@ const LIVER_TYPE_ORDER: readonly LiverTypeId[] = ['organic', 'evolved', 'cyber_t
 const ENV_ORDER: readonly EnvironmentPreset[] = ['normal', 'cryo', 'hot', 'vacuum'];
 const WOUND_ORDER: readonly WoundSeverity[] = ['none', 'moderate', 'severe', 'critical'];
 const ORGAN_ORDER: readonly OrganSlot[] = ['liver', 'heart', 'lungs', 'stomach', 'brain', 'eyes', 'ears'];
+const CLOTHING_ZONE_ORDER: readonly ClothingZone[] = ['head', 'chest', 'arms', 'legs'];
+const CLOTHING_COV_ORDER: readonly ClothingZoneCoverage[] = ['none', 'normal', 'acidproof'];
+
+export function makeDefaultClothingProtection(): ClothingProtectionConfig {
+  return {
+    mode: 'simple',
+    zones: { head: 'none', chest: 'normal', arms: 'normal', legs: 'normal' },
+    integrity: CLOTHING_DEFAULT_INTEGRITY,
+  };
+}
 
 export function makeBasePatient(overrides: Partial<PatientConfig> = {}): PatientConfig {
+  const defaultClothing = makeDefaultClothingProtection();
   return {
     brute: 0,
     burn: 0,
@@ -228,6 +308,17 @@ export function makeBasePatient(overrides: Partial<PatientConfig> = {}): Patient
     touchProtection: 0,
     husked: false,
     ...overrides,
+    clothingProtection: overrides.clothingProtection
+      ? {
+          mode: overrides.clothingProtection.mode,
+          zones: { ...defaultClothing.zones, ...overrides.clothingProtection.zones },
+          integrity: clamp(
+            Math.round(overrides.clothingProtection.integrity ?? defaultClothing.integrity),
+            10,
+            1000,
+          ),
+        }
+      : defaultClothing,
     allergies: overrides.allergies ? [...overrides.allergies] : [],
     chemicalAllergy: overrides.chemicalAllergy ?? false,
     organs: {
@@ -409,6 +500,11 @@ function computePatientMask(patient: PatientConfig): {
 
   if (patient.touchProtection !== base.touchProtection) pMask |= 1 << 16;
 
+  const cp = patient.clothingProtection;
+  if (cp && cp.mode === 'detailed') {
+    pMask |= 1 << 17;
+  }
+
   return { pMask, orgMask, validAllergyIndices, statusFlags, hasCustomWounds };
 }
 
@@ -473,11 +569,22 @@ function writePatient(
   if (pMask & (1 << 16)) {
     writer.writeU8(Math.round(clamp(patient.touchProtection, 0, 1) * 100));
   }
+
+  if (pMask & (1 << 17)) {
+    const cp = patient.clothingProtection;
+    let zoneByte = 0;
+    CLOTHING_ZONE_ORDER.forEach((z, idx) => {
+      const cIdx = Math.max(0, CLOTHING_COV_ORDER.indexOf(cp.zones[z]));
+      zoneByte |= (cIdx & 0b11) << (idx * 2);
+    });
+    writer.writeU8(zoneByte);
+    writer.writeVarUint(clamp(Math.round(cp.integrity), 10, 1000));
+  }
 }
 
 function readPatient(reader: ByteReader): PatientConfig {
   const pMask = reader.readVarUint();
-  if (pMask >= 1 << 17) {
+  if (pMask >= 1 << 18) {
     throw new Error('不支持的患者参数字段或分享链接已损坏。');
   }
 
@@ -584,6 +691,21 @@ function readPatient(reader: ByteReader): PatientConfig {
   const touchProtection =
     pMask & (1 << 16) ? clamp(reader.readU8() / 100, 0, 1) : base.touchProtection;
 
+  let clothingProtection = makeDefaultClothingProtection();
+  if (pMask & (1 << 17)) {
+    const zoneByte = reader.readU8();
+    const zones = { ...clothingProtection.zones };
+    for (let idx = 0; idx < CLOTHING_ZONE_ORDER.length; idx++) {
+      const cIdx = (zoneByte >> (idx * 2)) & 0b11;
+      if (cIdx >= CLOTHING_COV_ORDER.length) {
+        throw new Error('分享链接穿衣防护编码无效，无法解析场景。');
+      }
+      zones[CLOTHING_ZONE_ORDER[idx]] = CLOTHING_COV_ORDER[cIdx];
+    }
+    const integrity = clamp(reader.readVarUint(), 10, 1000);
+    clothingProtection = { mode: 'detailed', zones, integrity };
+  }
+
   const liverMax = LIVER_PRESETS[liverType].liverless ? 0 : LIVER_PRESETS[liverType].maxHealth;
 
   return makeBasePatient({
@@ -607,6 +729,7 @@ function readPatient(reader: ByteReader): PatientConfig {
     unconscious,
     inStasis,
     touchProtection,
+    clothingProtection,
     husked,
     allergies,
     chemicalAllergy,

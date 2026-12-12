@@ -1133,7 +1133,7 @@ export function RegimenPanel({
             <button
               type="button"
               className="btn btn-sm"
-              title="清空当前全部给药条目（支持在提示中撤销）"
+              data-tooltip="清空当前全部给药条目（支持在提示中撤销）"
               onClick={handleClearDoses}
             >
               <Trash2 size={12} aria-hidden="true" />
@@ -1198,7 +1198,7 @@ export function RegimenPanel({
                 type="button"
                 className="btn btn-sm"
                 disabled={doses.length === 0}
-                title="仅复制当前正在编排的给药方案 JSON"
+                data-tooltip="仅复制当前正在编排的给药方案 JSON"
                 onClick={handleCopyCurrentJson}
               >
                 <Copy size={11} aria-hidden="true" />
@@ -1208,7 +1208,7 @@ export function RegimenPanel({
                 type="button"
                 className="btn btn-sm"
                 disabled={savedRegimens.length === 0}
-                title="导出全部已保存方案为 JSON 文件"
+                data-tooltip="导出全部已保存方案为 JSON 文件"
                 onClick={handleDownloadAllJson}
               >
                 <Download size={11} aria-hidden="true" />
@@ -1307,7 +1307,8 @@ export function RegimenPanel({
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
                           }}
-                          title={item.name}
+                          data-tooltip={item.name}
+                          data-tooltip-overflow=""
                         >
                           {item.name}
                         </div>
@@ -1318,7 +1319,8 @@ export function RegimenPanel({
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
                           }}
-                          title={summaryParts}
+                          data-tooltip={summaryParts}
+                          data-tooltip-overflow=""
                         >
                           {item.doses.length} 项 · {summaryParts}
                         </div>
@@ -1328,7 +1330,7 @@ export function RegimenPanel({
                           <button
                             type="button"
                             className="btn btn-primary btn-sm"
-                            title="替换当前给药方案（保留患者当前伤势）"
+                            data-tooltip="替换当前给药方案（保留患者当前伤势）"
                             onClick={() => handleLoadRegimen(item)}
                           >
                             加载
@@ -1336,7 +1338,7 @@ export function RegimenPanel({
                           <button
                             type="button"
                             className="btn btn-sm"
-                            title="追加合并到当前给药方案末尾"
+                            data-tooltip="追加合并到当前给药方案末尾"
                             onClick={() => handleAppendRegimen(item)}
                           >
                             追加
@@ -1345,7 +1347,7 @@ export function RegimenPanel({
                             type="button"
                             className={`btn btn-sm ${isConfirmOverwrite ? 'btn-primary' : ''}`}
                             disabled={doses.length === 0}
-                            title="用当前给药方案覆盖此存档内容（保留原存档名）"
+                            data-tooltip="用当前给药方案覆盖此存档内容（保留原存档名）"
                             onClick={() => handleOverwriteRegimen(item)}
                           >
                             {isConfirmOverwrite ? '确认覆盖?' : '覆盖'}
@@ -1355,7 +1357,7 @@ export function RegimenPanel({
                           <button
                             type="button"
                             className="btn btn-icon"
-                            title="复制此单套方案纯文本配方"
+                            data-tooltip="复制此单套方案纯文本配方"
                             aria-label="复制此单套方案纯文本配方"
                             onClick={() => void handleCopyPlainText(item.doses, item.name, true)}
                           >
@@ -1364,7 +1366,7 @@ export function RegimenPanel({
                           <button
                             type="button"
                             className="btn btn-icon"
-                            title="复制此单套方案 JSON"
+                            data-tooltip="复制此单套方案 JSON"
                             aria-label="复制此单套方案 JSON"
                             onClick={() => void copyJsonPayload([item], `已复制方案「${item.name}」JSON`)}
                           >
@@ -1373,7 +1375,7 @@ export function RegimenPanel({
                           <button
                             type="button"
                             className={`btn btn-danger ${isConfirmDelete ? 'btn-sm' : 'btn-icon'}`}
-                            title="删除此存档（需二次点击确认）"
+                            data-tooltip="删除此存档（需二次点击确认）"
                             aria-label={isConfirmDelete ? undefined : '删除此存档（需二次点击确认）'}
                             onClick={() => handleDeleteRegimen(item)}
                           >
@@ -1500,14 +1502,20 @@ export function RegimenPanel({
             <div className="regimen-group-bar-row">
               {activeGroup ? (
                 <>
-                  <span className="regimen-active-status" title={`当前活动分组：${activeGroup.title}`}>
+                  <span className="regimen-active-status">
                     <span className="active-group-dot" aria-hidden="true" />
-                    <span className="regimen-active-status-text">当前分组：{activeGroup.title}</span>
+                    <span
+                      className="regimen-active-status-text"
+                      data-tooltip={`当前活动分组：${activeGroup.title}`}
+                      data-tooltip-overflow=""
+                    >
+                      当前分组：{activeGroup.title}
+                    </span>
                   </span>
                   <button
                     type="button"
                     className="btn btn-sm"
-                    title="取消选中当前组，下次添加药品将自动新建分组"
+                    data-tooltip="取消选中当前组，下次添加药品将自动新建分组"
                     onClick={() => onActiveGroupChange(null)}
                   >
                     新建分组
@@ -1529,7 +1537,7 @@ export function RegimenPanel({
                     <button
                       type="button"
                       className="btn btn-sm"
-                      title={activeGroup ? '将全部分组合并至当前活动组' : '将全部分组合并至首个分组'}
+                      data-tooltip={activeGroup ? '将全部分组合并至当前活动组' : '将全部分组合并至首个分组'}
                       onClick={handleMergeAllGroups}
                     >
                       全部合并
@@ -1539,7 +1547,7 @@ export function RegimenPanel({
                     <button
                       type="button"
                       className="btn btn-sm"
-                      title="将全部混合分组拆分为单项给药"
+                      data-tooltip="将全部混合分组拆分为单项给药"
                       onClick={handleSplitAllGroups}
                     >
                       全部拆分
@@ -1590,10 +1598,14 @@ export function RegimenPanel({
                 aria-expanded={isPopoverOpen}
                 aria-haspopup="dialog"
                 aria-controls={popoverId}
-                title={isPopoverOpen ? '关闭药品详情悬浮窗' : '查看药品机制与特性'}
+                data-tooltip={isPopoverOpen ? '关闭药品详情悬浮窗' : undefined}
                 onClick={() => toggleDosePopover(dose.id)}
                 onPointerEnter={(e) => {
-                  if (e.pointerType === 'mouse' && !isPopoverOpen) {
+                  if (
+                    e.pointerType === 'mouse' &&
+                    !isPopoverOpen &&
+                    !(e.target instanceof Element && e.target.closest('.deprecated-badge'))
+                  ) {
                     showHoverTooltip(def, e.currentTarget);
                   }
                 }}
@@ -1612,11 +1624,20 @@ export function RegimenPanel({
                   <span
                     className="deprecated-badge"
                     style={{ flexShrink: 0 }}
-                    title={
+                    data-tooltip={
                       def.deprecated.replacedBy && REAGENTS[def.deprecated.replacedBy]
                         ? `${def.deprecated.noteZh}（建议替换：${REAGENTS[def.deprecated.replacedBy].zhName}）`
                         : def.deprecated.noteZh
                     }
+                    onPointerEnter={() => setHoveredInfo(null)}
+                    onPointerLeave={(e) => {
+                      if (e.pointerType === 'mouse' && !isPopoverOpen) {
+                        const btn = e.currentTarget.closest<HTMLElement>('.dose-name-btn');
+                        if (btn && e.relatedTarget instanceof Node && btn.contains(e.relatedTarget)) {
+                          showHoverTooltip(def, btn);
+                        }
+                      }
+                    }}
                   >
                     已移除
                   </span>
@@ -1851,7 +1872,7 @@ export function RegimenPanel({
                                 type="button"
                                 className="dnd-handle"
                                 data-no-activate="true"
-                                title="拖动调整顺序或叠放合并分组"
+                                data-tooltip="拖动调整顺序或叠放合并分组"
                                 aria-label={`拖动 ${g.title}`}
                                 {...groupHandle.attributes}
                                 {...groupHandle.listeners}
@@ -1863,7 +1884,7 @@ export function RegimenPanel({
                                 className="btn btn-icon"
                                 style={{ width: 22, height: 22 }}
                                 data-no-activate="true"
-                                title={isGroupCollapsed ? '展开分组' : '收起分组'}
+                                data-tooltip={isGroupCollapsed ? '展开分组' : '收起分组'}
                                 aria-label={isGroupCollapsed ? '展开分组' : '收起分组'}
                                 aria-expanded={!isGroupCollapsed}
                                 onClick={() =>
@@ -1888,7 +1909,7 @@ export function RegimenPanel({
                                 aria-label={`启用 ${g.title}`}
                                 onChange={(e) => updateGroup(g.groupId, { enabled: e.target.checked })}
                               />
-                              <span className="dose-group-title" title={g.title}>
+                              <span className="dose-group-title" data-tooltip={g.title} data-tooltip-overflow="">
                                 {g.title}
                               </span>
                               {isActive && <span className="dose-group-active-pill">当前</span>}
@@ -1901,7 +1922,7 @@ export function RegimenPanel({
                             <button
                               type="button"
                               className="btn btn-primary dose-group-action-btn"
-                              title="向此组添加药品"
+                              data-tooltip="向此组添加药品"
                               onClick={() => onOpenReagentLibrary(g.groupId)}
                             >
                               <Plus size={11} aria-hidden="true" />
@@ -1910,7 +1931,7 @@ export function RegimenPanel({
                             <button
                               type="button"
                               className="btn dose-group-action-btn"
-                              title="复制此组"
+                              data-tooltip="复制此组"
                               onClick={() => duplicateGroup(g.groupId)}
                             >
                               <Copy size={11} aria-hidden="true" />
@@ -1921,7 +1942,7 @@ export function RegimenPanel({
                                 type="button"
                                 className="btn dose-group-action-btn"
                                 data-no-activate="true"
-                                title="拆分此组"
+                                data-tooltip="拆分此组"
                                 onClick={() => handleSplitGroup(g.groupId)}
                               >
                                 <Unlink2 size={11} aria-hidden="true" />
@@ -1933,7 +1954,7 @@ export function RegimenPanel({
                               className="btn btn-danger dose-group-action-btn"
                               style={{ marginLeft: 'auto' }}
                               data-no-activate="true"
-                              title="删除此组"
+                              data-tooltip="删除此组"
                               aria-label="删除此组"
                               onClick={() => removeGroup(g.groupId)}
                             >
@@ -2066,7 +2087,7 @@ export function RegimenPanel({
                                             className="btn btn-icon"
                                             style={{ width: 22, height: 22, flexShrink: 0 }}
                                             data-no-activate="true"
-                                            title="在药品图鉴中查看详参"
+                                            data-tooltip="在药品图鉴中查看详参"
                                             aria-label="在药品图鉴中查看详参"
                                             onClick={() => onInspectReagent(singleDef)}
                                           >
@@ -2128,7 +2149,7 @@ export function RegimenPanel({
                                                 className="dnd-handle"
                                                 style={{ width: 16, height: 20 }}
                                                 data-no-activate="true"
-                                                title="拖动排序、跨组移动或拆分为新分组"
+                                                data-tooltip="拖动排序、跨组移动或拆分为新分组"
                                                 aria-label={`拖动 ${def.zhName}`}
                                                 {...memberHandle.attributes}
                                                 {...memberHandle.listeners}
@@ -2140,7 +2161,7 @@ export function RegimenPanel({
                                                 className="btn btn-icon"
                                                 style={{ width: 20, height: 20 }}
                                                 data-no-activate="true"
-                                                title={isMemberCollapsed ? '展开单药参数' : '收起单药参数'}
+                                                data-tooltip={isMemberCollapsed ? '展开单药参数' : '收起单药参数'}
                                                 aria-label={isMemberCollapsed ? '展开单药参数' : '收起单药参数'}
                                                 aria-expanded={!isMemberCollapsed}
                                                 onClick={() =>
@@ -2187,7 +2208,7 @@ export function RegimenPanel({
                                                 className="btn btn-icon"
                                                 style={{ width: 22, height: 22 }}
                                                 data-no-activate="true"
-                                                title="拆分为新分组"
+                                                data-tooltip="拆分为新分组"
                                                 aria-label="拆分为新分组"
                                                 onClick={() => handleSplitMember(member.id, g.groupId)}
                                               >
@@ -2198,7 +2219,7 @@ export function RegimenPanel({
                                                 className="btn btn-icon btn-danger"
                                                 style={{ width: 22, height: 22 }}
                                                 data-no-activate="true"
-                                                title="移除"
+                                                data-tooltip="移除"
                                                 aria-label="移除"
                                                 onClick={() => removeDose(member.id)}
                                               >

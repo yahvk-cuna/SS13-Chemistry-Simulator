@@ -159,7 +159,7 @@ export function TickInspector({ snapshot }: TickInspectorProps) {
               <>
                 <div
                   style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}
-                  title={`盐水稀释衰减层数 ${snapshot.salineDilutionStacks.toFixed(0)} / ${SALINE_GLUCOSE_MAX_STACKS}（理论代偿 +${salineRawBonus.toFixed(1)}u，有效血量上限 ${BLOOD_VOLUME_NORMAL}u）`}
+                  data-tooltip={`盐水稀释衰减层数 ${snapshot.salineDilutionStacks.toFixed(0)} / ${SALINE_GLUCOSE_MAX_STACKS}（理论代偿 +${salineRawBonus.toFixed(1)}u，有效血量上限 ${BLOOD_VOLUME_NORMAL}u）`}
                 >
                   <span className="control-label" style={{ whiteSpace: 'nowrap' }}>
                     盐水代偿

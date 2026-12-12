@@ -19,6 +19,57 @@ import {
 import type { ReagentDef } from '../engine/types';
 import { useModalA11y } from './useModalA11y';
 
+const CATEGORY_TOOLTIPS: Readonly<Record<HandbookCategoryGroup, string>> = {
+  all: '显示全部已收录试剂，默认将医疗药物排在前方。',
+  medicine: '用于急救与临床治疗的药物，代谢效率越低反而消耗越快。',
+  drug: '兴奋、迷幻或致瘾类违禁品，可被氟哌啶醇快速清除。',
+  toxin: '毒剂与神经/催眠类毒药，低存量会被有机肝直接过滤跳过效果，且可被氨化汞专项清除。',
+  inverse: '试剂入体纯度低于逆反应阈值时自动转化生成的产物。',
+  helper: '不属于医疗药物、毒品与毒素的普通试剂，多为反应底物、稀释溶剂或特殊麻醉/辅助介质。',
+};
+
+const MECHANISM_TOOLTIPS: Readonly<Record<(typeof MECHANISM_TRAITS)[number], string>> = {
+  无过敏: '豁免药物过敏机制，不会触发极端药物过敏反应与化学过敏突变。',
+  纯度无关效果: '单 Tick 主效果强度不随纯度缩放；若存在过量阈值或逆反应，仍按纯度判定。',
+  '无过量(无OD)': '无过量阈值，高剂量给药不会触发粘滞过量惩罚。',
+  '有过量(OD)': '存在随纯度相对基准值缩放的过量阈值，血药浓度达标后持续触发过量惩罚直至排空。',
+  有逆反应: '入体纯度低于阈值时自动反相转化为对应的逆产物。',
+  无肝可代: '不依赖肝脏代谢，在无肝或肝衰竭状态下仍可正常消耗并生效。',
+  死后生效: '患者处于死亡状态（HP ≤ -100）时仍继续代谢并发挥效果。',
+  阿片类: '属于阿片拮抗清除对象，可被纳洛酮加速清除出血液。',
+};
+
+const EFFECT_TOOLTIPS: Readonly<Record<(typeof EFFECT_TRAITS)[number], string>> = {
+  全伤: '同时作用于钝伤、烧伤、毒素、窒息等多类综合伤势。',
+  钝伤: '治疗或造成物理钝伤（Brute）。',
+  烧伤: '治疗或造成火焰与灼烧伤（Burn）。',
+  毒素: '清除毒素伤害，或直接造成毒素伤害。',
+  窒息: '治疗或造成缺氧窒息伤害（Oxy）。',
+  耐力: '恢复耐力损耗，或造成耐力崩溃。',
+  止血: '促进凝血并降低持续出血速率。',
+  补血: '直接补充血量或提供等效血量代偿。',
+  伤口愈合: '推进中/重/危重伤口愈合进度并减少伤口与出血。',
+  清毒清除: '加速清除血液中的毒素、药物或违禁品。',
+  危急抢救: '面向危重抢救，提供免危、稳心、抑制危重恶化或危重状态爆发治疗。',
+  止痛: '提供无痛觉状态或缓解疼痛与伤势影响。',
+  大脑: '修复或损伤大脑器官。',
+  心脏: '稳定、修复或损伤心脏器官。',
+  肝脏: '稳定、修复或损伤肝脏器官。',
+  肺部: '修复或损伤肺部器官。',
+  胃部: '影响或损伤胃部器官。',
+  眼睛: '修复或影响眼部损伤与视力。',
+  耳朵: '修复或影响耳部损伤与听力。',
+  辐射: '阻断辐射持续产毒或清除辐射损伤。',
+  专效解毒: '针对特定介质或靶标进行专项清除与拮抗。',
+  抗晕止吐: '缩减晕眩与受控时间、抑制反胃或缓解混乱眩晕。',
+  镇静催眠: '诱导困倦、睡眠、假死或强效镇静麻醉。',
+  促醒清醒: '驱散困倦、解除睡眠或提供免疫睡眠状态。',
+  '致幻/神经': '产生致幻、迷幻、狂暴、隐身或神经精神干扰效应。',
+  温控灭火: '调节核心体温、降温或扑灭体表火焰。',
+  尸体复活: '具备尸体复活、清除焦尸或死后神经修复能力。',
+  '催化/底物': '参与体内催化反应或作为基础营养与稀释底物。',
+};
+
 interface HandbookModalProps {
   open: boolean;
   onClose: () => void;
@@ -213,7 +264,7 @@ export function HandbookModal({
                     <button
                       type="button"
                       className="btn btn-sm"
-                      title="取消选中当前组，改为新建分组添加"
+                      data-tooltip="取消选中当前组，改为新建分组添加"
                       onClick={onClearTargetGroup}
                     >
                       新建分组
@@ -228,7 +279,7 @@ export function HandbookModal({
             {onAddReagent && (
               <label
                 className={`checkbox-pill ${closeOnAdd ? 'checked' : ''}`}
-                title="勾选后每次点击「加入」会自动关闭图鉴，适合单次快速挑药"
+                data-tooltip="勾选后每次点击「加入」会自动关闭图鉴，适合单次快速挑药"
               >
                 <input type="checkbox" checked={closeOnAdd} onChange={(e) => setCloseOnAdd(e.target.checked)} />
                 <span>加入后关闭</span>
@@ -325,6 +376,8 @@ export function HandbookModal({
                       type="button"
                       className={`tag-chip-btn ${active ? 'active' : ''}`}
                       aria-pressed={active}
+                      data-tooltip-title={group.label}
+                      data-tooltip={CATEGORY_TOOLTIPS[group.id]}
                       style={{ opacity: !active && count === 0 ? 0.38 : 1 }}
                       onClick={() => setSelectedCategory(group.id)}
                     >
@@ -342,7 +395,7 @@ export function HandbookModal({
               <span className="control-label" style={{ paddingTop: 3, minWidth: 56 }}>
                 机制安全
               </span>
-              <div className="quick-chips">
+              <div className="quick-chips" role="group" aria-label="按机制安全多选筛选">
                 {MECHANISM_TRAITS.map((trait) => {
                   const active = selectedTraits.includes(trait);
                   const count = traitHitCounts[trait] ?? 0;
@@ -351,6 +404,9 @@ export function HandbookModal({
                       key={trait}
                       type="button"
                       className={`tag-chip-btn ${active ? 'active' : ''}`}
+                      aria-pressed={active}
+                      data-tooltip-title={trait}
+                      data-tooltip={MECHANISM_TOOLTIPS[trait]}
                       style={{ opacity: !active && count === 0 ? 0.38 : 1 }}
                       onClick={() => toggleTrait(trait)}
                     >
@@ -368,7 +424,7 @@ export function HandbookModal({
               <span className="control-label" style={{ paddingTop: 3, minWidth: 56 }}>
                 作用特征
               </span>
-              <div className="quick-chips">
+              <div className="quick-chips" role="group" aria-label="按作用特征多选筛选">
                 {EFFECT_TRAITS.map((trait) => {
                   const active = selectedTraits.includes(trait);
                   const count = traitHitCounts[trait] ?? 0;
@@ -377,6 +433,9 @@ export function HandbookModal({
                       key={trait}
                       type="button"
                       className={`tag-chip-btn ${active ? 'active' : ''}`}
+                      aria-pressed={active}
+                      data-tooltip-title={trait}
+                      data-tooltip={EFFECT_TOOLTIPS[trait]}
                       style={{ opacity: !active && count === 0 ? 0.38 : 1 }}
                       onClick={() => toggleTrait(trait)}
                     >
@@ -412,7 +471,7 @@ export function HandbookModal({
                       <button
                         type="button"
                         className={`sort-th-btn ${sortBy === 'rate_asc' || sortBy === 'rate_desc' ? 'active' : ''}`}
-                        title="按代谢速率排序"
+                        data-tooltip="按代谢速率排序"
                         onClick={toggleRateSort}
                       >
                         <span>代谢</span>
@@ -428,7 +487,7 @@ export function HandbookModal({
                       <button
                         type="button"
                         className={`sort-th-btn ${sortBy === 'od_asc' || sortBy === 'od_desc' ? 'active' : ''}`}
-                        title="按过量阈值排序"
+                        data-tooltip="按过量阈值排序"
                         onClick={toggleOdSort}
                       >
                         <span>OD</span>
@@ -458,7 +517,7 @@ export function HandbookModal({
                           <span className="color-dot" style={{ background: getDisplayColor(r.color) }} />
                           <span>{r.zhName}</span>
                           {r.deprecated && (
-                            <span className="deprecated-badge" title={r.deprecated.noteZh}>
+                            <span className="deprecated-badge" data-tooltip={r.deprecated.noteZh}>
                               已移除
                             </span>
                           )}
@@ -474,23 +533,17 @@ export function HandbookModal({
                           {r.category === 'inverse' && <span className="tag-chip danger">逆产物</span>}
                           {r.category === 'helper' && <span className="tag-chip">辅助/底物</span>}
                           {r.isOpioid && (
-                            <span className="tag-chip warn" title="属于阿片类清除清单，可用纳洛酮快速拮抗清除">
+                            <span className="tag-chip warn" data-tooltip={MECHANISM_TOOLTIPS.阿片类}>
                               阿片类
                             </span>
                           )}
                           {isNoAllergyReagent(r) && (
-                            <span
-                              className="tag-chip good"
-                              title="位于上游过敏黑名单或非 /medicine 安全路径，不触发极端药物过敏与化学过敏突变"
-                            >
+                            <span className="tag-chip good" data-tooltip={MECHANISM_TOOLTIPS.无过敏}>
                               无过敏
                             </span>
                           )}
                           {isPurityIndependentEffect(r) && (
-                            <span
-                              className="tag-chip"
-                              title="单 tick 主效不随纯度缩放；若存在过量阈值或逆反应，仍按纯度判定"
-                            >
+                            <span className="tag-chip" data-tooltip={MECHANISM_TOOLTIPS.纯度无关效果}>
                               纯度无关效果
                             </span>
                           )}
@@ -511,7 +564,7 @@ export function HandbookModal({
                               key={t}
                               type="button"
                               className={`tag-chip-btn ${selectedTraits.includes(t) ? 'active' : ''}`}
-                              title={`勾选/取消「${t}」特征筛选`}
+                              data-tooltip={`勾选/取消「${t}」特征筛选`}
                               onClick={() => toggleTrait(t)}
                             >
                               {t}
@@ -533,7 +586,7 @@ export function HandbookModal({
                               <button
                                 type="button"
                                 className="inline-link-btn"
-                                title={`点击查看逆产物「${inv.zhName}」`}
+                                data-tooltip={`点击查看逆产物「${inv.zhName}」`}
                                 onClick={() => {
                                   setSelectedCategory('all');
                                   setSelectedTraits([]);

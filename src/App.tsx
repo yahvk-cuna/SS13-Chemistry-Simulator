@@ -11,6 +11,7 @@ import { ScenarioShareModal } from './components/ScenarioShareModal';
 import { SummaryStrip } from './components/SummaryStrip';
 import { TickInspector } from './components/TickInspector';
 import { TimelineCharts } from './components/TimelineCharts';
+import { TooltipHost } from './components/TooltipHost';
 import { MOB_STAT_ZH } from './engine/constants';
 import { getNextGroupId } from './engine/doseDnd';
 import { createDefaultDose, ensureDoseGroups, formatGroupTitle } from './engine/regimenStorage';
@@ -395,7 +396,7 @@ export function App() {
       if (!(target instanceof Element)) return true;
       return Boolean(
         target.closest(
-          '.dose-group-card, [data-preserve-active-group], dialog.modal-dialog, .reagent-float, .toast-container, button, input, select, textarea, a, label, summary, [role="button"], [role="tab"], [role="slider"], .chart-svg',
+          '.dose-group-card, [data-preserve-active-group], dialog.modal-dialog, .reagent-float, .toast-container, .app-tooltip, button, input, select, textarea, a, label, summary, [role="button"], [role="tab"], [role="slider"], .chart-svg',
         ),
       );
     };
@@ -634,7 +635,7 @@ export function App() {
                   className="toast-close-btn"
                   onClick={() => setToastState(null)}
                   aria-label="关闭通知"
-                  title="关闭通知"
+                  data-tooltip="关闭通知"
                 >
                   <X size={15} aria-hidden="true" />
                 </button>
@@ -644,6 +645,8 @@ export function App() {
           </div>
         )}
       </div>
+
+      <TooltipHost />
 
       <HandbookModal
         open={handbookOpen}

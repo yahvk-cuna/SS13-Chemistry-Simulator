@@ -62,6 +62,7 @@
 | [src/components/ResultJumpButton.tsx](../src/components/ResultJumpButton.tsx) | 窄屏结果区离开视口时在右下角显示的「查看结果 · HP · 状态」悬浮跳转按钮 |
 | [src/components/HandbookModal.tsx](../src/components/HandbookModal.tsx) | 统一药品图鉴与选药库弹窗：检索、互斥大类分栏（医疗药物/毒品/毒素/逆产物/辅助底物）、机制安全+作用特征多选交集筛选、定向添加目标徽章、过敏标记、逆产物直跳与排序 |
 | [src/components/AboutModal.tsx](../src/components/AboutModal.tsx) | 顶栏「关于」弹窗：功能说明、上游来源、当前同步上游基线版本（`UPSTREAM_BASELINE`）、仓库链接与 AGPL-3.0 说明 |
+| [src/components/TooltipHost.tsx](../src/components/TooltipHost.tsx) | 全站单实例事件委托 Tooltip 宿主：基于 `popover="manual"` 与 CSS Anchor Positioning（含旧版浏览器同步坐标降级），统一接管 `[data-tooltip]` / `[data-tooltip-title]` 悬停与键盘聚焦提示 |
 | [src/components/useModalA11y.ts](../src/components/useModalA11y.ts) | 弹窗无障碍公共 Hook：焦点陷阱、初始聚焦与归还、`Esc` 关闭、滚动锁、防误触遮罩关闭 |
 
 ---

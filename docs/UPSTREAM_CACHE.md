@@ -29,14 +29,14 @@
     - 例外：`determination`（`/datum/reagent/determination`）与 `godblood`（`/datum/reagent/medicine/omnizine/godblood`）位于 `code/modules/reagents/chemistry/reagents/other_reagents.dm`；`honey` 位于 `code/modules/reagents/chemistry/reagents/food_reagents.dm`；`lidocaine` 位于 `modular_skyrat/modules/modular_reagents/code/reagents/medicine.dm`
     - 覆写提示：`rezadone` 与 `regen_jelly` 的 `expose_mob` 在 `modular_skyrat/master_files/code/modules/reagents/medicine_reagents/medicine_reagents.dm` 中有扩展覆写
   - `drug` → 主线默认 `code/modules/reagents/chemistry/reagents/drug_reagents.dm`（`nicotine` 在 `modular_skyrat/master_files/code/modules/reagents/chemistry/reagents.dm` 有成瘾权重覆写）
-    - 例外：`mindbreaker` 位于 `code/modules/reagents/chemistry/reagents/toxin_reagents.dm`；`impedrezene` 位于 `code/modules/reagents/chemistry/reagents/other_reagents.dm`；`twitch` / `demoneye` 位于 `modular_skyrat/modules/deforest_medical_items/code/chemicals/`；`cocaine` / `freebase_cocaine` / `opium` / `heroin` / `blacktar` / `blacktar_liquid` / `pcp` / `quaalude` / `thc` / `thc_concentrated` 位于 `modular_skyrat/modules/morenarcotics/code/`（`cocaine.dm` 另含可卡因与游离碱可卡因的体内即时合并反应）；`copium` 位于 `modular_zzplurt/code/modules/reagents/chemistry/reagents/drug_reagents.dm`
-  - `toxin` → `code/modules/reagents/chemistry/reagents/toxin_reagents.dm`（`toxin`、`amatoxin`、`anacea`、`lexorin`、`histamine`、`chloralhydrate`、`fentanyl`、`zombiepowder`）
+    - 例外：`twitch` / `demoneye` 位于 `modular_skyrat/modules/deforest_medical_items/code/chemicals/`；`cocaine` / `freebase_cocaine` / `opium` / `heroin` / `blacktar` / `blacktar_liquid` / `pcp` / `quaalude` / `thc` / `thc_concentrated` 位于 `modular_skyrat/modules/morenarcotics/code/`（`cocaine.dm` 另含可卡因与游离碱可卡因的体内即时合并反应）；`copium` 位于 `modular_zzplurt/code/modules/reagents/chemistry/reagents/drug_reagents.dm`
+  - `toxin` → `code/modules/reagents/chemistry/reagents/toxin_reagents.dm`（`toxin`、`amatoxin`、`anacea`、`lexorin`、`histamine`、`mindbreaker`、`chloralhydrate`、`fentanyl`、`zombiepowder`）
   - `inverse` → 默认 `code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm`（位于 `reagents/impure_reagents/` 子目录，含 `permonid`、`monkey_dust`、`epoetin_alfa`、`sadness` 等毒品逆产物）
     - 例外：`lidopaine`（`/datum/reagent/inverse/lidocaine`）位于 `modular_skyrat/modules/modular_reagents/code/reagents/medicine.dm`；`chloralax`（`/datum/reagent/impurity/chloralax`）位于 `code/modules/reagents/chemistry/reagents/impure_reagents/impure_toxin_reagents.dm`；`toxic_monomers`（`/datum/reagent/inverse` 基类）位于 `code/modules/reagents/chemistry/reagents/impure_reagents.dm`
   - `helper` → 按类型分属 3 个文件：
     - 食物/糖（`nutriment`、`peptides`、`sugar`，`/datum/reagent/consumable` 基类含 `REAGENT_UNAFFECTED_BY_METABOLISM` 与营养值，另含 `caramel` 焦糖）：`code/modules/reagents/chemistry/reagents/food_reagents.dm`
     - 饮品（`ethanol`）：`code/modules/reagents/chemistry/reagents/drinks/alcohol_reagents.dm`（位于 `reagents/drinks/` 子目录）
-    - 常规溶剂与麻醉气体（`water`、`nitrous_oxide`）：`code/modules/reagents/chemistry/reagents/other_reagents.dm`
+    - 常规溶剂、麻醉气体与独立试剂（`water`、`nitrous_oxide`、`impedrezene`）：`code/modules/reagents/chemistry/reagents/other_reagents.dm`
 - **后续扩展待接入目录**：
   - `code/modules/reagents/chemistry/reagents/` 下还有 `atmos_gas_reagents.dm`、`pyrotechnic_reagents.dm`、`catalyst_reagents.dm`、`reaction_agents_reagents.dm`、`unique/`（含 `code/modules/reagents/chemistry/reagents/unique/eigenstasium.dm` 中的 `/datum/reagent/eigenstate` 本征素）
   - 模组目录中的其余未接入药物与边缘子类型：

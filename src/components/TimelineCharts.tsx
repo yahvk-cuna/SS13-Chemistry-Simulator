@@ -553,7 +553,7 @@ export function TimelineCharts({
             key={id}
             type="button"
             aria-pressed={isPinned}
-            title={odTitle}
+            data-tooltip={odTitle}
             className={`legend-pill ${isActive ? 'active' : ''} ${isPinned ? 'pinned' : ''}`}
             onPointerEnter={(e) => {
               if (e.pointerType !== 'touch') setHoveredReagent(id);
@@ -1105,14 +1105,20 @@ export function TimelineCharts({
             type="button"
             className="btn btn-primary btn-sm"
             onClick={onTogglePlay}
-            title="播放/暂停 (快捷键: Space，非输入状态可用)"
+            data-tooltip="播放/暂停 (快捷键: Space，非输入状态可用)"
             aria-keyshortcuts="Space"
           >
             {isPlaying ? <Pause size={13} /> : <Play size={13} />}
             {isPlaying ? '暂停' : '播放'}
           </button>
-          <button type="button" className="btn btn-sm" onClick={onResetPlay} title="回到 t=0">
-            <RotateCcw size={13} />
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={onResetPlay}
+            aria-label="回到 t=0"
+            data-tooltip="回到 t=0"
+          >
+            <RotateCcw size={13} aria-hidden="true" />
           </button>
           <div className="seg-toggle">
             {[1, 4, 10].map((spd) => (
@@ -1130,7 +1136,7 @@ export function TimelineCharts({
             type="range"
             aria-label="模拟时间轴"
             aria-keyshortcuts="ArrowLeft ArrowRight"
-            title="拖拽时间轴，或使用 ←/→ 键步进 2s"
+            data-tooltip="拖拽时间轴，或使用 ←/→ 键步进 2s"
             style={{ flex: 1, minWidth: 140 }}
             min={0}
             max={maxTime}

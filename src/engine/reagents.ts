@@ -3467,7 +3467,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     id: 'mindbreaker',
     enName: 'Mindbreaker Toxin',
     zhName: '碎心者毒素',
-    category: 'drug',
+    category: 'toxin',
     targets: ['致幻/神经'],
     color: '#B31008',
     ph: 11,
@@ -3480,10 +3480,9 @@ const ALL_REAGENTS: ReagentDef[] = [
     toxpwr: 0,
     liverDamageMultiplier: 1,
     liverToleranceMultiplier: 1,
-    isDrug: true,
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
-    summaryZh: '致幻毒素，可用突触嗪/双苯突触嗪或氟哌啶醇清除。',
+    summaryZh: '致幻毒素，可用突触嗪或双苯突触嗪加速清除（受肝脏毒素耐受过滤与氨化汞清除）。',
     mechanicsNoteZh: '',
   },
   {
@@ -4347,7 +4346,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     enName: 'Impedrezene',
     zhName: '因佩德雷泽',
     aliases: ['抑智嗪', '麻痹剂'],
-    category: 'drug',
+    category: 'helper',
     targets: ['大脑', '镇静催眠'],
     color: '#E07DDD',
     ph: 9.1,
@@ -5023,9 +5022,8 @@ export function isExtremeAllergyCandidate(def: ReagentDef): boolean {
 }
 
 export function isChemicalAllergyTrigger(def: ReagentDef): boolean {
-  const isUpstreamDrug = Boolean(def.isDrug && !def.isToxin);
   return (
-    (def.isMedicine || isUpstreamDrug) &&
+    (def.isMedicine || Boolean(def.isDrug)) &&
     !ALLERGY_BLACKLIST_IDS.has(def.id) &&
     def.id !== 'mannitol' &&
     def.id !== 'mutadone'
@@ -5095,7 +5093,6 @@ export const MECHANISM_TRAITS = [
   '无肝可代',
   '死后生效',
   '阿片类',
-  '氟哌啶醇可清',
 ] as const;
 
 export const EFFECT_TRAITS = [
@@ -5142,6 +5139,5 @@ export function getReagentTraits(def: ReagentDef): string[] {
   if (def.selfConsuming) traits.add('无肝可代');
   if (def.deadProcess) traits.add('死后生效');
   if (def.isOpioid) traits.add('阿片类');
-  if (def.isDrug) traits.add('氟哌啶醇可清');
   return Array.from(traits);
 }

@@ -93,7 +93,7 @@ export function HeaderBar({
               type="button"
               className={`seg-btn ${isAuto ? 'active' : ''}`}
               aria-pressed={isAuto}
-              title="自动运行至药物耗尽且生理稳态（或死亡），最长 1800s"
+              data-tooltip="自动运行至药物耗尽且生理稳态（或死亡），最长 1800s"
               onClick={() => {
                 if (!isAuto) onDurationChange(0);
               }}
@@ -104,7 +104,7 @@ export function HeaderBar({
               type="button"
               className={`seg-btn ${!isAuto ? 'active' : ''}`}
               aria-pressed={!isAuto}
-              title={`固定模拟时长（${MIN_FIXED_DURATION_SECONDS}–${MAX_DURATION_SECONDS}s）`}
+              data-tooltip={`固定模拟时长（${MIN_FIXED_DURATION_SECONDS}–${MAX_DURATION_SECONDS}s）`}
               onClick={() => {
                 if (isAuto) onDurationChange(lastFixedDuration);
               }}
@@ -113,7 +113,7 @@ export function HeaderBar({
             </button>
           </div>
           {isAuto ? (
-            <span className={stopTagClass} title={stopTitle} aria-live="polite" aria-atomic="true">
+            <span className={stopTagClass} data-tooltip={stopTitle} aria-live="polite" aria-atomic="true">
               {actualDurationSeconds}s · {stopLabel}
             </span>
           ) : (
@@ -180,7 +180,7 @@ export function HeaderBar({
                 type="button"
                 className="btn btn-icon"
                 style={{ minWidth: 32, minHeight: 32 }}
-                title="随机新种子"
+                data-tooltip="随机新种子"
                 aria-label="随机新种子"
                 onClick={() => onSeedChange(Math.floor(Math.random() * 99999) + 1)}
               >
@@ -195,7 +195,7 @@ export function HeaderBar({
             type="button"
             className={`btn ${hasBaseline ? 'btn-good' : ''}`}
             onClick={onToggleBaseline}
-            title="固定当前生命曲线作为虚线对比基准，方便调整剂量后直观对比"
+            data-tooltip="固定当前生命曲线作为虚线对比基准，方便调整剂量后直观对比"
           >
             {hasBaseline ? <PinOff size={14} /> : <Pin size={14} />}
             {hasBaseline ? '清除基准对比' : '固定对比基准'}
@@ -211,7 +211,7 @@ export function HeaderBar({
           type="button"
           className="btn"
           onClick={onOpenShare}
-          title="打开场景分享与导入弹窗（地址栏 #s=... 随编辑自动同步）"
+          data-tooltip="打开场景分享与导入弹窗（地址栏 #s=... 随编辑自动同步）"
         >
           <Link2 size={14} aria-hidden="true" />
           分享 / 导入
@@ -221,7 +221,7 @@ export function HeaderBar({
           type="button"
           className="btn"
           onClick={onResetScenario}
-          title="重置为空白场景（0 伤健康患者与空给药方案，支持在提示中撤销）"
+          data-tooltip="重置为空白场景（0 伤健康患者与空给药方案，支持在提示中撤销）"
         >
           <RotateCcw size={14} aria-hidden="true" />
           重置
@@ -232,7 +232,7 @@ export function HeaderBar({
           药品图鉴
         </button>
 
-        <button type="button" className="btn" onClick={onOpenAbout} title="关于本模拟器、数据来源与源码链接">
+        <button type="button" className="btn" onClick={onOpenAbout} data-tooltip="关于本模拟器、数据来源与源码链接">
           <Info size={14} />
           关于
         </button>

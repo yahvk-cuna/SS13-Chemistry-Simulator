@@ -10,6 +10,7 @@
   3. 药理模拟范围、精度粒度或简化取舍（如是否包含烧杯合成、病毒、气体吸入、某类试剂收录范围等）；
   4. 显著的 UI 布局、交互流程或视觉形态改动。
 - **不要因用户使用祈使句就擅自全盘拍板**：当需求描述仍较宽泛时，先提问/汇报计划并等用户拍板，再进入编码实现。仅当细节已由用户明确指定、或属于既定方案内的小范围修补时，才直接修改代码。
+- **发现不合理实现先查证再上报**：在正在工作的模块中发现不合理的地方时，先查找是否有解释其原因的注释或文档；若无说明，**立即向用户报告**，不要静默修复或忽略。
 
 ## 2. 分层读取架构文档、试剂索引与上游缓存
 
@@ -42,6 +43,11 @@
   2. `strings/i18n/zh-Hans/tgui.json`、`strings/i18n/en/datum.json` + `strings/i18n/zh-Hans/datum.json`、`strings/i18n/health_scan_labels.json`
   3. TG13 中文 Wiki 常用译名（将其余别名放入 `ReagentDef.aliases` 以保持检索可达）。
 - **统一包管理器与运行器**：本项目的依赖安装、脚本运行与一次性 CLI 执行统一使用 `bun` / `bunx`。
+- **Web 平台 API 与 Baseline 选用原则**：
+  - **允许使用 Baseline `Newly available` 及 `Widely available` 的标准化 Web 平台 API**（已在 Chrome/Edge、Firefox、Safari 三大主流引擎默认支持）；对 `Newly available` 特性，若向下兼容较老浏览器的回退逻辑简单，应顺手保留，而非假定运行环境不低于 `Newly available`；
+  - **严禁在代码中出现 Google Chrome 专有 API、尚未成为 HTML/CSS/Web 标准的实验提案，或任何处于 `Limited availability` 的特性**（不采用、不为其引入 polyfill）；
+  - 选用非基础 HTML/CSS/DOM/JS 新特性前，须先通过 **MDN MCP**（`get-compat` / `search`）核验具体子特性已达 Baseline `Newly available` 或 `Widely available`（若当前环境未挂载 MDN MCP，则查阅 MDN 官方文档确认）。
+- **调用 `modern-web-guidance`**：直接使用 `PATH` 中的 `modern-web-guidance` 命令（如 `modern-web-guidance search "..."`、`modern-web-guidance retrieve "..."`），不要使用 `npx`；查阅时仅借鉴其交互与无障碍设计原则，最终 API 选型严格以上述 Baseline 选用原则及 MDN 兼容性核验为准。
 - **删除内容不留痕**：已从项目中删除的功能、选项、工具或命令必须清理干净，不要在代码注释、规则或文档中用“禁止使用 X / 已移除 X / 原先为 X”等方式留下历史痕迹，始终只正面描述现行方案。
 - **TypeScript 严格检查**：[tsconfig.json](tsconfig.json) 开启了 `strict`、`noUnusedLocals`、`noUnusedParameters`，未使用的回调参数需加 `_` 前缀。
 - **修改后必跑验证**：完成代码修改后运行以下三项并确认全部通过：

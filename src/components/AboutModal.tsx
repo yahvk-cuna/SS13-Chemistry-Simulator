@@ -94,7 +94,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
                   rel="noreferrer"
                   className="mono"
                   style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 600 }}
-                  title={`查看上游提交 ${UPSTREAM_BASELINE.commit}`}
+                  data-tooltip={`查看上游提交 ${UPSTREAM_BASELINE.commit}`}
                 >
                   Tianguan13@{UPSTREAM_BASELINE.shortCommit}
                 </a>

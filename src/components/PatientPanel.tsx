@@ -561,7 +561,7 @@ export function PatientPanel({ patient, onChange }: PatientPanelProps) {
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
-                    title="按上游 GLOB.allergy_reagent_blacklist 规则从合规药物池随机抽取 6 种过敏原"
+                    data-tooltip="按上游 GLOB.allergy_reagent_blacklist 规则从合规药物池随机抽取 6 种过敏原"
                     onClick={() => setField('allergies', rollRandomAllergies(6))}
                   >
                     <Dices size={11} aria-hidden="true" />
@@ -591,7 +591,7 @@ export function PatientPanel({ patient, onChange }: PatientPanelProps) {
                         type="button"
                         className="tag-chip danger"
                         style={{ cursor: 'pointer' }}
-                        title="点击移除此过敏原"
+                        data-tooltip="点击移除此过敏原"
                         aria-label={`移除过敏原 ${r.zhName}`}
                         onClick={() => toggleAllergyId(id)}
                       >

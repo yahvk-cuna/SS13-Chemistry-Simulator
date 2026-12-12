@@ -96,7 +96,7 @@ export function NumericInput({
       step={step}
       disabled={disabled}
       aria-label={ariaLabel}
-      title={title}
+      data-tooltip={title}
       value={focused ? draft : String(value)}
       onFocus={handleFocus}
       onChange={(e) => handleChange(e.target.value)}

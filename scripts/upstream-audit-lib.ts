@@ -10,18 +10,14 @@ import {
 import { REAGENT_SHARE_ORDER } from '../src/engine/scenarioShare';
 import type { ReagentDef } from '../src/engine/types';
 import {
-  computeInteractionSnapshot,
-  computeSmokeSnapshot,
   crossCheckExpectedVsActual,
-  diffInteractionBaselines,
-  diffSmokeBaselines,
+  loadAndDiffBaselines,
   type ExpectedVsActualReport,
   type InteractionDrift,
-  type InteractionSnapshot,
   type SmokeDiffReport,
-  type SmokeSnapshot,
 } from './baseline-lib';
-import { lookupTerm, type GlossaryValue, type I18nCatalog } from './lookup-i18n-lib';
+import { loadUpstreamI18nCatalog } from './cli-utils';
+import { lookupTerm } from './lookup-i18n-lib';
 import { parseReagentLineRanges, type LineRange } from './reagent-index-lib';
 import {
   TRACKED_LIFECYCLE_PROCS,
@@ -129,20 +125,6 @@ function gitText(upstreamDir: string, args: string[]): string {
   }
 }
 
-function loadUpstreamI18nCatalog(upstreamDir: string): I18nCatalog {
-  const readJ = <T>(rel: string): T => JSON.parse(readFileSync(resolve(upstreamDir, rel), 'utf8')) as T;
-  const healthRaw = readJ<{ 'zh-Hans'?: Record<string, string> }>('strings/i18n/health_scan_labels.json');
-  return {
-    glossary: readJ<Record<string, GlossaryValue>>('tools/i18n/mt/glossary.zh-Hans.json'),
-    tgui: readJ<Record<string, string>>('strings/i18n/zh-Hans/tgui.json'),
-    datum: {
-      en: readJ<Record<string, string>>('strings/i18n/en/datum.json'),
-      zh: readJ<Record<string, string>>('strings/i18n/zh-Hans/datum.json'),
-    },
-    healthScan: healthRaw['zh-Hans'] ?? {},
-  };
-}
-
 export function loadManifest(manifestPath: string): UpstreamManifest {
   return JSON.parse(readFileSync(manifestPath, 'utf8')) as UpstreamManifest;
 }
@@ -247,56 +229,31 @@ export function compareDeclarativeFields(
     mismatches.push({ field, local, upstream });
   };
 
-  if (dm.metabolizationRate.ok) {
-    if (Math.abs(def.metabolizationRate - dm.metabolizationRate.value) > EPS) {
-      record('metabolizationRate', def.metabolizationRate, dm.metabolizationRate.value);
+  const checkNum = (field: string, local: number, parsed: { ok: true; value: number } | { ok: false; raw: string }) => {
+    if (parsed.ok) {
+      if (Math.abs(local - parsed.value) > EPS) record(field, local, parsed.value);
+    } else if (!(field in intentionalDiffs)) {
+      needsAiRead.push({ field, raw: parsed.raw });
     }
-  } else if (!('metabolizationRate' in intentionalDiffs)) {
-    needsAiRead.push({ field: 'metabolizationRate', raw: dm.metabolizationRate.raw });
-  }
+  };
 
-  if (dm.overdoseThreshold.ok) {
-    if (Math.abs(def.overdoseThreshold - dm.overdoseThreshold.value) > EPS) {
-      record('overdoseThreshold', def.overdoseThreshold, dm.overdoseThreshold.value);
-    }
-  } else if (!('overdoseThreshold' in intentionalDiffs)) {
-    needsAiRead.push({ field: 'overdoseThreshold', raw: dm.overdoseThreshold.raw });
-  }
+  const checkFlag = (field: string, local: boolean | undefined, upstream: boolean) => {
+    if (Boolean(local) !== upstream) record(field, Boolean(local), upstream);
+  };
 
-  if (dm.ph.ok) {
-    if (Math.abs(def.ph - dm.ph.value) > EPS) {
-      record('ph', def.ph, dm.ph.value);
-    }
-  } else if (!('ph' in intentionalDiffs)) {
-    needsAiRead.push({ field: 'ph', raw: dm.ph.raw });
-  }
+  checkNum('metabolizationRate', def.metabolizationRate, dm.metabolizationRate);
+  checkNum('overdoseThreshold', def.overdoseThreshold, dm.overdoseThreshold);
+  checkNum('ph', def.ph, dm.ph);
 
   const upPurity = resolveUpstreamDefaultPurity(dm);
-  if (upPurity !== null) {
-    if (Math.abs(def.defaultPurity - upPurity) > EPS) {
-      record('defaultPurity', def.defaultPurity, upPurity);
-    }
+  if (upPurity !== null && Math.abs(def.defaultPurity - upPurity) > EPS) {
+    record('defaultPurity', def.defaultPurity, upPurity);
   }
 
-  const upDead = dm.chemicalFlags.includes('REAGENT_DEAD_PROCESS');
-  if (Boolean(def.deadProcess) !== upDead) {
-    record('deadProcess', Boolean(def.deadProcess), upDead);
-  }
-
-  const upIgnoreStasis = dm.chemicalFlags.includes('REAGENT_IGNORE_STASIS');
-  if (Boolean(def.ignoreStasis) !== upIgnoreStasis) {
-    record('ignoreStasis', Boolean(def.ignoreStasis), upIgnoreStasis);
-  }
-
-  const upReverse = dm.chemicalFlags.includes('REAGENT_REVERSE_METABOLISM');
-  if (Boolean(def.reverseMetabolism) !== upReverse) {
-    record('reverseMetabolism', Boolean(def.reverseMetabolism), upReverse);
-  }
-
-  const upSelf = Boolean(dm.selfConsuming);
-  if (Boolean(def.selfConsuming) !== upSelf) {
-    record('selfConsuming', Boolean(def.selfConsuming), upSelf);
-  }
+  checkFlag('deadProcess', def.deadProcess, dm.chemicalFlags.includes('REAGENT_DEAD_PROCESS'));
+  checkFlag('ignoreStasis', def.ignoreStasis, dm.chemicalFlags.includes('REAGENT_IGNORE_STASIS'));
+  checkFlag('reverseMetabolism', def.reverseMetabolism, dm.chemicalFlags.includes('REAGENT_REVERSE_METABOLISM'));
+  checkFlag('selfConsuming', def.selfConsuming, Boolean(dm.selfConsuming));
 
   const upSkin = normalizePenetratesSkin(dm.penetratesSkin);
   if (upSkin !== null && def.penetratesSkin !== upSkin) {
@@ -522,17 +479,7 @@ export function runUpstreamAudit(opts: AuditOptions): UpstreamAuditReport {
 
   let crossCheck: UpstreamAuditReport['crossCheck'];
   if (opts.includeCrossCheck) {
-    const smokePath = resolve(opts.rootDir, 'src/engine/__tests__/fixtures/reagent-smoke.snapshot.json');
-    const interPath = resolve(opts.rootDir, 'src/engine/__tests__/fixtures/golden-interactions.snapshot.json');
-    const savedSmoke = existsSync(smokePath) ? (JSON.parse(readFileSync(smokePath, 'utf8')) as SmokeSnapshot) : {};
-    const savedInter = existsSync(interPath)
-      ? (JSON.parse(readFileSync(interPath, 'utf8')) as InteractionSnapshot)
-      : {};
-    const smokeDiff = diffSmokeBaselines(savedSmoke, computeSmokeSnapshot());
-    const interactionDiff = diffInteractionBaselines(savedInter, computeInteractionSnapshot());
-    const actualIds = Array.from(
-      new Set([...smokeDiff.changedReagentIds, ...smokeDiff.addedReagentIds, ...smokeDiff.removedReagentIds]),
-    );
+    const { smokeDiff, interactionDiff, actualIds } = loadAndDiffBaselines(opts.rootDir);
     crossCheck = {
       expectedVsActual: crossCheckExpectedVsActual(expectedAffectedIds, actualIds),
       smokeDiff,
@@ -701,97 +648,5 @@ export function advanceManifestBase(
   manifest.baseCommitDate = audit.upstreamHeadDate;
   saveManifest(manifestPath, manifest);
 
-  // Also sync UPSTREAM_BASELINE in src/engine/constants.ts? Keep explicit reminder so human sees diff.
   return { commit: manifest.baseCommit, date: manifest.baseCommitDate };
-}
-
-export function buildInitialManifest(
-  upstreamDir: string,
-  intentionalDiffsByReagent: Readonly<Record<string, Record<string, string>>> = {},
-): UpstreamManifest {
-  const watchedCoreFiles = [
-    'code/__DEFINES/mobs.dm',
-    'code/__DEFINES/reagents.dm',
-    'code/__DEFINES/blood.dm',
-    'code/modules/reagents/chemistry/reagents.dm',
-    'code/modules/reagents/chemistry/holder/mob_life.dm',
-    'code/modules/reagents/chemistry/holder/holder.dm',
-    'code/modules/reagents/chemistry/recipes/pyrotechnics.dm',
-    'code/modules/food_and_drinks/recipes/food_mixtures.dm',
-    'code/datums/quirks/negative_quirks/allergic.dm',
-    'code/datums/mutations/body.dm',
-  ];
-  const watchedReagentFiles = [
-    'code/modules/reagents/chemistry/reagents/cat2_medicine_reagents.dm',
-    'code/modules/reagents/chemistry/reagents/medicine_reagents.dm',
-    'code/modules/reagents/chemistry/reagents/impure_reagents.dm',
-    'code/modules/reagents/chemistry/reagents/impure_reagents/impure_medicine_reagents.dm',
-    'code/modules/reagents/chemistry/reagents/toxin_reagents.dm',
-    'code/modules/reagents/chemistry/reagents/food_reagents.dm',
-    'code/modules/reagents/chemistry/reagents/other_reagents.dm',
-    'code/modules/reagents/chemistry/reagents/drinks/alcohol_reagents.dm',
-    'modular_skyrat/modules/modular_reagents/code/reagents/medicine.dm',
-    'modular_skyrat/master_files/code/modules/reagents/medicine_reagents/medicine_reagents.dm',
-  ];
-  const discoveryPrefixes = ['/datum/reagent/medicine', '/datum/reagent/inverse'];
-
-  const seedManifest: UpstreamManifest = {
-    baseCommit: '',
-    baseCommitDate: '',
-    watchedCoreFiles,
-    watchedReagentFiles,
-    discoveryPrefixes,
-    ignoredUpstreamPaths: [],
-    reagents: {},
-  };
-
-  const ctx = loadUpstreamContext(upstreamDir, seedManifest);
-  const allPaths = Array.from(ctx.resolvedByPath.keys());
-  const mappedPaths = new Set<string>();
-  const reagents: Record<string, ManifestReagentEntry> = {};
-
-  for (const def of REAGENT_LIST) {
-    const byName = allPaths.filter((p) => {
-      const dm = ctx.resolvedByPath.get(p);
-      return dm && !dm.isAbstract && dm.name && dm.name.toLowerCase() === def.enName.toLowerCase();
-    });
-    const byLeaf = allPaths.filter((p) => p.endsWith(`/${def.id}`));
-    const chosen = byName.length === 1 ? byName[0] : byLeaf.length === 1 ? byLeaf[0] : null;
-    if (!chosen) {
-      throw new Error(`Could not uniquely match reagent '${def.id}' (${def.enName}) in upstream DM files.`);
-    }
-    const dm = ctx.resolvedByPath.get(chosen)!;
-    mappedPaths.add(chosen);
-
-    const entry: ManifestReagentEntry = {
-      typePath: chosen,
-      file: dm.file,
-      overrideFiles: [...dm.overrideFiles],
-      procHashes: { ...dm.procHashes },
-    };
-    const intDiff = intentionalDiffsByReagent[def.id];
-    if (intDiff && Object.keys(intDiff).length > 0) {
-      entry.intentionalDiffs = { ...intDiff };
-    }
-    reagents[def.id] = entry;
-  }
-
-  const ignoredUpstreamPaths = allPaths
-    .filter((p) => {
-      if (mappedPaths.has(p)) return false;
-      const dm = ctx.resolvedByPath.get(p);
-      if (!dm || dm.isAbstract) return false;
-      return discoveryPrefixes.some((prefix) => p.startsWith(`${prefix}/`));
-    })
-    .sort();
-
-  return {
-    baseCommit: ctx.headCommit,
-    baseCommitDate: ctx.headDate,
-    watchedCoreFiles,
-    watchedReagentFiles,
-    discoveryPrefixes,
-    ignoredUpstreamPaths,
-    reagents,
-  };
 }

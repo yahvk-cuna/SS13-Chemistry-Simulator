@@ -1,19 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
-import {
-  formatLookupOutput,
-  lookupTerm,
-  type GlossaryValue,
-  type HashPairCatalog,
-  type I18nCatalog,
-  type TypeVarsCatalog,
-} from './lookup-i18n-lib';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT_DIR = resolve(__dirname, '..');
-const UPSTREAM_DIR = resolve(ROOT_DIR, '../Tianguan13');
+import { UPSTREAM_DIR, loadUpstreamI18nCatalog } from './cli-utils';
+import { formatLookupOutput, lookupTerm, type I18nCatalog } from './lookup-i18n-lib';
 
 function printHelp(): void {
   console.log(
@@ -35,42 +23,6 @@ function printHelp(): void {
       '  [P2] strings/i18n/health_scan_labels.json',
     ].join('\n'),
   );
-}
-
-function readJsonFile<T>(relPath: string): T {
-  const fullPath = resolve(UPSTREAM_DIR, relPath);
-  if (!existsSync(fullPath)) {
-    throw new Error(`缺少上游词库文件: ${relPath}`);
-  }
-  return JSON.parse(readFileSync(fullPath, 'utf8')) as T;
-}
-
-function loadHashPair(scope: 'datum' | 'obj' | 'mob'): HashPairCatalog {
-  return {
-    en: readJsonFile<Record<string, string>>(`strings/i18n/en/${scope}.json`),
-    zh: readJsonFile<Record<string, string>>(`strings/i18n/zh-Hans/${scope}.json`),
-  };
-}
-
-function loadCatalog(includeAll: boolean): I18nCatalog {
-  const healthRaw = readJsonFile<{ 'zh-Hans'?: Record<string, string> }>(
-    'strings/i18n/health_scan_labels.json',
-  );
-
-  const catalog: I18nCatalog = {
-    glossary: readJsonFile<Record<string, GlossaryValue>>('tools/i18n/mt/glossary.zh-Hans.json'),
-    tgui: readJsonFile<Record<string, string>>('strings/i18n/zh-Hans/tgui.json'),
-    datum: loadHashPair('datum'),
-    healthScan: healthRaw['zh-Hans'] ?? {},
-  };
-
-  if (includeAll) {
-    catalog.obj = loadHashPair('obj');
-    catalog.mob = loadHashPair('mob');
-    catalog.typeVars = readJsonFile<TypeVarsCatalog>('strings/i18n/type_vars.json');
-  }
-
-  return catalog;
 }
 
 function main(): void {
@@ -126,7 +78,7 @@ function main(): void {
 
   let catalog: I18nCatalog;
   try {
-    catalog = loadCatalog(includeAll);
+    catalog = loadUpstreamI18nCatalog(UPSTREAM_DIR, includeAll);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error(`读取上游 ../Tianguan13 官汉词库失败：${message}`);

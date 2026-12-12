@@ -1,43 +1,15 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
-  computeInteractionSnapshot,
-  computeSmokeSnapshot,
   crossCheckExpectedVsActual,
-  diffInteractionBaselines,
-  diffSmokeBaselines,
   formatBaselineDiffText,
-  type InteractionSnapshot,
+  loadAndDiffBaselines,
   type SmokeSnapshot,
 } from './baseline-lib';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT_DIR = resolve(__dirname, '..');
-const FIXTURES_DIR = resolve(ROOT_DIR, 'src/engine/__tests__/fixtures');
-const SMOKE_PATH = resolve(FIXTURES_DIR, 'reagent-smoke.snapshot.json');
-const INTERACTION_PATH = resolve(FIXTURES_DIR, 'golden-interactions.snapshot.json');
-
-function readJsonOrEmpty<T>(filePath: string): T {
-  if (!existsSync(filePath)) return {} as T;
-  return JSON.parse(readFileSync(filePath, 'utf8')) as T;
-}
-
-function writeJson(filePath: string, data: unknown): void {
-  mkdirSync(dirname(filePath), { recursive: true });
-  writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
-}
-
-function parseListFlag(args: string[], flag: string): string[] | null {
-  const idx = args.indexOf(flag);
-  if (idx === -1) return null;
-  const val = args[idx + 1];
-  if (!val || val.startsWith('--')) return [];
-  return val
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
+import {
+  INTERACTION_SNAPSHOT_PATH,
+  SMOKE_SNAPSHOT_PATH,
+  parseListFlag,
+  writeJsonFile,
+} from './cli-utils';
 
 const args = process.argv.slice(2);
 const modeUpdate = args.includes('--update');
@@ -47,17 +19,14 @@ const updateInteractions = args.includes('--interactions');
 const updateIds = parseListFlag(args, '--ids');
 const expectedIds = parseListFlag(args, '--expected');
 
-const savedSmoke = readJsonOrEmpty<SmokeSnapshot>(SMOKE_PATH);
-const savedInteractions = readJsonOrEmpty<InteractionSnapshot>(INTERACTION_PATH);
-
-const currentSmoke = computeSmokeSnapshot();
-const currentInteractions = computeInteractionSnapshot();
-
-const smokeDiff = diffSmokeBaselines(savedSmoke, currentSmoke);
-const interactionDiff = diffInteractionBaselines(savedInteractions, currentInteractions);
-const actualIds = Array.from(
-  new Set([...smokeDiff.changedReagentIds, ...smokeDiff.addedReagentIds, ...smokeDiff.removedReagentIds]),
-);
+const {
+  savedSmoke,
+  currentSmoke,
+  currentInteractions,
+  smokeDiff,
+  interactionDiff,
+  actualIds,
+} = loadAndDiffBaselines();
 const crossCheck = expectedIds ? crossCheckExpectedVsActual(expectedIds, actualIds) : undefined;
 
 if (!modeUpdate) {
@@ -83,8 +52,8 @@ console.log('');
 
 let updatedSmokeCount = 0;
 if (updateAll) {
-  writeJson(SMOKE_PATH, currentSmoke);
-  writeJson(INTERACTION_PATH, currentInteractions);
+  writeJsonFile(SMOKE_SNAPSHOT_PATH, currentSmoke);
+  writeJsonFile(INTERACTION_SNAPSHOT_PATH, currentInteractions);
   updatedSmokeCount = Object.keys(currentSmoke).length;
   console.log(`Updated full smoke baseline (${updatedSmokeCount} reagents) and ${Object.keys(currentInteractions).length} interaction scenarios.`);
 } else {
@@ -101,11 +70,11 @@ if (updateAll) {
         console.error(`Warning: reagent id '${id}' not found in current or saved baseline.`);
       }
     }
-    writeJson(SMOKE_PATH, nextSmoke);
+    writeJsonFile(SMOKE_SNAPSHOT_PATH, nextSmoke);
     console.log(`Updated smoke baseline for ${updatedSmokeCount} reagent(s): ${updateIds.join(', ')}`);
   }
   if (updateInteractions) {
-    writeJson(INTERACTION_PATH, currentInteractions);
+    writeJsonFile(INTERACTION_SNAPSHOT_PATH, currentInteractions);
     console.log(`Updated interaction baseline (${Object.keys(currentInteractions).length} scenarios).`);
   }
 }

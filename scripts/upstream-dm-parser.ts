@@ -344,6 +344,42 @@ function extractFlagsFromExpr(expr: string): string[] {
   return matches ? Array.from(new Set(matches)) : [];
 }
 
+function recordParsedProc(
+  index: Map<string, RawDmDatum>,
+  ownerPath: string,
+  relPath: string,
+  procName: string,
+  headerLine: string,
+  body: string,
+  lineStart: number,
+  lineEnd: number,
+): void {
+  if (procName === 'New') {
+    const datum = getOrCreateDatum(index, ownerPath, relPath);
+    for (const bLine of stripDmComments(body).split(/\r?\n/)) {
+      const flagAdd = /chemical_flags\s*\|=\s*(.+)$/.exec(bLine);
+      if (flagAdd) {
+        datum.newFlagAdds.push(...extractFlagsFromExpr(flagAdd[1]));
+      }
+    }
+    return;
+  }
+  if (!TRACKED_PROC_SET.has(procName)) return;
+  const datum = getOrCreateDatum(index, ownerPath, relPath);
+  const tName = procName as TrackedProcName;
+  const rawBody = `${headerLine}\n${body}`;
+  const list = datum.procs[tName] ?? [];
+  list.push({
+    name: tName,
+    file: relPath,
+    lineStart,
+    lineEnd,
+    rawBody,
+    normalizedHash: hashDmProcBody(rawBody),
+  });
+  datum.procs[tName] = list;
+}
+
 /**
  * Parse a list of DM reagent files (ordered base -> modular overrides) into a unified datum index.
  */
@@ -370,29 +406,7 @@ export function parseDmReagentFiles(files: readonly { relPath: string; content: 
           const { endIdx, body } = collectIndentedBlock(lines, i, 0);
           currentDatumPath = null;
 
-          if (procName === 'New') {
-            const datum = getOrCreateDatum(index, ownerPath, relPath);
-            for (const bLine of stripDmComments(body).split(/\r?\n/)) {
-              const flagAdd = /chemical_flags\s*\|=\s*(.+)$/.exec(bLine);
-              if (flagAdd) {
-                datum.newFlagAdds.push(...extractFlagsFromExpr(flagAdd[1]));
-              }
-            }
-          } else if (TRACKED_PROC_SET.has(procName)) {
-            const datum = getOrCreateDatum(index, ownerPath, relPath);
-            const tName = procName as TrackedProcName;
-            const list = datum.procs[tName] ?? [];
-            list.push({
-              name: tName,
-              file: relPath,
-              lineStart: i + 1,
-              lineEnd: endIdx + 1,
-              rawBody: `${line}\n${body}`,
-              normalizedHash: hashDmProcBody(`${line}\n${body}`),
-            });
-            datum.procs[tName] = list;
-          }
-
+          recordParsedProc(index, ownerPath, relPath, procName, line, body, i + 1, endIdx + 1);
           i = endIdx + 1;
           continue;
         }
@@ -427,28 +441,7 @@ export function parseDmReagentFiles(files: readonly { relPath: string; content: 
         if (innerProcMatch && !cleanInner.includes('=')) {
           const procName = innerProcMatch[1];
           const { endIdx, body } = collectIndentedBlock(lines, i, 1);
-          if (procName === 'New') {
-            const datum = getOrCreateDatum(index, currentDatumPath, relPath);
-            for (const bLine of stripDmComments(body).split(/\r?\n/)) {
-              const flagAdd = /chemical_flags\s*\|=\s*(.+)$/.exec(bLine);
-              if (flagAdd) {
-                datum.newFlagAdds.push(...extractFlagsFromExpr(flagAdd[1]));
-              }
-            }
-          } else if (TRACKED_PROC_SET.has(procName)) {
-            const datum = getOrCreateDatum(index, currentDatumPath, relPath);
-            const tName = procName as TrackedProcName;
-            const list = datum.procs[tName] ?? [];
-            list.push({
-              name: tName,
-              file: relPath,
-              lineStart: i + 1,
-              lineEnd: endIdx + 1,
-              rawBody: `${line}\n${body}`,
-              normalizedHash: hashDmProcBody(`${line}\n${body}`),
-            });
-            datum.procs[tName] = list;
-          }
+          recordParsedProc(index, currentDatumPath, relPath, procName, line, body, i + 1, endIdx + 1);
           i = endIdx + 1;
           continue;
         }

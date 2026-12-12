@@ -1,7 +1,9 @@
+import { resolve } from 'node:path';
 import { REAGENT_LIST } from '../src/engine/reagents';
 import { makeBasePatient } from '../src/engine/scenarioShare';
 import { runSimulation } from '../src/engine/simulator';
 import type { DoseEvent, MobStat, PatientConfig, ReagentDef, SimResult, SimStopReason } from '../src/engine/types';
+import { ROOT_DIR, readJsonOrEmpty } from './cli-utils';
 
 export type SmokeConditionName = 'normal' | 'low_purity' | 'od' | 'dead' | 'stasis';
 
@@ -507,6 +509,15 @@ export function formatBaselineDiffText(
     }
   }
 
+  const formatFieldDeltas = (deltas: readonly FieldDelta[]): string =>
+    deltas
+      .map((d) =>
+        typeof d.delta === 'number'
+          ? `${d.field}: ${d.before}->${d.after} (${d.delta >= 0 ? '+' : ''}${d.delta})`
+          : `${d.field}: ${JSON.stringify(d.before)}->${JSON.stringify(d.after)}`,
+      )
+      .join('; ');
+
   if (smokeDiff.outliers.length > 0) {
     lines.push('\n[Outliers / Individual Drifts]');
     for (const o of smokeDiff.outliers) {
@@ -517,14 +528,7 @@ export function formatBaselineDiffText(
       lines.push(`- ${o.reagentId}:`);
       for (const [cond, deltas] of Object.entries(o.conditions)) {
         if (!deltas) continue;
-        const text = deltas
-          .map((d) =>
-            typeof d.delta === 'number'
-              ? `${d.field}: ${d.before}->${d.after} (${d.delta >= 0 ? '+' : ''}${d.delta})`
-              : `${d.field}: ${JSON.stringify(d.before)}->${JSON.stringify(d.after)}`,
-          )
-          .join('; ');
-        lines.push(`    ${cond}: ${text}`);
+        lines.push(`    ${cond}: ${formatFieldDeltas(deltas)}`);
       }
     }
   }
@@ -536,14 +540,7 @@ export function formatBaselineDiffText(
         lines.push(`- ${sc.scenarioId}: ${sc.status.toUpperCase()}`);
         continue;
       }
-      const text = sc.deltas
-        .map((d) =>
-          typeof d.delta === 'number'
-            ? `${d.field}: ${d.before}->${d.after} (${d.delta >= 0 ? '+' : ''}${d.delta})`
-            : `${d.field}: ${JSON.stringify(d.before)}->${JSON.stringify(d.after)}`,
-        )
-        .join('; ');
-      lines.push(`- ${sc.scenarioId}: ${text}`);
+      lines.push(`- ${sc.scenarioId}: ${formatFieldDeltas(sc.deltas)}`);
     }
   }
 
@@ -559,4 +556,28 @@ export function formatBaselineDiffText(
   }
 
   return lines.join('\n');
+}
+
+export function loadAndDiffBaselines(rootDir = ROOT_DIR) {
+  const fixturesDir = resolve(rootDir, 'src/engine/__tests__/fixtures');
+  const savedSmoke = readJsonOrEmpty<SmokeSnapshot>(resolve(fixturesDir, 'reagent-smoke.snapshot.json'));
+  const savedInteractions = readJsonOrEmpty<InteractionSnapshot>(
+    resolve(fixturesDir, 'golden-interactions.snapshot.json'),
+  );
+  const currentSmoke = computeSmokeSnapshot();
+  const currentInteractions = computeInteractionSnapshot();
+  const smokeDiff = diffSmokeBaselines(savedSmoke, currentSmoke);
+  const interactionDiff = diffInteractionBaselines(savedInteractions, currentInteractions);
+  const actualIds = Array.from(
+    new Set([...smokeDiff.changedReagentIds, ...smokeDiff.addedReagentIds, ...smokeDiff.removedReagentIds]),
+  );
+  return {
+    savedSmoke,
+    savedInteractions,
+    currentSmoke,
+    currentInteractions,
+    smokeDiff,
+    interactionDiff,
+    actualIds,
+  };
 }

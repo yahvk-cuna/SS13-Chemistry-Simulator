@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
-import { EFFECT_TRAITS, MECHANISM_TRAITS } from '../src/engine/reagents';
+import { EFFECT_TRAITS, MECHANISM_TRAITS, REAGENT_CATEGORY_LABELS } from '../src/engine/reagents';
 import type { ReagentCategory } from '../src/engine/types';
+import { ROOT_DIR } from './cli-utils';
 import {
   ALL_VALID_TRAITS,
   filterReagents,
@@ -12,19 +12,10 @@ import {
   renderReagentIndexMarkdown,
 } from './reagent-index-lib';
 
-const VALID_CATEGORIES = new Set<ReagentCategory>([
-  'c2',
-  'superior',
-  'unique',
-  'special',
-  'drug',
-  'toxin',
-  'inverse',
-  'helper',
-]);
+const VALID_CATEGORIES = new Set<ReagentCategory>(
+  Object.keys(REAGENT_CATEGORY_LABELS) as ReagentCategory[],
+);
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT_DIR = resolve(__dirname, '..');
 const REAGENTS_TS_PATH = resolve(ROOT_DIR, 'src/engine/reagents.ts');
 const OUTPUT_MD_PATH = resolve(ROOT_DIR, 'docs/REAGENT_INDEX.md');
 

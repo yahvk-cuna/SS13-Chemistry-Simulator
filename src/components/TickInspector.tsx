@@ -33,8 +33,8 @@ function buildStatusBadges(snapshot: TickSnapshot): StatusBadge[] {
   } else if (snapshot.fireStacks > 0) {
     badges.push({ key: 'fire-stacks', className: 'tag-chip warn mono', text: `易燃物 ${snapshot.fireStacks.toFixed(1)}层` });
   }
-  if (snapshot.heartAttack) badges.push({ key: 'heart', className: 'tag-chip danger', text: '心脏骤停!' });
-  if (snapshot.stamcrit) badges.push({ key: 'stamcrit', className: 'tag-chip warn', text: '耐力倒地!' });
+  if (snapshot.heartAttack) badges.push({ key: 'heart', className: 'tag-chip danger', text: '心脏骤停' });
+  if (snapshot.stamcrit) badges.push({ key: 'stamcrit', className: 'tag-chip warn', text: '耐力倒地' });
   if (snapshot.sleeping > 0) badges.push({ key: 'sleep', className: 'tag-chip warn mono', text: `睡眠 ${snapshot.sleeping.toFixed(0)}s` });
   if (snapshot.drowsiness > 0) badges.push({ key: 'drowsy', className: 'tag-chip mono', text: `困倦 ${snapshot.drowsiness.toFixed(0)}s` });
   if (snapshot.dizzy > 0) badges.push({ key: 'dizzy', className: 'tag-chip mono', text: `眩晕 ${snapshot.dizzy.toFixed(0)}s` });
@@ -221,7 +221,7 @@ export function TickInspector({ snapshot }: TickInspectorProps) {
                     : z.coverage === 'none'
                       ? '裸露'
                       : z.melted
-                        ? '已熔穿!'
+                        ? '已熔穿'
                         : `${z.integrity.toFixed(0)}/${z.maxIntegrity}${z.acidVolume > 0 ? ` · 酸${z.acidVolume.toFixed(0)}u` : ''}`;
                 const color =
                   z.coverage === 'acidproof'
@@ -284,14 +284,14 @@ export function TickInspector({ snapshot }: TickInspectorProps) {
                     <td>
                       #{r.currentCycle}{' '}
                       {r.overdosed ? (
-                        <span className="od-badge">OD!</span>
+                        <span className="od-badge">OD</span>
                       ) : r.overdoseThreshold > 0 ? (
                         <span style={{ color: 'var(--text-muted)' }}>/{r.overdoseThreshold.toFixed(0)}u</span>
                       ) : null}
                       {r.allergyState === 'active' && (
                         <>
                           {' '}
-                          <span className="allergy-badge">过敏!</span>
+                          <span className="allergy-badge">过敏</span>
                         </>
                       )}
                       {r.allergyState === 'blocked' && (

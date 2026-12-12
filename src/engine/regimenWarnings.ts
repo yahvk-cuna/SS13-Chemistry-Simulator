@@ -97,7 +97,7 @@ export function computePreflightWarnings(
   if (ids.has('penthrite') && (ids.has('epinephrine') || ids.has('atropine'))) {
     warnings.push({
       level: 'danger',
-      text: '配伍禁忌：彭斯莱特与肾上腺素/阿托品相遇会立即体内爆炸并清空所有血液试剂！',
+      text: '配伍禁忌：彭斯莱特与肾上腺素/阿托品相遇会立即引发体内爆炸，并清空全部血液试剂。',
     });
   }
 
@@ -130,7 +130,7 @@ export function computePreflightWarnings(
     if (d.reagentId === 'synthflesh' && (d.method === 'INJECT' || d.method === 'INGEST')) {
       warnings.push({
         level: 'info',
-        text: '给药方式提示：合成肉仅在 贴片/接触/蒸气 时生效，注射或口服无治疗效果。',
+        text: '给药方式提示：合成肉仅通过贴片、接触或蒸气生效，注射与口服无治疗效果。',
       });
     }
   }
@@ -155,7 +155,7 @@ export function computePreflightWarnings(
       level: 'danger',
       text: hasEpi
         ? `命中患者过敏原（${extremeHits.join(' / ')}）：方案含肾上腺素可阻断毒素与组胺，但过敏原消耗会被暂停，耗尽前需清血。`
-        : `命中患者过敏原（${extremeHits.join(' / ')}）：每 tick 将产 +6 毒与 +6u 组胺并伴呕吐内脏伤！建议改用「无过敏」药物或配肾上腺素+苯海拉明。`,
+        : `命中患者过敏原（${extremeHits.join(' / ')}）：每 tick 产生 +6 毒素与 +6u 组胺，并伴随呕吐与内脏损伤。建议改用「无过敏」药物，或联用肾上腺素与苯海拉明。`,
     });
   }
 

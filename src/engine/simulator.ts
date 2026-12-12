@@ -165,7 +165,7 @@ export function runSimulation(
       org.damage = clamp(org.damage + amount, 0, cap);
       if (org.damage >= org.maxHealth && !org.failing) {
         org.failing = true;
-        addEvent('danger', 'organ', `${org.label}功能衰竭！`, `${org.label}损伤达到 ${org.maxHealth}，器官停止运作。`);
+        addEvent('danger', 'organ', `${org.label}功能衰竭`, `${org.label}损伤达到 ${org.maxHealth}，器官停止运作。`);
       }
       return prev - org.damage;
     },
@@ -181,7 +181,7 @@ export function runSimulation(
     igniteMob: () => {
       if (state.fireStacks > 0 && !state.onFire) {
         state.onFire = true;
-        addEvent('danger', 'status', '体表点燃着火！', `体表火焰层数 ${state.fireStacks.toFixed(1)}，开始持续升温并灼烧。`);
+        addEvent('danger', 'status', '体表着火', `体表火焰层数 ${state.fireStacks.toFixed(1)}，开始持续升温并灼烧。`);
       }
     },
     hasHeadCover: () =>
@@ -397,7 +397,7 @@ export function runSimulation(
           'danger',
           'overdose',
           `药物过量 (OD)：${def.zhName}`,
-          `血液浓度 ${inst.volume.toFixed(2)}u 达到过量阈值 ${inst.overdoseThreshold.toFixed(2)}u！`,
+          `血液浓度 ${inst.volume.toFixed(2)}u 达到过量阈值 ${inst.overdoseThreshold.toFixed(2)}u。`,
         );
         def.overdoseStart?.(ctx, inst);
       }
@@ -437,9 +437,9 @@ export function runSimulation(
 
     if (state.stat !== prevStat) {
       if (state.stat === 'DEAD') {
-        addEvent('danger', 'vital', '患者死亡！', `t=${ctx.time}s 时生命值降至 ${state.health.toFixed(1)}（或脑伤/失血致死）。`);
+        addEvent('danger', 'vital', '患者死亡', `t=${ctx.time}s 时生命值降至 ${state.health.toFixed(1)}（或脑伤/失血致死）。`);
       } else if (state.stat === 'HARD_CRIT') {
-        addEvent('danger', 'vital', '进入重危状态 (Hard Crit)', `生命值 ${state.health.toFixed(1)} <= -30，呼吸停滞恶化！`);
+        addEvent('danger', 'vital', '进入重危状态 (Hard Crit)', `生命值 ${state.health.toFixed(1)} <= -30，呼吸停滞并持续恶化。`);
       } else if (state.stat === 'SOFT_CRIT') {
         addEvent('warn', 'vital', '进入轻危状态 (Soft Crit)', `生命值 ${state.health.toFixed(1)} <= 0。`);
       } else if (state.stat === 'STABLE') {

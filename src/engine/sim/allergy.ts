@@ -94,7 +94,7 @@ export function processExtremeAllergy(
       'danger',
       'allergy',
       `药物过敏爆发：${def.zhName}`,
-      `患者对 ${def.zhName} 极端过敏，每 tick 产生 +${3 * dt} 毒素、+${3 * dt}u 组胺及 ${(sptProbRate(10, dt) * 100).toFixed(0)}% 呕吐/内脏损伤风险！可用肾上腺素阻断并配合苯海拉明清组胺及清血。`,
+      `患者对 ${def.zhName} 极端过敏，每 tick 产生 +${3 * dt} 毒素、+${3 * dt}u 组胺及 ${(sptProbRate(10, dt) * 100).toFixed(0)}% 呕吐/内脏损伤概率。可用肾上腺素阻断，并配合苯海拉明清除组胺与清血。`,
     );
   }
   state.tox += 3 * dt;
@@ -123,7 +123,7 @@ export function processExtremeAllergy(
         'warn',
         'allergy',
         `过敏呕吐（${def.zhName}）`,
-        '触发急性呕吐（毒素 -3，排出胃内残留）；器官损伤随机命中未建模的阑尾（5 项核心内脏未受损）。',
+        '触发呕吐（毒素 -3，排出胃内残留）；本次随机损伤命中阑尾，核心器官未受损。',
       );
     }
   }
@@ -172,7 +172,7 @@ export function stepChemicalAllergy(
       'danger',
       'allergy',
       '化学过敏突变发作',
-      `正在代谢非豁免药物（${names}，存量 ≥1u），引发全身毒素、失血与呼吸抑制！不受肾上腺素阻断，请改用「无过敏」药物或甘露醇/突变酮。`,
+      `血液中存在 ≥1u 非豁免药物（${names}），引发毒素、失血与呼吸抑制。不受肾上腺素阻断，可改用「无过敏」药物、甘露醇或突变酮。`,
     );
   }
 

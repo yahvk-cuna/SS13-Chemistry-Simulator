@@ -168,7 +168,7 @@ export function TimelineCharts({
             type="button"
             className="btn btn-primary btn-sm"
             onClick={onTogglePlay}
-            data-tooltip="播放/暂停 (快捷键: Space，非输入状态可用)"
+            data-tooltip="播放 / 暂停（快捷键 Space）"
             aria-keyshortcuts="Space"
           >
             {isPlaying ? <Pause size={13} /> : <Play size={13} />}
@@ -199,7 +199,7 @@ export function TimelineCharts({
             type="range"
             aria-label="模拟时间轴"
             aria-keyshortcuts="ArrowLeft ArrowRight"
-            data-tooltip="拖拽时间轴，或使用 ←/→ 键步进 2s"
+            data-tooltip="拖动时间轴，或按 ← / → 键步进 2s"
             style={{ flex: 1, minWidth: 140 }}
             min={0}
             max={maxTime}

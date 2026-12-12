@@ -70,7 +70,7 @@ export function ScenarioShareModal({
         <div className="sub-box">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <label htmlFor="share-url-output" className="control-label" style={{ fontWeight: 600, color: 'var(--text)' }}>
-              分享当前场景 URL（患者状态 + 给药方案 + 时长与种子）
+              当前场景链接（含患者状态、给药方案、时长与种子）
             </label>
             <span className="dose-sub mono">{shareUrl.length} 字符</span>
           </div>
@@ -85,7 +85,7 @@ export function ScenarioShareModal({
             onFocus={(e) => e.currentTarget.select()}
           />
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span className="dose-sub">包含完整患者伤势、过敏设置、给药组合及模拟参数；他人打开链接即可自动复现。</span>
+            <span className="dose-sub">包含完整患者配置、给药组合与模拟参数，打开链接即可还原。</span>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => void handleCopyUrl()}>
               {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
               {copied ? '已复制链接' : '复制链接'}
@@ -96,7 +96,7 @@ export function ScenarioShareModal({
         <div className="sub-box">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <label htmlFor="share-url-import" className="control-label" style={{ fontWeight: 600, color: 'var(--text)' }}>
-              通过 URL 或编码串导入场景
+              导入场景
             </label>
           </div>
           <textarea
@@ -104,7 +104,7 @@ export function ScenarioShareModal({
             className="ui-input mono"
             rows={3}
             style={{ width: '100%', resize: 'vertical', fontSize: 11.5 }}
-            placeholder="粘贴完整分享 URL、#s=... 片段或分享编码串..."
+            placeholder="粘贴分享链接、#s=... 片段或编码串..."
             value={importInput}
             onChange={(e) => {
               setImportInput(e.target.value);

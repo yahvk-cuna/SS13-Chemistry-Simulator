@@ -319,7 +319,7 @@ export function HandbookModal({
       {onAddReagent && (
         <label
           className={`checkbox-pill ${closeOnAdd ? 'checked' : ''}`}
-          data-tooltip="勾选后每次点击「加入」会自动关闭图鉴，适合单次快速挑药"
+          data-tooltip="加入药品后自动关闭图鉴"
         >
           <input type="checkbox" checked={closeOnAdd} onChange={(e) => setCloseOnAdd(e.target.checked)} />
           <span>加入后关闭</span>
@@ -336,7 +336,7 @@ export function HandbookModal({
       open={open}
       onClose={onClose}
       titleId="handbook-modal-title"
-      title="天关13 药品图鉴与选药库（源码精确参数）"
+      title="天关13 药品图鉴"
       width="1140px"
       initialFocusRef={searchInputRef}
       headerExtra={headerExtra}
@@ -391,7 +391,7 @@ export function HandbookModal({
                 checked={showDeprecated}
                 onChange={(e) => setShowDeprecated(e.target.checked)}
               />
-              <span>包含上游已移除旧药</span>
+              <span>显示已移除旧药</span>
             </label>
           )}
 
@@ -446,17 +446,17 @@ export function HandbookModal({
       <div className="modal-scroll-flush">
         {filtered.length === 0 ? (
           <div style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
-            <div style={{ marginBottom: 12 }}>当前多选特征交集下没有匹配的药品或试剂。</div>
+            <div style={{ marginBottom: 12 }}>当前筛选条件下无匹配试剂。</div>
             <button type="button" className="btn btn-primary btn-sm" onClick={resetFilters}>
               清空全部筛选条件
             </button>
           </div>
         ) : (
           <table className="handbook-table">
-            <caption className="sr-only">药品图鉴与源码精确参数列表</caption>
+            <caption className="sr-only">药品图鉴列表</caption>
             <thead>
               <tr>
-                <th scope="col" style={{ width: 195 }}>药品名称与源码特性</th>
+                <th scope="col" style={{ width: 195 }}>名称与特性</th>
                 <th scope="col" style={{ width: 138 }}>特征标签（点击筛选）</th>
                 <th scope="col" style={{ width: 112 }}>
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
@@ -480,7 +480,7 @@ export function HandbookModal({
                   </div>
                 </th>
                 <th scope="col" style={{ width: 145 }}>纯度与逆反应</th>
-                <th scope="col">Tianguan13 药理与源码细节</th>
+                <th scope="col">药理与机制说明</th>
                 {onAddReagent && <th scope="col" style={{ width: 88, textAlign: 'right' }}>加入方案</th>}
               </tr>
             </thead>
@@ -542,7 +542,7 @@ export function HandbookModal({
                             key={t}
                             type="button"
                             className={`tag-chip-btn ${selectedTraits.includes(t) ? 'active' : ''}`}
-                            data-tooltip={`勾选/取消「${t}」特征筛选`}
+                            data-tooltip={`筛选「${t}」`}
                             onClick={() => toggleTrait(t)}
                           >
                             {t}
@@ -564,7 +564,7 @@ export function HandbookModal({
                             <button
                               type="button"
                               className="inline-link-btn"
-                              data-tooltip={`点击查看逆产物「${inv.zhName}」`}
+                              data-tooltip={`查看逆产物「${inv.zhName}」`}
                               onClick={() => {
                                 setSelectedCategory('all');
                                 setSelectedTraits([]);

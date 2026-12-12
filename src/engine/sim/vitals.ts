@@ -43,7 +43,7 @@ export function stepDelayedRevival(ctx: SimContext): void {
     ctx.addEvent(
       'good',
       'vital',
-      '奇异试剂复活成功！',
+      '奇异试剂复活成功',
       `尸体恢复生命体征，回复 ${state.delayedReviveHealing.toFixed(1)} 点外伤。`,
     );
   }
@@ -61,7 +61,7 @@ export function stepWounds(ctx: SimContext): void {
     ctx.addEvent(
       'good',
       'status',
-      '重度伤口愈合！',
+      '伤口愈合',
       `治疗计数器达到 ${thresh}，治愈 1 处${sevLabel}伤口（剩余 ${state.woundCount} 处）。`,
     );
   }

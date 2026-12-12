@@ -471,7 +471,7 @@ const ALL_REAGENTS: ReagentDef[] = [
       if (ctx.state.stamina >= 100) {
         ctx.state.stamina = Math.max(0, ctx.state.stamina - 100);
         ctx.state.sleeping = Math.max(ctx.state.sleeping, 10);
-        ctx.addEvent('warn', 'status', '益生泰尔过量昏睡', '耐力损耗达100，清除100耐力损耗并入睡10秒！');
+        ctx.addEvent('warn', 'status', '益生泰尔过量昏睡', '耐力损耗达到 100，清除 100 点耐力损耗并入睡 10 秒。');
       }
     },
   },
@@ -635,7 +635,7 @@ const ALL_REAGENTS: ReagentDef[] = [
         if (totalVol >= SYNTHFLESH_UNHUSK_MAX || totalVol * effPurity >= SYNTHFLESH_UNHUSK_AMOUNT) {
           ctx.state.husked = false;
           ctx.removeBloodReagent('synthflesh', bloodSynth?.volume ?? 0);
-          ctx.addEvent('good', 'status', '合成肉解除焦尸化', '合成肉剂量充足，患者焦尸状态已恢复！');
+          ctx.addEvent('good', 'status', '合成肉解除焦尸化', '合成肉剂量充足，患者焦尸状态已解除。');
         }
       }
     },
@@ -790,7 +790,7 @@ const ALL_REAGENTS: ReagentDef[] = [
       purgeBloodReagents(ctx, 0.4 * ratio * dt, (r) => r.id !== 'syriniver' && r.id !== 'musiver');
     },
     overdoseStart(ctx) {
-      ctx.addEvent('danger', 'overdose', '穆西弗过量：肌无力创伤', '触发绝对韧性肌无力创伤、重度肝损伤与厌恶呕吐！');
+      ctx.addEvent('danger', 'overdose', '穆西弗过量：肌无力创伤', '引发肌无力创伤、重度肝损伤与呕吐。');
     },
     overdoseProcess(ctx, _inst, ratio, dt) {
       ctx.adjustOrganDamage('liver', 3 * ratio * dt, undefined, true);
@@ -905,7 +905,7 @@ const ALL_REAGENTS: ReagentDef[] = [
           'danger',
           'vital',
           '彭斯莱特崩溃：心脏骤停',
-          `生命值跌破维持阈值 (${floorThresh.toFixed(0)})，彭斯莱特耗竭清空并诱发心肌梗塞！`,
+          `生命值跌破维持阈值 (${floorThresh.toFixed(0)})，彭斯莱特耗竭清空并诱发心肌梗塞。`,
         );
       }
     },
@@ -915,7 +915,7 @@ const ALL_REAGENTS: ReagentDef[] = [
       ctx.adjustOrganDamage('heart', 10 * ratio * dt, undefined, true);
       if (!ctx.state.heartAttack) {
         ctx.state.heartAttack = true;
-        ctx.addEvent('danger', 'overdose', '彭斯莱特过量：心脏骤停', '过量 50u 导致心搏骤停与剧烈心损！');
+        ctx.addEvent('danger', 'overdose', '彭斯莱特过量：心脏骤停', '过量 50u 导致心搏骤停与重度心损。');
       }
     },
   },
@@ -1493,7 +1493,7 @@ const ALL_REAGENTS: ReagentDef[] = [
       if (ctx.discreteChance(1 * scale)) {
         if (!ctx.state.heartAttack) {
           ctx.state.heartAttack = true;
-          ctx.addEvent('danger', 'overdose', '麻黄碱过量：心搏骤停！', '随机触发麻黄碱过量致死性心力衰竭。');
+          ctx.addEvent('danger', 'overdose', '麻黄碱过量：心搏骤停', '随机触发麻黄碱过量致死性心力衰竭。');
         }
       }
       const p = ctx.chance(18 * scale);
@@ -1740,7 +1740,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: true,
     penetratesSkin: 'VAPOR',
     summaryZh: '减轻困倦与幻觉、缩短击晕时间，并清除碎心者毒素；每 tick 有 30% 概率造成 1 毒素。',
-    mechanicsNoteZh: '实际造成毒素为 0.5 * ratio（16%/s SPT_PROB）。',
+    mechanicsNoteZh: '每秒 16% 概率造成 0.5 × ratio 点毒素伤害。',
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.state.drowsiness = Math.max(0, ctx.state.drowsiness - 5 * ratio * dt);
       if (ctx.getBloodReagent('mindbreaker')) {
@@ -1845,7 +1845,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     overdoseStart(ctx, inst) {
       inst.metabolizationRate = 0.025 * REAGENTS_METABOLISM;
       inst.data.odProgress = 0;
-      ctx.addEvent('danger', 'overdose', '莫达非尼过量触发！', '代谢速率骤降至 0.01u/tick，进入三阶段致命过量进程。');
+      ctx.addEvent('danger', 'overdose', '莫达非尼过量触发', '代谢速率骤降至 0.01u/tick，进入三阶段致命过量进程。');
     },
     overdoseProcess(ctx, inst, ratio, dt) {
       const prog = Number(inst.data.odProgress ?? 0) + 1;
@@ -2092,7 +2092,7 @@ const ALL_REAGENTS: ReagentDef[] = [
           ctx.state.woundSeverity === 'critical' ? 3 : ctx.state.woundSeverity === 'severe' ? 2 : 1;
         const crash = (sevIndex + 1) * 3 * ctx.state.woundCount;
         addStaminaDamage(ctx, crash);
-        ctx.addEvent('warn', 'status', '决心退潮疲惫爆发', `决心消退，受到 ${crash} 点耐力冲击！`);
+        ctx.addEvent('warn', 'status', '决心消退', `决心效果结束，承受 ${crash} 点耐力反噬。`);
       }
     },
   },
@@ -2847,7 +2847,7 @@ const ALL_REAGENTS: ReagentDef[] = [
       ctx.state.burn = Math.max(0, ctx.state.burn - 25);
       ctx.state.oxy = Math.max(0, ctx.state.oxy - 25);
       inst.data.backFromDead = true;
-      ctx.addEvent('warn', 'vital', '努阿特姆强行起尸！', '尸体被临时拉回存活状态，免疫死亡但心脏正迅速损耗！');
+      ctx.addEvent('warn', 'vital', '努阿特姆临时维生', '尸体暂时恢复存活并免疫死亡，但心脏持续快速受损。');
     },
     onMobLife(ctx, inst, ratio, dt) {
       if (!inst.data.backFromDead) return;
@@ -2862,7 +2862,7 @@ const ALL_REAGENTS: ReagentDef[] = [
       ctx.state.heartAttack = true;
       ctx.state.organs.heart.damage = ctx.state.organs.heart.maxHealth;
       ctx.state.organs.heart.failing = true;
-      ctx.addEvent('danger', 'overdose', '努阿特姆过量：心脏爆裂！', '过量引爆了心脏，临时生还效果破灭！');
+      ctx.addEvent('danger', 'overdose', '努阿特姆过量：心脏损毁', '过量导致心脏损毁，临时存活效果中止。');
     },
     onMobDelete(ctx, inst) {
       if (inst.data.backFromDead) {
@@ -3145,7 +3145,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '利多卡因逆产物(<55%)：极其痛苦的致痛剂！每 tick 造成 15 心脏损伤(上限85)与 25 耐力损耗。',
-    mechanicsNoteZh: '出自 Tianguan13 modular_reagents/medicine.dm（3 * REM * dt 心伤，5 * REM * dt 耐力伤）。',
+    mechanicsNoteZh: '每 tick 造成 3×REM×dt 心伤与 5×REM×dt 耐力损耗。',
     onMobLife(ctx, _inst, _ratio, dt) {
       ctx.adjustOrganDamage('heart', 3 * REM * dt, 85);
       addStaminaDamage(ctx, 5 * REM * dt);
@@ -3252,7 +3252,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     penetratesSkin: 'VAPOR',
     metabolizedTraits: ['TRAIT_ANALGESIA'],
     summaryZh: '克罗科地尔低纯度(<30%)逆产物：代谢缓慢的强效无痛镇静剂，外涂加速手术，受纳洛酮清除；过量 20u 致眩晕与偶发倒地。',
-    mechanicsNoteZh: 'Tianguan13 impure_medicine_reagents.dm：外涂/喷雾提供 0.7× 手术耗时加成（最长 5 分钟）；过量无直接数值伤害，仅眩晕/流涎与 5%/s 倒地。',
+    mechanicsNoteZh: '外涂/喷雾提供 0.7× 手术耗时加成（最长 5 分钟）；过量无直接数值伤害，仅眩晕、流涎与 5%/s 倒地。',
     exposeMob(ctx, method, volume) {
       if (method === 'TOUCH' || method === 'VAPOR' || method === 'PATCH') {
         const mins = Math.min(volume, 5);
@@ -3288,7 +3288,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '浴盐低纯度(<30%)逆产物：遇浴盐立即自清；代谢结束后强制陷入 30 秒深睡（仅猿类会触发狂暴与脑伤）。',
-    mechanicsNoteZh: 'Tianguan13 impure_medicine_reagents.dm：对人类无直接数值伤害，但代谢结束时固定施加 30s 睡眠。',
+    mechanicsNoteZh: '对人类无直接数值伤害，但代谢结束时固定施加 30s 睡眠。',
     onMobLife(ctx, inst) {
       if (ctx.getBloodReagent('bath_salts')) {
         ctx.removeBloodReagent(inst.id, inst.volume);
@@ -3316,7 +3316,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '阿兰奈斯低纯度(<50%)逆产物：促凝血与造血（+1.6u/ratio·s），但轻微伤心且长周期(≥31t)或过量(20u)会诱发组胺过敏与缺氧！',
-    mechanicsNoteZh: 'Tianguan13 impure_medicine_reagents.dm：未过量时每 tick 凝血 -0.08×ratio×dt、补血 +1.6×ratio×dt、心脏 +0.16×ratio×dt；第 31t 起 5%/s 释放组胺，过量 20u 停止补血凝血并 10%/s 注入 4.8×ratio 组胺与失呼吸 +3。',
+    mechanicsNoteZh: '未过量时每 tick 凝血 -0.08×ratio×dt、补血 +1.6×ratio×dt、心脏 +0.16×ratio×dt；第 31t 起 5%/s 释放组胺，过量 20u 停止补血凝血并 10%/s 注入 4.8×ratio 组胺与失呼吸 +3。',
     onMobLife(ctx, inst, ratio, dt) {
       if (inst.overdosed) return;
       ctx.state.bleedFlow = Math.max(0, ctx.state.bleedFlow - 0.08 * ratio * dt);
@@ -3360,7 +3360,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'TOUCH_VAPOR',
     summaryZh: '幸福低纯度(<40%)逆产物：高速清除体内「幸福」与「赛可定」(10×ratio×dt)，持续压低理智并诱导困倦（上限 30s）。',
-    mechanicsNoteZh: 'Tianguan13 impure_medicine_reagents.dm：无直接 HP 伤害；可经皮肤/蒸气吸收并快速中和抗抑郁药。',
+    mechanicsNoteZh: '无直接 HP 伤害；可经皮肤/蒸气吸收并快速中和抗抑郁药。',
     onMobLife(ctx, inst, ratio, dt) {
       ctx.removeBloodReagent('happiness', 10 * ratio * dt);
       ctx.removeBloodReagent('psicodine', 10 * ratio * dt);
@@ -3388,7 +3388,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '水合氯醛低纯度(<25%)逆产物：失去催眠能力，改为每 tick 造成 0.5×ratio×dt 毒素伤害（不额外伤肝）。',
-    mechanicsNoteZh: 'Tianguan13 impure_toxin_reagents.dm：liver_damage = 0，直接造成持续毒素伤害。',
+    mechanicsNoteZh: '不伤肝，直接造成持续毒素伤害。',
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.state.tox += 0.5 * ratio * dt;
     },
@@ -3441,7 +3441,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     unaffectedByMetabolism: true,
     penetratesSkin: 'VAPOR',
     summaryZh: '由益生泰尔+营养物催化生成：每 tick 有较高概率(30%/s ≈ 51%/tick)治疗 1.5 钝伤与 1.5 烧伤！',
-    mechanicsNoteZh: 'Tianguan13 food_reagents.dm 中 peptides 继承 nutriment/on_mob_life，heal = 0.5 * brute_heal(3) * ratio。',
+    mechanicsNoteZh: '每 tick 治疗 1.5 × ratio 点钝伤。',
     onMobLife(ctx, _inst, ratio) {
       const p = ctx.chance(30);
       if (p > 0) {
@@ -3643,7 +3643,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     mechanicsNoteZh: '蜂蜜或生理盐水过量会产生糖。',
     overdoseStart(ctx) {
       ctx.state.sleeping = Math.max(ctx.state.sleeping, 20);
-      ctx.addEvent('warn', 'overdose', '高血糖休克', '血糖超过 120u，引发昏睡 20 秒！');
+      ctx.addEvent('warn', 'overdose', '高血糖休克', '血糖超过 120u，引发昏睡 20 秒。');
     },
     overdoseProcess(ctx, _inst, ratio, dt) {
       ctx.state.drowsiness = Math.min(60, ctx.state.drowsiness + 0.5 * ratio * dt);
@@ -3697,7 +3697,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '手术室主力麻醉剂（笑气）：蒸气/入血迅速诱导困倦与偶发失呼吸；具抗凝血特性，未联用凝血剂时会阻止凝血并加速出血！',
-    mechanicsNoteZh: 'Tianguan13 other_reagents.dm：VAPOR 途径立即施加 max(round(vol)×2×(1-防护), 4)s 困倦；在血中无 TRAIT_COAGULATING 时自动挂载 TRAIT_BLOOD_FOUNTAIN（抗凝出血加速），联用血石/塞拉卡/香蕉皮即可解除。',
+    mechanicsNoteZh: '蒸气途径立即施加 max(round(vol)×2×(1-防护), 4)s 困倦；未联用凝血剂（血石/塞拉卡/香蕉皮）时会阻止自然凝血并加速出血。',
     exposeMob(ctx, method, volume, _purity, _temp, touchProtection) {
       if (method === 'VAPOR') {
         const drowsy = Math.max(Math.round(volume) * 2 * (1 - touchProtection), 4);
@@ -3751,7 +3751,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '经典强效催眠镇静毒剂：2–11t 混乱困倦，11t 起强力入睡，持续 ≥52t 后累加递增毒素伤害！低纯度(<25%)转为氯拉莱克斯。',
-    mechanicsNoteZh: 'Tianguan13 toxin_reagents.dm：toxpwr = 0；纯度影响：困倦、睡眠与 52t 后的递增毒素均按 纯度/75% 缩放（满纯 ×1.33）。',
+    mechanicsNoteZh: '无基础毒素伤害；纯度影响：困倦、睡眠与 52t 后的递增毒素均按 纯度/75% 缩放（满纯 ×1.33）。',
     onMobLife(ctx, inst, ratio, dt) {
       const pMult = normP(inst, this);
       if (inst.currentCycle >= 2 && inst.currentCycle <= 11) {
@@ -3787,7 +3787,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '剧毒阿片类麻醉剂：持续造成高额脑伤（上限 150）与毒素（上限 60），>18t 后击倒沉睡；可用纳洛酮强效拮抗清除！',
-    mechanicsNoteZh: 'Tianguan13 toxin_reagents.dm：每 tick 脑伤 +3×ratio×normP×dt（上限 150）、毒素 ≤60 时 +1×ratio×normP×dt；纯度按 纯度/75% 缩放；属纳洛酮清除清单。',
+    mechanicsNoteZh: '每 tick 脑伤 +3×ratio×normP×dt（上限 150）、毒素 ≤60 时 +1×ratio×normP×dt；纯度按 纯度/75% 缩放；可被纳洛酮清除。',
     onMobLife(ctx, inst, ratio, dt) {
       const pMult = normP(inst, this);
       ctx.adjustOrganDamage('brain', 3 * ratio * pMult * dt, 150, false);
@@ -3821,7 +3821,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'NONE',
     summaryZh: '神经假死毒剂：口服/蒸气入血立即诱发假死昏迷与轻微窒息；注射则在 6–9t 造成剧烈耐力崩溃并于第 10t 进入假死，伴随基础毒伤。',
-    mechanicsNoteZh: 'Tianguan13 toxin_reagents.dm：继承基础毒素伤害 toxpwr = 0.5（按 纯度/75% 缩放）；口服(INGEST)/蒸气(VAPOR)在代谢开始即挂载 TRAIT_FAKEDEATH，其余途径第 10t 触发。',
+    mechanicsNoteZh: '含基础毒素伤害（按 纯度/75% 缩放）；口服或蒸气在代谢开始时即进入假死，其余途径第 10t 触发。',
     exposeMob(ctx, method) {
       if (method === 'INGEST') {
         const stomachInst = ctx.state.stomach.find((r) => r.id === 'zombiepowder');
@@ -3831,7 +3831,7 @@ const ALL_REAGENTS: ReagentDef[] = [
         if (ctx.state.stat !== 'DEAD') {
           ctx.state.traits.add('TRAIT_FAKEDEATH');
           ctx.state.unconscious = true;
-          ctx.addEvent('warn', 'status', '僵尸粉蒸气诱发假死', '蒸气吸入立即进入假死昏迷（TRAIT_FAKEDEATH）。');
+          ctx.addEvent('warn', 'status', '僵尸粉蒸气诱发假死', '蒸气吸入后立即进入假死状态。');
         }
       }
     },
@@ -3841,7 +3841,7 @@ const ALL_REAGENTS: ReagentDef[] = [
         inst.data.fakeDeathActive = true;
         ctx.state.traits.add('TRAIT_FAKEDEATH');
         ctx.state.unconscious = true;
-        ctx.addEvent('warn', 'status', '僵尸粉诱发假死状态', '进入假死昏迷（TRAIT_FAKEDEATH），生命体征表面停滞。');
+        ctx.addEvent('warn', 'status', '僵尸粉诱发假死状态', '进入假死状态，体征表现停滞。');
       }
     },
     onMobLife(ctx, inst, ratio, dt) {
@@ -3864,7 +3864,7 @@ const ALL_REAGENTS: ReagentDef[] = [
         inst.data.fakeDeathActive = true;
         ctx.state.traits.add('TRAIT_FAKEDEATH');
         ctx.state.unconscious = true;
-        ctx.addEvent('warn', 'status', '僵尸粉诱发假死状态', '代谢满 10 周期，进入假死昏迷（TRAIT_FAKEDEATH）。');
+        ctx.addEvent('warn', 'status', '僵尸粉诱发假死状态', '代谢满 10 周期，进入假死状态。');
       }
     },
     onMobEndMetabolize(ctx, inst) {
@@ -3892,7 +3892,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '经典迷幻违禁品：持续迷幻与偶发随机踉跄；过量 30u 叠加幻觉，无直接 HP/器官伤害；可用氟哌啶醇快速清除。',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：无数值伤害；属于化学过敏突变触发源。',
+    mechanicsNoteZh: '无数值伤害；可触发化学过敏突变。',
     overdoseStart(ctx) {
       ctx.addEvent('warn', 'overdose', '太空毒品过量致幻', '进入强致幻状态，持续产生幻视幻听。');
     },
@@ -3915,7 +3915,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '极慢代谢的放松致幻植物毒品：无过量阈值，无直接伤害；卧姿下有概率(4%/s)进入 10s 小睡并增加饥饿。',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：overdose_threshold = INFINITY；代谢速率 0.025u/s（0.05u/t），可用氟哌啶醇清除。',
+    mechanicsNoteZh: '无过量阈值；代谢速率 0.025u/s（0.05u/t），可用氟哌啶醇清除。',
   },
   {
     id: 'nicotine',
@@ -3935,7 +3935,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '缓慢代谢的减晕兴奋剂：轻微缩短受控时间并清除抖动；过量 15u 造成显著窒息（4.4×ratio×dt）与毒素（0.4×ratio×dt）！',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：代谢速率 0.025u/s；注意过量后窒息增速极高且代谢慢，易拖垮呼吸。',
+    mechanicsNoteZh: '代谢速率 0.025u/s；过量后窒息增速极高且代谢极慢，极易导致缺氧。',
     overdoseProcess(ctx, _inst, ratio, dt) {
       ctx.state.tox += 0.4 * ratio * dt;
       ctx.state.oxy += 4.4 * ratio * dt;
@@ -3961,7 +3961,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '阿片类高危毒品：低纯度(≤60%)持续至第 36 周期会瞬间脱皮干尸化并造成 25 钝伤！过量 20u 造成脑伤与毒素；低纯(<30%)反相为珀莫尼德。',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：纯度影响（≤60% 在第 36t 触发干尸化 +25 钝伤）；同时受纳洛酮（阿片类）与氟哌啶醇清除。',
+    mechanicsNoteZh: '纯度 ≤60% 时在第 36t 触发干尸化并造成 +25 钝伤；可被纳洛酮（阿片类）与氟哌啶醇清除。',
     onMobLife(ctx, inst) {
       if (inst.currentCycle === 36 && inst.creationPurity <= 0.6 && !inst.data.husked) {
         inst.data.husked = true;
@@ -3998,7 +3998,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     penetratesSkin: 'VAPOR',
     metabolizedTraits: ['TRAIT_STIMULATED'],
     summaryZh: '强力战斗兴奋剂：大幅加速移动、缩减受控并快速回耐力（-3.34×ratio×dt），但持续造成脑损伤；过量 20u 叠加毒素、脑伤与乱走脱手！',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：每 tick 脑伤 +0.67×rand(1,4)×ratio×dt（期望 1.675×ratio×dt）；OD 额外 +0.67 毒素与 +0.67×rand(0.5,1.0) 脑伤。',
+    mechanicsNoteZh: '每 tick 脑伤 +0.67×rand(1,4)×ratio×dt（期望 1.675×ratio×dt）；过量额外 +0.67 毒素与 +0.67×rand(0.5,1.0) 脑伤。',
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.state.stamina = Math.max(0, ctx.state.stamina - 3.34 * ratio * dt);
       const brainRoll = ctx.randRange(1, 4);
@@ -4030,13 +4030,13 @@ const ALL_REAGENTS: ReagentDef[] = [
     penetratesSkin: 'VAPOR',
     metabolizedTraits: ['TRAIT_STUNIMMUNE', 'TRAIT_SLEEPIMMUNE', 'TRAIT_ANALGESIA', 'TRAIT_STIMULATED'],
     summaryZh: '极烈狂暴兴奋剂：免疫眩晕/睡眠且无痛，高速回耐力（-6×ratio×dt），但每秒重创大脑（+4×ratio×dt）并强致幻乱走！低纯(<30%)转为猴尘。',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：过量 20u 引发失控奔跑、强致幻与 28%/s 脱手，不额外追加 HP 伤害但脑伤会迅速致命。',
+    mechanicsNoteZh: '过量 20u 引发失控奔跑、强致幻与 28%/s 脱手，无额外 HP 伤害但脑伤会迅速致命。',
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.state.stamina = Math.max(0, ctx.state.stamina - 6 * ratio * dt);
       ctx.adjustOrganDamage('brain', 4 * ratio * dt);
     },
     overdoseStart(ctx) {
-      ctx.addEvent('danger', 'overdose', '浴盐过量狂乱', '强烈幻觉、失控移动并高频脱手！');
+      ctx.addEvent('danger', 'overdose', '浴盐过量狂乱', '出现强烈幻觉、失控移动与高频脱手。');
     },
   },
   {
@@ -4059,7 +4059,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     penetratesSkin: 'VAPOR',
     metabolizedTraits: ['TRAIT_STIMULATED'],
     summaryZh: '超强回耐力兴奋剂（-18×ratio×dt）且无过量阈值，但伴随毒素（+0.5×ratio×dt）与高频喘息缺氧；低纯(<50%)反相为依泊汀阿尔法！',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：每 tick 30%/s 概率失呼吸 +1 且窒息 +1；纯度低于 50% 可用于制备依泊汀阿尔法（促凝血补血）。',
+    mechanicsNoteZh: '每 tick 30%/s 概率失呼吸 +1 且窒息 +1；纯度低于 50% 可用于制备依泊汀阿尔法（促凝血补血）。',
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.state.stamina = Math.max(0, ctx.state.stamina - 18 * ratio * dt);
       ctx.state.tox += 0.5 * ratio * dt;
@@ -4090,7 +4090,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     penetratesSkin: 'VAPOR',
     metabolizedTraits: ['TRAIT_FEARLESS', 'TRAIT_ANALGESIA'],
     summaryZh: '狂喜麻木毒品：赋予无畏与无痛、清混乱与反胃，伴随轻度脑伤（+0.2×ratio×dt）；过量 20u 额外伤脑（+0.5）并剧烈眩晕；低纯(<40%)转为悲伤。',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：每 tick 清零 confusion，脑伤温和但过量累计较快（合计 +0.7×ratio×dt）。',
+    mechanicsNoteZh: '每 tick 清除混乱状态，常规脑伤温和，但过量后脑伤累计较快（合计 +0.7×ratio×dt）。',
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.state.confusion = 0;
       ctx.adjustOrganDamage('brain', 0.2 * ratio * dt);
@@ -4121,7 +4121,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     penetratesSkin: 'VAPOR',
     metabolizedTraits: ['TRAIT_BATON_RESISTANCE', 'TRAIT_ANALGESIA', 'TRAIT_STIMULATED'],
     summaryZh: '快代谢战斗药（0.4u/s）：提供抗电棍击倒与无痛，偶发喘息与毒素（7.5%/s +2 tox）；过量 30u 额外造成耐力反噬与脱手。',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：过量时 10%/s 失呼吸 +1 与耐力 +4，7.5%/s 毒素 +2。',
+    mechanicsNoteZh: '过量时 10%/s 失呼吸 +1 与耐力 +4，7.5%/s 毒素 +2。',
     onMobLife(ctx) {
       const p = ctx.chance(7.5);
       if (p > 0) {
@@ -4159,7 +4159,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '精炼维护区毒品：大幅提高技能学习经验倍率，日常仅极轻微伤脑（+0.1×ratio×dt）；过量 15u 引发剧烈脑损伤（+6×ratio×dt）！',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：安全剂量下极低脑伤，但一旦达到 15u 过量，脑伤会瞬间放大 60 倍。',
+    mechanicsNoteZh: '安全剂量下脑伤极低，但达到 15u 过量后脑伤放大 60 倍。',
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.adjustOrganDamage('brain', 0.1 * ratio * dt);
     },
@@ -4186,7 +4186,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     penetratesSkin: 'VAPOR',
     metabolizedTraits: ['TRAIT_HARDLY_WOUNDED', 'TRAIT_ANALGESIA'],
     summaryZh: '半精炼维护区毒品（0.4u/s）：赋予抗创伤与无痛，轻微积累毒素（+0.125×ratio×dt）；过量 25u 加速中毒并概率剧烈呕吐。',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：过量每 tick 额外 +0.25×ratio×dt 毒素，且 5%/s 触发呕吐与 +2.5×ratio 毒素。',
+    mechanicsNoteZh: '过量每 tick 额外 +0.25×ratio×dt 毒素，且 5%/s 触发呕吐与 +2.5×ratio 毒素。',
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.state.tox += 0.125 * ratio * dt;
     },
@@ -4216,7 +4216,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '粗制维护区焦油：缩减受控逃脱时间，但持续重伤肝脏（+1.5×ratio×dt）；过量 30u 引发重度毒素（+5）与额外伤肝（+3）！',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：正常代谢即造成明显有机肝损伤，过量后毒素与肝损伤双爆发。',
+    mechanicsNoteZh: '正常代谢即造成明显有机肝损伤，过量后毒素与肝损伤同时加剧。',
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.adjustOrganDamage('liver', 1.5 * ratio * dt);
     },
@@ -4243,7 +4243,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '极慢代谢的强致幻蘑菇提取物（0.04u/s）：产生彩虹滤镜、口齿不清与渐进抽搐，无直接数值伤害；过量 30u 概率语言错乱。',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：视觉与语言干扰型致幻剂，可用氟哌啶醇加速清除。',
+    mechanicsNoteZh: '视觉与语言干扰型致幻剂，可用氟哌啶醇加速清除。',
     overdoseStart(ctx) {
       ctx.addEvent('warn', 'overdose', '蘑菇致幻剂过量', '严重致幻并可能触发巴别塔语言紊乱。');
     },
@@ -4267,7 +4267,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     penetratesSkin: 'VAPOR',
     metabolizedTraits: ['TRAIT_STIMULATED'],
     summaryZh: '派对致幻兴奋剂：抗击倒并触发空翻/旋转冲刺，持续损伤肺部（+0.3×ratio×dt）；过量 30u 肺伤翻倍（合计 +0.6×ratio×dt）。',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：正常与过量各造成 0.3×ratio×dt 肺部损伤。',
+    mechanicsNoteZh: '正常与过量各造成 0.3×ratio×dt 肺部损伤。',
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.adjustOrganDamage('lungs', 0.3 * ratio * dt);
     },
@@ -4294,7 +4294,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     penetratesSkin: 'VAPOR',
     metabolizedTraits: ['TRAIT_INVISIBLE_MAN'],
     summaryZh: '化学隐身违禁品：代谢期间使有机体隐身（需正常肝脏），持续损伤肝脏（+0.3×ratio×dt）；过量 25u 额外加速伤肝。',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：无肝或肝衰无法隐身；过量时按 METABOLIZE_FREE_CONSTANT(0.2) 追加肝损伤。',
+    mechanicsNoteZh: '无肝或肝衰时无法隐身；过量时按恒定速率追加肝损伤。',
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.adjustOrganDamage('liver', 0.3 * ratio * dt);
     },
@@ -4324,7 +4324,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     penetratesSkin: 'VAPOR',
     metabolizedTraits: ['TRAIT_INVISIBLE_MAN'],
     summaryZh: '战术稳定版土星-X：代谢极慢（0.03u/s）且过量阈值提至 50u，隐身更持久且常规肝损伤显著降低。',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：继承土星-X 机制，因 ratio 降至 30% 常规肝损更温和；过量时仍按恒定速率伤肝。',
+    mechanicsNoteZh: '机制与土星-X 相同，因代谢比例降至 30%，常规肝损更温和；过量时仍按恒定速率伤肝。',
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.adjustOrganDamage('liver', 0.3 * ratio * dt);
     },
@@ -4354,7 +4354,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     penetratesSkin: 'VAPOR',
     metabolizedTraits: ['TRAIT_STIMULATED'],
     summaryZh: '高危剂量依赖兴奋剂：注射瞬间每 1u 回 12 耐力（口服回 6），在血按存量持续回耐力与促醒，但按存量高速伤心！混用清毒药会触发肾上腺危象。',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：每 tick 心脏 +0.67×(0.1+0.04×vol)×ratio×dt、耐力 -0.54×vol×ratio×dt、清睡眠/困倦；OD 额外伤心 +0.34；耐力>30 且同存多功能解毒剂/氟哌啶醇时触发肾上腺危象警告。',
+    mechanicsNoteZh: '每 tick 心脏 +0.67×(0.1+0.04×vol)×ratio×dt、耐力 -0.54×vol×ratio×dt 并清除睡眠与困倦；过量额外伤心 +0.34；耐力>30 且同存多功能解毒剂/氟哌啶醇时触发肾上腺危象。',
     exposeMob(ctx, method, volume) {
       const perUnit = method === 'INJECT' || method === 'IV_DRIP' ? 12 : 6;
       ctx.state.stamina = Math.max(0, ctx.state.stamina - perUnit * volume);
@@ -4401,7 +4401,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     penetratesSkin: 'VAPOR',
     metabolizedTraits: ['TRAIT_STIMULATED'],
     summaryZh: '劣质脏克朗凯因：基础效果同克朗凯因，但一旦达到 20u 过量阈值会当场爆体（gib）瞬间死亡！',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：overdose_start 直接调用 gored.gib()，绝不可过量！',
+    mechanicsNoteZh: '触发过量时会直接导致碎尸即死，严禁过量。',
     exposeMob(ctx, method, volume) {
       const perUnit = method === 'INJECT' || method === 'IV_DRIP' ? 12 : 6;
       ctx.state.stamina = Math.max(0, ctx.state.stamina - perUnit * volume);
@@ -4418,8 +4418,8 @@ const ALL_REAGENTS: ReagentDef[] = [
       ctx.addEvent(
         'danger',
         'overdose',
-        '血腥过量：瞬间爆体死亡 (GIB)',
-        '脏克朗凯因达到 20u 过量阈值，患者当场爆裂死亡！',
+        '血腥过量：碎尸即死',
+        '脏克朗凯因达到 20u 过量阈值，导致即死。',
       );
     },
     overdoseProcess(ctx, _inst, ratio, dt) {
@@ -4444,7 +4444,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '辛迪加定向致幻毒品：持续损伤有机肝（+0.5×ratio×dt）并触发定向妄想幻觉；过量阈值低（10u），体内 ≥3u 氟哌啶醇可压制幻觉。',
-    mechanicsNoteZh: 'Tianguan13 drug_reagents.dm：仅在拥有正常有机肝时造成 +0.5×ratio×dt 肝损伤；可用氟哌啶醇清除与抗幻觉。',
+    mechanicsNoteZh: '仅在拥有正常有机肝时造成 +0.5×ratio×dt 肝损伤；可用氟哌啶醇清除并抑制幻觉。',
     onMobLife(ctx, _inst, ratio, dt) {
       if (ctx.state.liverType !== 'none' && !ctx.state.organs.liver.robotic) {
         ctx.adjustOrganDamage('liver', 0.5 * ratio * dt, undefined, true);
@@ -4470,7 +4470,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '阿片类神经抑制麻醉剂：高频造成大脑损伤（55%/s +2 脑伤）与困倦（30%/s +6s），无过量上限；可用纳洛酮清除！',
-    mechanicsNoteZh: 'Tianguan13 other_reagents.dm：上游不在 /drug 子树下故不受氟哌啶醇清除，但位于纳洛酮阿片清除清单中。',
+    mechanicsNoteZh: '不受氟哌啶醇清除，但可被纳洛酮（阿片类）加速清除。',
     onMobLife(ctx) {
       const pBrain = ctx.chance(55);
       if (pBrain > 0) {
@@ -4907,7 +4907,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '恶搞心理安慰剂：10%/t 概率舒缓反胃与提升情绪，无 HP 伤害；过量 30u 反而偶发反胃（5%/t）。',
-    mechanicsNoteZh: '出自 modular_zzplurt/drug_reagents.dm：无数值伤害，属可被氟哌啶醇清除的违禁品。',
+    mechanicsNoteZh: '无数值伤害，可被氟哌啶醇清除。',
     overdoseStart(ctx) {
       ctx.addEvent('warn', 'overdose', '自欺剂过量', '过度自我安慰引发反胃不适。');
     },
@@ -4992,7 +4992,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     selfConsuming: true,
     reverseMetabolism: false,
     penetratesSkin: 'TOUCH_VAPOR',
-    summaryZh: '变形怪生物酸：接触即按 3×V×(1-生物防护) 造成高额烧伤并固定触发 acid_act(10, 50) 腐蚀衣物与裸露体表。',
+    summaryZh: '变形怪生物酸：接触即按 3×V×(1-生物防护) 造成高额烧伤，并固定以 10 强度 / 50u 规格腐蚀衣物与裸露体表。',
     mechanicsNoteZh: 'toxpwr=0（入血后不造成额外毒素伤，仅偶发惨叫）；上游 penetrations_skin=TOUCH，对非变形怪目标生效。',
     exposeMob(ctx, _method, volume, _purity, _temp, touchProtection) {
       const rv = roundStep(volume, 0.1);
@@ -5010,7 +5010,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     toxpwr: 1,
     acidpwr: 10,
     summaryZh: '专利酸性脱胶剂：可安全剥离附着在体表的 C4 炸药，但对人体伤害与腐蚀参数完全继承硫酸。',
-    mechanicsNoteZh: '出自 modular_zubbers/plastic.dm：泼洒或喷雾时剥离体表 C4，同时照常执行硫酸酸蚀与入血毒伤。',
+    mechanicsNoteZh: '泼洒或喷雾时可剥离体表 C4，同时照常执行硫酸酸蚀与入血毒伤。',
     extraExposeMob(ctx, method) {
       if (method === 'TOUCH' || method === 'VAPOR') {
         ctx.addEvent('info', 'status', 'C4 脱胶剂生效', '溶解体表粘合剂，若身上附着 C4 将立即脱落（同时承受硫酸腐蚀）。');
@@ -5036,7 +5036,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '强氧化剂双氧水：泼洒或喷雾接触时造成 2×(1-生物防护) 烧伤；入血后无额外代谢伤害。',
-    mechanicsNoteZh: '出自 other_reagents.dm：仅 TOUCH/VAPOR 触发接触灼伤，注射或口服无直接伤害。',
+    mechanicsNoteZh: '仅接触或蒸气触发灼伤，注射与口服无直接伤害。',
     exposeMob(ctx, method, _volume, _purity, _temp, touchProtection) {
       if (method !== 'TOUCH' && method !== 'VAPOR') return;
       const dmg = 2 * Math.max(1 - touchProtection, 0);
@@ -5060,7 +5060,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '高活性易燃氧化物：泼洒时造成 2×(1-生物防护) 烧伤并叠加 V/10 层体表易燃火层。',
-    mechanicsNoteZh: '出自 other_reagents.dm：仅 TOUCH 生效，叠加火层后若遇明火/点燃将迅速烧伤。',
+    mechanicsNoteZh: '仅接触生效，叠加火层后遇明火会迅速烧伤。',
     exposeMob(ctx, method, volume, _purity, _temp, touchProtection) {
       if (method !== 'TOUCH') return;
       const dmg = 2 * Math.max(1 - touchProtection, 0);
@@ -5085,7 +5085,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'NONE',
     summaryZh: '易燃工业燃料：泼洒/喷雾叠加 V/10 层火层（不自动点燃），入血后每秒造成 0.5 点毒素伤害。',
-    mechanicsNoteZh: '出自 other_reagents.dm：不属 /toxin 子类（不受肝脏低剂量耐受过滤，也不伤肝）；penetrates_skin=NONE。',
+    mechanicsNoteZh: '不受肝脏低剂量耐受过滤，也不伤肝；不经皮肤吸收。',
     exposeMob(ctx, method, volume) {
       if (method === 'TOUCH' || method === 'VAPOR') {
         ctx.adjustFireStacks(volume / 10);
@@ -5112,7 +5112,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'NONE',
     summaryZh: '极端自燃纵火剂：任何接触/施用立即叠加 min(V/5, 10) 层火层并强制点燃；入血以 2.0u/s 极速消耗并持续叠火与灼烧。',
-    mechanicsNoteZh: '出自 pyrotechnic_reagents.dm：penetrates_skin=NONE，代谢速率高达 10× 常规值。',
+    mechanicsNoteZh: '不经皮肤吸收，代谢速率高达常规值的 10 倍。',
     exposeMob(ctx, _method, volume) {
       ctx.adjustFireStacks(Math.min(volume / 5, 10));
       ctx.igniteMob();
@@ -5139,7 +5139,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '持续纵火烧伤剂：任何接触立即叠火、灼烧并强制点燃；入血后无肝也能持续叠火(+0.5/s)并按火层造成高额体内烧伤。',
-    mechanicsNoteZh: '出自 pyrotechnic_reagents.dm：self_consuming=TRUE；体内每 tick 额外烧伤 0.15×max(火层,0.15)×ratio×dt 并维持燃烧。',
+    mechanicsNoteZh: '无肝可代；体内每 tick 额外造成 0.15×max(火层,0.15)×ratio×dt 烧伤并维持燃烧。',
     exposeMob(ctx, _method, _volume, _purity, _temp, touchProtection) {
       ctx.adjustFireStacks(1);
       ctx.state.burn += Math.max(0.3 * ctx.state.fireStacks * (1 - touchProtection), 0.3);
@@ -5168,7 +5168,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'NONE',
     summaryZh: '粘稠纵火燃料：泼洒/喷雾/贴片叠加 min(V/4, 20) 层火层，入血后持续叠加 +0.5/s 火层（不主动点燃，遇火即猛烈燃烧）。',
-    mechanicsNoteZh: '出自 pyrotechnic_reagents.dm：self_consuming=TRUE，penetrates_skin=NONE；若患者已着火将导致火层攀升至上限。',
+    mechanicsNoteZh: '无肝可代，不经皮肤吸收；若患者已着火，火层将攀升至上限。',
     exposeMob(ctx, method, volume) {
       if (method === 'TOUCH' || method === 'VAPOR' || method === 'PATCH') {
         ctx.adjustFireStacks(Math.min(volume / 4, 20));
@@ -5194,7 +5194,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '工业融墙铝热剂：入血后每秒造成 0.5 点体内烧伤（每 tick 1 点烧伤），无过量阈值。',
-    mechanicsNoteZh: '出自 pyrotechnic_reagents.dm：不属 /toxin 子类（不受肝脏毒素耐受过滤）。',
+    mechanicsNoteZh: '不受肝脏毒素耐受过滤。',
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.state.burn += 0.5 * ratio * dt;
     },
@@ -5218,7 +5218,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '甲醛低纯度(<25%)逆产物：每秒造成 0.25 点有机眼部损伤，可导致失明（不额外伤肝）。',
-    mechanicsNoteZh: '出自 impure_toxin_reagents.dm：liver_damage = 0，仅损伤有机眼睛。',
+    mechanicsNoteZh: '不伤肝，仅损伤有机眼睛。',
     onMobLife(ctx, _inst, ratio, dt) {
       ctx.adjustOrganDamage('eyes', 0.25 * ratio * dt, undefined, true);
     },
@@ -5240,7 +5240,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '脂解剂低纯度(<25%)逆产物：入血瞬间大幅拉升厌恶值(+50)诱发强烈反胃与呕吐（不额外伤肝）。',
-    mechanicsNoteZh: '出自 impure_toxin_reagents.dm：liver_damage = 0，仅在当前厌恶值 < 75 时触发 +50 厌恶。',
+    mechanicsNoteZh: '不伤肝，仅在当前厌恶值 < 75 时触发 +50 厌恶。',
     onMobAdd(ctx) {
       if (ctx.state.disgust < 75) {
         ctx.state.disgust = Math.min(100, ctx.state.disgust + 50);
@@ -5264,7 +5264,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     summaryZh: '碎心者毒素低纯度(<25%)逆产物：无数值伤害，代谢期间概率强迫目标吟诗或说胡话。',
-    mechanicsNoteZh: '出自 impure_toxin_reagents.dm：liver_damage = 0，纯精神娱乐性副作用。',
+    mechanicsNoteZh: '不伤肝，无直接数值伤害。',
   },
 
   // ==================== REMAINING UPSTREAM TOXINS (toxin_reagents.dm) ====================
@@ -5580,7 +5580,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     ph: 3.2,
     toxpwr: 1,
     summaryZh: '农用杀虫剂：对有机人类造成标准 1× 毒素伤害（0.5/s）与肝损，对虫类生物额外造成双倍毒伤。',
-    mechanicsNoteZh: '本模拟器默认目标为有机人类，不触发仅限 MOB_BUG 的额外虫毒段。',
+    mechanicsNoteZh: '本模拟器目标为人类，不触发仅对虫类生效的额外毒伤。',
   }),
   makeSimpleToxin({
     id: 'pestkiller_organic',
@@ -5797,7 +5797,7 @@ const ALL_REAGENTS: ReagentDef[] = [
       const chancePct = Math.min(volume * 3, 60);
       if (ctx.rngMode === 'expected' ? chancePct >= 50 : ctx.rng() * 100 < chancePct) {
         ctx.state.irradiated = true;
-        ctx.addEvent('danger', 'status', '钋接触引发辐射感染', `无防辐射装备接触 ${volume.toFixed(1)}u 钋，目标进入受辐射状态！`);
+        ctx.addEvent('danger', 'status', '钋接触引发辐射感染', `无防辐射装备接触 ${volume.toFixed(1)}u 钋，目标进入受辐射状态。`);
       }
     },
     onMobLife(ctx, inst, ratio, dt) {
@@ -5805,7 +5805,7 @@ const ALL_REAGENTS: ReagentDef[] = [
         const p = Math.min(inst.volume / 5, 3);
         if (ctx.discreteChance(p)) {
           ctx.state.irradiated = true;
-          ctx.addEvent('danger', 'status', '体内钋引发辐射感染', '体内放射性钋触发持续辐射状态，后续周期开始高额产毒！');
+          ctx.addEvent('danger', 'status', '体内钋引发辐射感染', '体内放射性钋触发持续辐射状态，后续周期将产生高额毒素伤害。');
         }
       } else {
         ctx.state.tox += 4 * ratio * dt;
@@ -6002,7 +6002,7 @@ const ALL_REAGENTS: ReagentDef[] = [
         // Branch 3: heart attack (or oxy if already heartAttack)
         if (!ctx.state.heartAttack) {
           ctx.state.heartAttack = true;
-          ctx.addEvent('danger', 'organ', '伊尼曲匹得诱发心脏骤停！', '毒素触发心律崩溃，心脏停止搏动！需除颤或强心稳心。');
+          ctx.addEvent('danger', 'organ', '伊尼曲匹得诱发心脏骤停', '毒素触发心律崩溃导致心脏骤停，需除颤或稳心处理。');
         } else {
           ctx.state.losebreath += 10 * share;
           ctx.state.oxy += 15 * share;
@@ -6017,7 +6017,7 @@ const ALL_REAGENTS: ReagentDef[] = [
         } else {
           if (!ctx.state.heartAttack && !ctx.state.traits.has('TRAIT_STABLEHEART')) {
             ctx.state.heartAttack = true;
-            ctx.addEvent('danger', 'organ', '伊尼曲匹得诱发心脏骤停！', '毒素直接诱发急性心脏骤停！');
+            ctx.addEvent('danger', 'organ', '伊尼曲匹得诱发心脏骤停', '毒素直接诱发急性心脏骤停。');
           } else {
             ctx.state.losebreath += 10;
             ctx.state.oxy += ctx.randRange(5, 25);
@@ -6154,8 +6154,8 @@ const ALL_REAGENTS: ReagentDef[] = [
         ctx.addEvent(
           'danger',
           'vital',
-          '鹅膏蕈氨酸延迟毒素爆发！',
-          `鹅膏蕈氨酸完全清除瞬间一次性引爆 ${burst.toFixed(1)} 点毒素伤害！`,
+          '鹅膏蕈氨酸延迟毒素爆发',
+          `鹅膏蕈氨酸清除后一次性释放 ${burst.toFixed(1)} 点蓄积毒素伤害。`,
         );
       }
     },
@@ -6271,7 +6271,7 @@ const ALL_REAGENTS: ReagentDef[] = [
           ctx.state.bloodVolume = Math.max(0, ctx.state.bloodVolume - 20 * p);
           if (ctx.rngMode === 'random' || !inst.data.spewOrganLogged) {
             inst.data.spewOrganLogged = true;
-            ctx.addEvent('danger', 'overdose', '喷吐素过量：呕出内脏！', '喷吐素过量且周期 >33，剧烈呕血并有器官脱出风险！');
+            ctx.addEvent('danger', 'overdose', '喷吐素过量：器官脱出风险', '喷吐素过量且周期 >33，引发剧烈呕血与器官脱出风险。');
           }
         }
       }
@@ -6301,7 +6301,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     onMobLife(ctx, inst, ratio, dt) {
       applyBaseToxinLife(ctx, inst, this, ratio, dt);
       if (inst.currentCycle === 12) {
-        ctx.addEvent('danger', 'status', '箭毒连锁瘫痪触发', '箭毒进入第 12 周期，目标陷入持续全身麻痹！');
+        ctx.addEvent('danger', 'status', '箭毒连锁瘫痪触发', '箭毒进入第 12 周期，目标陷入持续全身麻痹。');
       }
       ctx.state.oxy += 2 * ratio * dt;
     },
@@ -6390,7 +6390,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     onMobLife(ctx, inst, _ratio, dt) {
       if (inst.currentCycle <= 31) return;
       if (inst.currentCycle === 32) {
-        ctx.addEvent('danger', 'vital', '毒素微胶囊破壳激活！', '潜伏 62 秒后微胶囊溶解，开始高频释放剧毒（5 tox/tick）！');
+        ctx.addEvent('danger', 'vital', '毒素微胶囊破壳激活', '潜伏 62 秒后微胶囊溶解，开始释放毒素（5 tox/tick）。');
       }
       const consumed = REAGENTS_METABOLISM * ctx.state.metabolismEfficiency * dt;
       inst.volume = Math.max(0, inst.volume - consumed);
@@ -6419,7 +6419,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     reverseMetabolism: false,
     penetratesSkin: 'VAPOR',
     metabolizedTraits: ['TRAIT_EMOTEMUTE'],
-    summaryZh: '非致命神经干扰毒：代谢期间禁止目标做出任何表情/手势动作（TRAIT_EMOTEMUTE），无 HP 伤害。',
+    summaryZh: '非致命神经干扰毒：代谢期间禁止目标做出表情与手势动作，无 HP 伤害。',
     mechanicsNoteZh: 'toxpwr=0，silent_toxin=TRUE。',
   },
   {
@@ -6453,7 +6453,7 @@ const ALL_REAGENTS: ReagentDef[] = [
       if (p > 0) {
         ctx.state.brute += 20 * p;
         if (ctx.rngMode === 'random') {
-          ctx.addEvent('danger', 'overdose', '骨痛汁过量：四肢骨折！', '四肢之一突然脆裂，造成 20 点钝伤与高创伤加值！');
+          ctx.addEvent('danger', 'overdose', '骨痛汁过量：四肢骨折', '四肢之一骨折，造成 20 点钝伤与高创伤加值。');
         }
       }
     },
@@ -6598,7 +6598,7 @@ const ALL_REAGENTS: ReagentDef[] = [
             'status',
             `河豚毒素肢体麻痹 (${nextCount}/4)`,
             nextCount >= 4
-              ? '四肢已全部麻痹！周期 >38 后随时可能触发心脏骤停！'
+              ? '四肢已全部麻痹，周期 >38 后可能触发心脏骤停。'
               : `河豚毒素导致 ${nextCount} 处四肢丧失知觉与运动能力。`,
           );
         }
@@ -6633,7 +6633,7 @@ const ALL_REAGENTS: ReagentDef[] = [
       } else if (c >= 29) {
         dynToxpwr = 1.5;
         if (c === 29) {
-          ctx.addEvent('danger', 'status', '河豚毒素阻断呼吸！', '周期 >28，呼吸中枢受抑制导致完全无法自主呼吸！');
+          ctx.addEvent('danger', 'status', '河豚毒素阻断呼吸', '周期 >28，呼吸中枢受抑制，无法自主呼吸。');
         }
         ctx.adjustOrganDamage('brain', 1, 200);
         ctx.adjustOrganDamage('lungs', 1.4);
@@ -6652,7 +6652,7 @@ const ALL_REAGENTS: ReagentDef[] = [
       const curParalyzed = typeof inst.data.paralyzedCount === 'number' ? inst.data.paralyzedCount : 0;
       if (c > 38 && curParalyzed >= 4 && !ctx.state.heartAttack && ctx.discreteChance(5)) {
         ctx.state.heartAttack = true;
-        ctx.addEvent('danger', 'organ', '河豚毒素诱发心脏骤停！', '四肢全麻且周期 >38，河豚毒素令心脏骤停！');
+        ctx.addEvent('danger', 'organ', '河豚毒素诱发心脏骤停', '四肢全麻且周期 >38，河豚毒素诱发心脏骤停。');
       }
     },
   },
@@ -6693,7 +6693,7 @@ const ALL_REAGENTS: ReagentDef[] = [
     mechanicsNoteZh: 'toxpwr=0，silent_toxin=TRUE；本模拟器未建传染病进程，达第 5 周期（约需 ≥4u）时触发危险告警。',
     onMobLife(ctx, inst) {
       if (inst.currentCycle === 5) {
-        ctx.addEvent('danger', 'vital', '吉比姆触发致命 GBS 病症！', '吉比姆持续至第 5 周期，强制感染非传染性 GBS（终末碎尸，须尽快施用太空西林治愈）！');
+        ctx.addEvent('danger', 'vital', '吉比姆触发 GBS 病症', '吉比姆持续至第 5 周期，感染非传染性 GBS（终末碎尸，须尽快使用太空西林治愈）。');
       }
     },
   },
@@ -6725,7 +6725,7 @@ const ALL_REAGENTS: ReagentDef[] = [
         ctx.triggerVomit({ loseBlood: true, sourceLabel: '蜘蛛血清' });
       }
       if (inst.currentCycle === 30) {
-        ctx.addEvent('danger', 'vital', '蜘蛛血清异变完成！', '持续代谢满 30 周期，目标已完全转化为巨型蜘蛛！');
+        ctx.addEvent('danger', 'vital', '蜘蛛血清异变完成', '持续代谢满 30 周期，目标已转化为巨型蜘蛛。');
       }
     },
   },

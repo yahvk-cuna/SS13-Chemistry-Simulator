@@ -25,7 +25,7 @@ export function runInBodyReactions(ctx: SimContext): void {
       'danger',
       'reaction',
       '体内化学爆炸：彭斯莱特 + 肾上腺素',
-      `反应量 ${mult.toFixed(1)}u（强度除数 5），造成 ${bruteDmg.toFixed(1)} 钝伤 + ${burnDmg.toFixed(1)} 烧伤，并清空血液中所有试剂！`,
+      `反应量 ${mult.toFixed(1)}u（强度除数 5），造成 ${bruteDmg.toFixed(1)} 钝伤 + ${burnDmg.toFixed(1)} 烧伤，并清空血液中所有试剂。`,
     );
     return;
   }
@@ -47,7 +47,7 @@ export function runInBodyReactions(ctx: SimContext): void {
       'danger',
       'reaction',
       '体内剧烈爆炸：彭斯莱特 + 阿托品',
-      `反应量 ${mult.toFixed(1)}u（强度除数 5, 修正 +5），造成 ${bruteDmg.toFixed(1)} 钝伤 + ${burnDmg.toFixed(1)} 烧伤，并清空血液中所有试剂！`,
+      `反应量 ${mult.toFixed(1)}u（强度除数 5, 修正 +5），造成 ${bruteDmg.toFixed(1)} 钝伤 + ${burnDmg.toFixed(1)} 烧伤，并清空血液中所有试剂。`,
     );
     return;
   }
@@ -84,7 +84,7 @@ export function runInBodyReactions(ctx: SimContext): void {
         'danger',
         'reaction',
         '体内错误催化：营养物 → 朊病毒肽',
-        `代谢抑制因子催化 ${converted.toFixed(1)}u 营养物转化为有害的朊病毒肽！`,
+        `代谢抑制因子催化 ${converted.toFixed(1)}u 营养物转化为朊病毒肽。`,
       );
     }
   }

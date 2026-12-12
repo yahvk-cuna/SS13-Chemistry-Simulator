@@ -351,8 +351,8 @@ export function DoseGroupCard({
                               className="btn btn-icon"
                               style={{ width: 22, height: 22, flexShrink: 0 }}
                               data-no-activate="true"
-                              data-tooltip="在药品图鉴中查看详参"
-                              aria-label="在药品图鉴中查看详参"
+                              data-tooltip="在图鉴中查看详情"
+                              aria-label="在图鉴中查看详情"
                               onClick={() => actions.onInspectReagent?.(singleDef)}
                             >
                               <BookOpen size={12} aria-hidden="true" />

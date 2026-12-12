@@ -64,10 +64,10 @@ export function HeaderBar({
         : 'duration-status-tag mono';
   const stopTitle =
     stopReason === 'dead'
-      ? `自动模拟于 ${actualDurationSeconds}s 确认患者死亡并终止`
+      ? `模拟于 ${actualDurationSeconds}s 确认死亡并终止`
       : stopReason === 'max_cap'
-        ? `自动模拟已达到 ${MAX_DURATION_SECONDS}s 安全上限（仍未完全稳定）`
-        : `自动模拟于 ${actualDurationSeconds}s 达到生理稳态并结束`;
+        ? `已达 ${MAX_DURATION_SECONDS}s 上限（尚未稳定）`
+        : `模拟于 ${actualDurationSeconds}s 达到稳态并结束`;
 
   return (
     <header className="header-bar">
@@ -80,7 +80,7 @@ export function HeaderBar({
             <span className="brand-org">纳米传讯医疗部 · </span>天关13 药物代谢与伤势模拟器
           </h1>
           <div className="brand-sub">
-            基于 Tianguan13 源码 & TG 中文 Wiki 药理机制（2s / tick · 多药联用 / 纯度逆反应 / 过量 / 器官损伤）
+            基于 Tianguan13 机制的多药代谢与伤势推演（2s / tick）
           </div>
         </div>
       </div>
@@ -93,7 +93,7 @@ export function HeaderBar({
               type="button"
               className={`seg-btn ${isAuto ? 'active' : ''}`}
               aria-pressed={isAuto}
-              data-tooltip="自动运行至药物耗尽且生理稳态（或死亡），最长 1800s"
+              data-tooltip="运行至药效结束且体征稳定（或死亡），最长 1800s"
               onClick={() => {
                 if (!isAuto) onDurationChange(0);
               }}
@@ -195,7 +195,7 @@ export function HeaderBar({
             type="button"
             className={`btn ${hasBaseline ? 'btn-good' : ''}`}
             onClick={onToggleBaseline}
-            data-tooltip="固定当前生命曲线作为虚线对比基准，方便调整剂量后直观对比"
+            data-tooltip="固定当前生命曲线作虚线基准，便于调整方案后对比"
           >
             {hasBaseline ? <PinOff size={14} /> : <Pin size={14} />}
             {hasBaseline ? '清除基准对比' : '固定对比基准'}
@@ -211,7 +211,7 @@ export function HeaderBar({
           type="button"
           className="btn"
           onClick={onOpenShare}
-          data-tooltip="打开场景分享与导入弹窗（地址栏 #s=... 随编辑自动同步）"
+          data-tooltip="复制或导入场景链接（地址栏实时同步）"
         >
           <Link2 size={14} aria-hidden="true" />
           分享 / 导入
@@ -221,7 +221,7 @@ export function HeaderBar({
           type="button"
           className="btn"
           onClick={onResetScenario}
-          data-tooltip="重置为空白场景（0 伤健康患者与空给药方案，支持在提示中撤销）"
+          data-tooltip="清空当前伤势与给药方案（可撤销）"
         >
           <RotateCcw size={14} aria-hidden="true" />
           重置
@@ -232,7 +232,7 @@ export function HeaderBar({
           药品图鉴
         </button>
 
-        <button type="button" className="btn" onClick={onOpenAbout} data-tooltip="关于本模拟器、数据来源与源码链接">
+        <button type="button" className="btn" onClick={onOpenAbout} data-tooltip="关于本工具、数据来源与源码链接">
           <Info size={14} />
           关于
         </button>

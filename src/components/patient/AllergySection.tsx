@@ -74,11 +74,11 @@ export function AllergySection({
             checked={chemicalAllergy}
             onChange={(e) => onChemicalAllergyChange(e.target.checked)}
           />
-          <span>启用「化学过敏」基因突变 (Chemical Allergy)</span>
+          <span>启用「化学过敏」突变</span>
         </span>
       </label>
       <div className="dose-sub" style={{ lineHeight: 1.4 }}>
-        代谢存量 ≥1u 的非豁免药物时按概率引起毒素、失血（下限 70%）与呼吸受阻；豁免所有「无过敏」药物及甘露醇、突变酮，
+        血液中含 ≥1u 非豁免药物时，按概率引发毒素、失血（下限 70%）与呼吸抑制；「无过敏」药物及甘露醇、突变酮除外，
         <strong>不受肾上腺素阻断</strong>。
       </div>
 
@@ -95,11 +95,11 @@ export function AllergySection({
             <button
               type="button"
               className="btn btn-primary btn-sm"
-              data-tooltip="按上游 GLOB.allergy_reagent_blacklist 规则从合规药物池随机抽取 6 种过敏原"
+              data-tooltip="按游戏内过敏规则随机抽取 6 种过敏原"
               onClick={() => onAllergiesChange(rollRandomAllergies(6))}
             >
               <Dices size={11} aria-hidden="true" />
-              按上游随机抽 6 种
+              随机抽取 6 种
             </button>
             {allergies.length > 0 && (
               <button type="button" className="btn btn-sm" onClick={() => onAllergiesChange([])}>
@@ -149,7 +149,7 @@ export function AllergySection({
           />
           <label className={`checkbox-pill ${poolOnly ? 'checked' : ''}`} style={{ whiteSpace: 'nowrap' }}>
             <input type="checkbox" checked={poolOnly} onChange={(e) => setPoolOnly(e.target.checked)} />
-            <span>仅合规池 ({EXTREME_ALLERGY_CANDIDATES.length})</span>
+            <span>仅游戏随机池 ({EXTREME_ALLERGY_CANDIDATES.length})</span>
           </label>
         </div>
 
@@ -173,7 +173,7 @@ export function AllergySection({
                   </span>
                 </span>
                 <span className="dose-sub mono" style={{ flexShrink: 0, color: selected ? '#fca5a5' : undefined }}>
-                  {selected ? '已选' : inPool ? '上游合规' : '沙盒'}
+                  {selected ? '已选' : inPool ? '常规' : '沙盒'}
                 </span>
               </button>
             );

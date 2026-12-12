@@ -152,11 +152,11 @@ export function ReagentConcentrationChart({
         const odTitle =
           baseOd > 0
             ? odStats && Math.abs(odStats.maxOd - odStats.minOd) > 0.05
-              ? `点击固定高亮并锁定过量参考线（有效 OD: ${formatOdValue(odStats.minOd)}–${formatOdValue(odStats.maxOd)}u，基础 ${formatOdValue(baseOd)}u）；悬停或聚焦可预览`
+              ? `点击固定高亮与过量线（有效 OD ${formatOdValue(odStats.minOd)}–${formatOdValue(odStats.maxOd)}u，基础 ${formatOdValue(baseOd)}u）`
               : Math.abs(effOd - baseOd) > 0.05
-                ? `点击固定高亮并锁定过量参考线（有效 OD: ${formatOdValue(effOd)}u，基础 ${formatOdValue(baseOd)}u）；悬停或聚焦可预览`
-                : `点击固定高亮并锁定过量参考线（有效 OD: ${formatOdValue(effOd)}u）；悬停或聚焦可预览`
-            : '点击固定高亮曲线；悬停或聚焦可预览';
+                ? `点击固定高亮与过量线（有效 OD ${formatOdValue(effOd)}u，基础 ${formatOdValue(baseOd)}u）`
+                : `点击固定高亮与过量线（有效 OD ${formatOdValue(effOd)}u）`
+            : '点击固定高亮曲线';
         return (
           <button
             key={id}
@@ -220,7 +220,7 @@ export function ReagentConcentrationChart({
                 <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
                   <span style={{ color: getDisplayColor(r.color) }}>{r.zhName}</span>
                   <span>
-                    {r.volume.toFixed(2)}u {r.overdosed ? 'OD!' : ''}
+                    {r.volume.toFixed(2)}u {r.overdosed ? 'OD' : ''}
                   </span>
                 </div>
               ))}

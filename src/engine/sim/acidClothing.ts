@@ -61,7 +61,7 @@ export function applyAcidAct(
       disfigPct,
       sourceLabel,
       `头部裸露毁容期望概率 ${disfigPct.toFixed(0)}%，造成额外面部腐蚀。`,
-      '酸液腐蚀裸露头部，触发毁容与 2 倍头部伤害！',
+      '酸液腐蚀裸露头部，触发毁容与 2 倍头部伤害。',
     );
     state.brute += 6 * exposedRatio * acidity + acidity * extra;
     state.burn += 12 * exposedRatio * acidity + acidity * 2 * extra;
@@ -92,8 +92,8 @@ export function applyAcidAct(
           ctx,
           disfigPct,
           sourceLabel,
-          `头部裸露遭受强酸腐蚀（毁容概率 ${disfigPct.toFixed(0)}%），伤害加倍！`,
-          '强酸腐蚀裸露头部，触发毁容与 2 倍头部伤害！',
+          `头部裸露遭受强酸腐蚀（毁容概率 ${disfigPct.toFixed(0)}%），伤害加倍。`,
+          '强酸腐蚀裸露头部，触发毁容与 2 倍头部伤害。',
         );
       totalBrute += acidity * mod;
       totalBurn += acidity * mod * 2;
@@ -128,7 +128,7 @@ export function stepDetailedClothingAcid(ctx: SimContext): void {
           'danger',
           'status',
           `衣物被酸熔穿（${z.label}）`,
-          `${z.label}衣物耐久归零已溶解，后续酸液将直接烧伤该裸露部位！`,
+          `${z.label}衣物耐久归零，后续酸液将直接灼伤裸露部位。`,
         );
       }
     }

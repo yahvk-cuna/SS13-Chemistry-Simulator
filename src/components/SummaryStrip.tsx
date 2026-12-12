@@ -34,7 +34,7 @@ export function SummaryStrip({ summary, baselineSummary }: SummaryStripProps) {
   return (
     <section className="summary-strip" aria-label="仿真结果摘要">
       <div className="kpi-card" role="group" aria-labelledby="kpi-final-hp-label">
-        <span className="kpi-label" id="kpi-final-hp-label">最终结局与生命值</span>
+        <span className="kpi-label" id="kpi-final-hp-label">终末状态与生命值</span>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
           <span className="kpi-val" style={{ color: getMobStatColor(summary.finalStat) }}>
             {summary.finalHealth.toFixed(1)}
@@ -105,7 +105,7 @@ export function SummaryStrip({ summary, baselineSummary }: SummaryStripProps) {
       <div className="kpi-card" role="group" aria-labelledby="kpi-alerts-label">
         <span className="kpi-label" id="kpi-alerts-label">药理风险警报</span>
         <span className="kpi-val" style={{ color: alertTotal > 0 ? 'var(--danger)' : 'var(--good)' }}>
-          {alertTotal > 0 ? `${alertTotal} 项异常` : '安全无警报'}
+          {alertTotal > 0 ? `${alertTotal} 项异常` : '正常'}
         </span>
         <span className="kpi-sub">
           {summary.triggeredAllergies.length > 0 && `过敏:${summary.triggeredAllergies.join('/')} `}
@@ -116,7 +116,7 @@ export function SummaryStrip({ summary, baselineSummary }: SummaryStripProps) {
           {summary.triggeredHeartAttack && '心停 '}
           {summary.triggeredStamcrit && '耐力倒地 '}
           {summary.triggeredSleep && '昏睡'}
-          {alertTotal === 0 && !summary.triggeredSleep && '无过量 / 无逆转 / 无禁忌爆炸 / 无过敏'}
+          {alertTotal === 0 && !summary.triggeredSleep && '未触发过量、逆转、禁忌反应或过敏'}
         </span>
       </div>
     </section>

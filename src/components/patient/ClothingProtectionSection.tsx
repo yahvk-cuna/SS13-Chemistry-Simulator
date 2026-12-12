@@ -108,7 +108,7 @@ export function ClothingProtectionSection({
                 >
                   <option value="none">裸露无衣</option>
                   <option value="normal">常规衣物 (可熔穿)</option>
-                  <option value="acidproof">耐酸护具 (UNACIDABLE)</option>
+                  <option value="acidproof">耐酸护具</option>
                 </select>
               </div>
             ))}

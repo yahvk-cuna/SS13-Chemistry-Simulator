@@ -36,7 +36,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
               天关13（Tianguan13 / SS13）药物代谢与伤势模拟器
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              作者：吉洛塔 · 面向医疗与化学玩家的交互式试药台 · GNU AGPL-3.0-or-later
+              作者：吉洛塔 · GNU AGPL-3.0-or-later
             </div>
           </div>
         </div>
@@ -44,18 +44,18 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
         <section style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <h2 style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>功能说明</h2>
           <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-            无需进服即可在浏览器中推演多药配伍的疗效、血药与胃药浓度曲线、过量（OD）阈值、低纯度逆产物、体内禁忌反应、器官损伤与肝脏耐受，以及极端药物过敏与化学过敏体质的发作与肾上腺素阻断。
+            根据设定的患者伤情与给药方案，按天关13 源码机制（2s / tick）推演伤势恢复、药液代谢、过量、纯度逆反应、器官损伤及过敏进程，并生成可逐帧检视的曲线与事件日志。
           </p>
           <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-            支持固定基准方案对比、药品图鉴多维筛选、本地给药方案存档以及 URL 链接分享场景。
+            支持固定基准对比、药品图鉴检索、本地方案存档与链接分享。
           </p>
         </section>
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <h2 style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>机制与译名来源</h2>
           <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-            仿真公式（2s / tick 主循环、代谢与纯度反相、器官生理、过敏与体内反应等）与官方中文术语均参考上游游戏仓库{' '}
-            <strong>Tianguan13</strong> 源码，并结合 TG13 中文 Wiki 常用别名以方便检索。
+            代谢循环、纯度反相、器官生理、过敏与体内反应等机制及中文译名均参考{' '}
+            <strong>Tianguan13</strong> 源码，并补充 TG13 中文 Wiki 常用别名。
           </p>
           <div
             style={{

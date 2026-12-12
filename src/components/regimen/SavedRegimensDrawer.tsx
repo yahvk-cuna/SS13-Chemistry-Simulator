@@ -244,7 +244,7 @@ export function SavedRegimensDrawer({
           type="button"
           className="btn btn-sm"
           disabled={doses.length === 0}
-          data-tooltip="仅复制当前正在编排的给药方案 JSON"
+          data-tooltip="复制当前给药方案 JSON"
           onClick={handleCopyCurrentJson}
         >
           <Copy size={11} aria-hidden="true" />
@@ -254,7 +254,7 @@ export function SavedRegimensDrawer({
           type="button"
           className="btn btn-sm"
           disabled={savedRegimens.length === 0}
-          data-tooltip="导出全部已保存方案为 JSON 文件"
+          data-tooltip="导出全部存档为 JSON"
           onClick={handleDownloadAllJson}
         >
           <Download size={11} aria-hidden="true" />
@@ -321,7 +321,7 @@ export function SavedRegimensDrawer({
 
       {savedRegimens.length === 0 ? (
         <div className="dose-sub" style={{ textAlign: 'center', padding: '6px 0' }}>
-          暂无本地存档，输入名称并点击「保存当前」即可存入浏览器本地。
+          暂无本地存档。输入方案名后点击「保存当前」即可保存。
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
@@ -364,7 +364,7 @@ export function SavedRegimensDrawer({
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
-                      data-tooltip="替换当前给药方案（保留患者当前伤势）"
+                      data-tooltip="加载此方案（保留当前患者伤势）"
                       onClick={() => handleLoadRegimen(item)}
                     >
                       加载
@@ -372,7 +372,7 @@ export function SavedRegimensDrawer({
                     <button
                       type="button"
                       className="btn btn-sm"
-                      data-tooltip="追加合并到当前给药方案末尾"
+                      data-tooltip="追加至当前给药方案"
                       onClick={() => handleAppendRegimen(item)}
                     >
                       追加
@@ -381,7 +381,7 @@ export function SavedRegimensDrawer({
                       type="button"
                       className={`btn btn-sm ${isConfirmOverwrite ? 'btn-primary' : ''}`}
                       disabled={doses.length === 0}
-                      data-tooltip="用当前给药方案覆盖此存档内容（保留原存档名）"
+                      data-tooltip="用当前方案覆盖此存档"
                       onClick={() => handleOverwriteRegimen(item)}
                     >
                       {isConfirmOverwrite ? '确认覆盖?' : '覆盖'}
@@ -391,8 +391,8 @@ export function SavedRegimensDrawer({
                     <button
                       type="button"
                       className="btn btn-icon"
-                      data-tooltip="复制此单套方案纯文本配方"
-                      aria-label="复制此单套方案纯文本配方"
+                      data-tooltip="复制纯文本配方"
+                      aria-label="复制纯文本配方"
                       onClick={() => void onCopyPlainText(item.doses, item.name, true)}
                     >
                       <FileText size={12} aria-hidden="true" />
@@ -400,8 +400,8 @@ export function SavedRegimensDrawer({
                     <button
                       type="button"
                       className="btn btn-icon"
-                      data-tooltip="复制此单套方案 JSON"
-                      aria-label="复制此单套方案 JSON"
+                      data-tooltip="复制方案 JSON"
+                      aria-label="复制方案 JSON"
                       onClick={() => void copyJsonPayload([item], `已复制方案「${item.name}」JSON`)}
                     >
                       <Copy size={12} aria-hidden="true" />
@@ -409,8 +409,8 @@ export function SavedRegimensDrawer({
                     <button
                       type="button"
                       className={`btn btn-danger ${isConfirmDelete ? 'btn-sm' : 'btn-icon'}`}
-                      data-tooltip="删除此存档（需二次点击确认）"
-                      aria-label={isConfirmDelete ? undefined : '删除此存档（需二次点击确认）'}
+                      data-tooltip="删除此存档"
+                      aria-label={isConfirmDelete ? undefined : '删除此存档'}
                       onClick={() => handleDeleteRegimen(item)}
                     >
                       {isConfirmDelete ? '确认删?' : <Trash2 size={12} aria-hidden="true" />}

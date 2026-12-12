@@ -373,7 +373,7 @@ export function RegimenPanel({
             <button
               type="button"
               className="btn btn-sm"
-              data-tooltip="清空当前全部给药条目（支持在提示中撤销）"
+              data-tooltip="清空当前给药方案（可撤销）"
               onClick={handleClearDoses}
             >
               <Trash2 size={12} aria-hidden="true" />
@@ -468,7 +468,7 @@ export function RegimenPanel({
                   <button
                     type="button"
                     className="btn btn-sm"
-                    data-tooltip="取消选中当前组，下次添加药品将自动新建分组"
+                    data-tooltip="取消选中，下次加药将新建分组"
                     onClick={() => onActiveGroupChange(null)}
                   >
                     新建分组
@@ -523,7 +523,7 @@ export function RegimenPanel({
 
         {doses.length === 0 && (
           <div style={{ padding: 14, textAlign: 'center', color: 'var(--text-muted)', fontSize: 12 }}>
-            尚未添加任何药品，请点击「添加药品」或上方速添按钮。
+            暂无给药条目，可点击「添加药品」或上方常用速添。
           </div>
         )}
 

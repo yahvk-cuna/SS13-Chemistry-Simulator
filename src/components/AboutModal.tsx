@@ -36,7 +36,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
               天关13（Tianguan13 / SS13）药物代谢与伤势模拟器
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              面向医疗与化学玩家的交互式试药台 · GNU AGPL-3.0-or-later
+              作者：吉洛塔 · 面向医疗与化学玩家的交互式试药台 · GNU AGPL-3.0-or-later
             </div>
           </div>
         </div>

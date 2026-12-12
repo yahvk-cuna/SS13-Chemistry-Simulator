@@ -25,7 +25,7 @@ import {
 } from '../constants';
 import { damageRandomOrgan } from '../rng';
 import type { OrganSlot, SimContext } from '../types';
-import { computeSalineDilutionMultiplier } from './state';
+import { computeSalineDilutionMultiplier, syncTraits } from './state';
 
 const LIVER_FAIL_TARGETS: readonly OrganSlot[] = ['heart', 'lungs', 'stomach', 'eyes', 'ears'];
 
@@ -292,11 +292,13 @@ export function stepStaminaAndDebuffs(ctx: SimContext): { stamcrit: boolean; sle
     const chgAdr = state.blood.find((r) => r.id === 'changelingadrenaline' && r.metabolizing);
     const berserkerInst = state.blood.find((r) => r.id === 'berserker' && r.metabolizing);
     if (chgAdr && chgAdr.volume > 0) {
-      chgAdr.volume = Math.max(0, chgAdr.volume - Math.min(chgAdr.volume, 1));
+      ctx.removeBloodReagent('changelingadrenaline', Math.min(chgAdr.volume, 1));
+      syncTraits(state);
       state.stamina = 90;
       ctx.addEvent('info', 'status', '化形肾上腺素抵消耐力倒地', '消耗 1u 药液并将耐力损耗锁定在 90。');
     } else if (berserkerInst && berserkerInst.volume > 0) {
-      berserkerInst.volume = 0;
+      ctx.removeBloodReagent('berserker', berserkerInst.volume);
+      syncTraits(state);
       state.stamina = 90;
       ctx.addEvent('info', 'status', '狂战士毒素抵消耐力倒地', '一次性耗尽体内狂战士毒素并将耐力损耗锁定在 90。');
     } else {

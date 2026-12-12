@@ -4,12 +4,20 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   ALLERGY_BLACKLIST_IDS,
+  EFFECT_TRAITS,
+  EXTREME_ALLERGY_CANDIDATES,
   LEGACY_REAGENT_ID_MAP,
   PURITY_DEPENDENT_EFFECT_IDS,
   REAGENTS,
   REAGENT_LIST,
   STOMACH_FOOD_IDS,
+  getReagentTraits,
+  isChemicalAllergyTrigger,
+  isExtremeAllergyCandidate,
+  isNoAllergyReagent,
+  rollRandomAllergies,
 } from '../reagents';
+import { createRng } from '../rng';
 import { makeBasePatient } from '../scenarioShare';
 import { runSimulation } from '../simulator';
 import type { DoseEvent, ReagentDef, SimResult } from '../types';
@@ -24,7 +32,7 @@ function makeSmokeDose(
   method: DoseEvent['method'] = 'INJECT',
 ): DoseEvent {
   return {
-    id: `smoke-${reagentId}`,
+    id: `smoke-${reagentId}-${method}`,
     reagentId,
     volume,
     method,
@@ -37,40 +45,55 @@ function makeSmokeDose(
   };
 }
 
-function assertFiniteResult(res: SimResult, label: string): void {
-  expect(res.snapshots.length, `${label}: snapshots non-empty`).toBeGreaterThan(1);
+function collectFiniteViolations(res: SimResult, label: string, violations: string[]): void {
+  if (res.snapshots.length <= 1) {
+    violations.push(`${label}: expected >1 snapshots, got ${res.snapshots.length}`);
+    return;
+  }
   for (const snap of res.snapshots) {
-    const nums = [
-      snap.brute,
-      snap.burn,
-      snap.tox,
-      snap.oxy,
-      snap.stamina,
-      snap.health,
-      snap.bloodVolume,
-      snap.effectiveBloodVolume,
-      snap.bleedFlow,
-      snap.bodyTemp,
-      snap.coreTemp,
-    ];
-    for (const v of nums) {
-      expect(Number.isFinite(v), `${label} @t=${snap.time}s finite`).toBe(true);
+    if (
+      !Number.isFinite(snap.brute) ||
+      !Number.isFinite(snap.burn) ||
+      !Number.isFinite(snap.tox) ||
+      !Number.isFinite(snap.oxy) ||
+      !Number.isFinite(snap.stamina) ||
+      !Number.isFinite(snap.health) ||
+      !Number.isFinite(snap.bloodVolume) ||
+      !Number.isFinite(snap.effectiveBloodVolume) ||
+      !Number.isFinite(snap.bleedFlow) ||
+      !Number.isFinite(snap.bodyTemp) ||
+      !Number.isFinite(snap.coreTemp)
+    ) {
+      violations.push(`${label} @t=${snap.time}s: non-finite vital metric`);
     }
-    expect(snap.brute, `${label} brute >= 0`).toBeGreaterThanOrEqual(0);
-    expect(snap.burn, `${label} burn >= 0`).toBeGreaterThanOrEqual(0);
-    expect(snap.tox, `${label} tox >= 0`).toBeGreaterThanOrEqual(0);
-    expect(snap.oxy, `${label} oxy >= 0`).toBeGreaterThanOrEqual(0);
-    expect(snap.stamina, `${label} stamina >= 0`).toBeGreaterThanOrEqual(0);
-    expect(snap.bloodVolume, `${label} bloodVolume >= 0`).toBeGreaterThanOrEqual(0);
-
-    for (const [slot, org] of Object.entries(snap.organs)) {
-      expect(Number.isFinite(org.damage), `${label} organ ${slot} finite`).toBe(true);
-      expect(org.damage, `${label} organ ${slot} >= 0`).toBeGreaterThanOrEqual(0);
+    if (
+      snap.brute < 0 ||
+      snap.burn < 0 ||
+      snap.tox < 0 ||
+      snap.oxy < 0 ||
+      snap.stamina < 0 ||
+      snap.bloodVolume < 0
+    ) {
+      violations.push(`${label} @t=${snap.time}s: negative damage or blood volume`);
     }
 
-    for (const r of [...snap.bloodReagents, ...snap.stomachReagents]) {
-      expect(Number.isFinite(r.volume), `${label} reagent ${r.id} finite`).toBe(true);
-      expect(r.volume, `${label} reagent ${r.id} > 0`).toBeGreaterThan(0);
+    const organs = snap.organs;
+    for (const slot of ['liver', 'heart', 'lungs', 'stomach', 'brain', 'eyes', 'ears'] as const) {
+      const dmg = organs[slot].damage;
+      if (!Number.isFinite(dmg) || dmg < 0) {
+        violations.push(`${label} @t=${snap.time}s: invalid organ ${slot} damage=${dmg}`);
+      }
+    }
+
+    for (const r of snap.bloodReagents) {
+      if (!Number.isFinite(r.volume) || r.volume <= 0) {
+        violations.push(`${label} @t=${snap.time}s: invalid blood reagent ${r.id} vol=${r.volume}`);
+      }
+    }
+    for (const r of snap.stomachReagents) {
+      if (!Number.isFinite(r.volume) || r.volume <= 0) {
+        violations.push(`${label} @t=${snap.time}s: invalid stomach reagent ${r.id} vol=${r.volume}`);
+      }
     }
   }
 }
@@ -118,21 +141,98 @@ describe('reagent registry contracts & invariants', () => {
     }
   });
 
+  it('normalizes reagent targets and derives consistent mechanism traits', () => {
+    const allowedTargets = new Set<string>([...EFFECT_TRAITS, '逆产物']);
+    for (const r of REAGENT_LIST) {
+      expect(r.targets.length, `${r.id}: non-empty targets`).toBeGreaterThan(0);
+      for (const t of r.targets) {
+        expect(allowedTargets.has(t), `${r.id}: unknown target '${t}'`).toBe(true);
+      }
+    }
+
+    const neurineTraits = getReagentTraits(REAGENTS.neurine);
+    expect(neurineTraits).toContain('大脑');
+    expect(neurineTraits).toContain('死后生效');
+    expect(neurineTraits).toContain('无肝可代');
+    expect(neurineTraits).toContain('有逆反应');
+  });
+
+  it('classifies upstream allergy blacklist, no-allergy trait, and candidate rolls accurately', () => {
+    const noAllergyIds = [
+      'libital',
+      'lenturi',
+      'probital',
+      'synthflesh',
+      'coagulant',
+      'seraka_extract',
+      'banana_peel',
+      'epinephrine',
+      'diphenhydramine',
+      'synaphydramine',
+      'salglu_solution',
+      'albuterol',
+      'insulin',
+      'regen_jelly',
+      'diluted_regen_jelly',
+      'strange_reagent',
+      'determination',
+      'honey',
+      'peptides',
+    ];
+    for (const id of noAllergyIds) {
+      const def = REAGENTS[id];
+      expect(isNoAllergyReagent(def)).toBe(true);
+      expect(getReagentTraits(def)).toContain('无过敏');
+      expect(isExtremeAllergyCandidate(def)).toBe(false);
+    }
+
+    for (const id of ['granibitaluri', 'sal_acid', 'atropine', 'mannitol', 'mutadone']) {
+      const def = REAGENTS[id];
+      expect(isExtremeAllergyCandidate(def)).toBe(true);
+      expect(isNoAllergyReagent(def)).toBe(false);
+      expect(getReagentTraits(def)).not.toContain('无过敏');
+    }
+
+    for (const id of ['toxin', 'amatoxin', 'histamine', 'libitoil']) {
+      const def = REAGENTS[id];
+      expect(isNoAllergyReagent(def)).toBe(false);
+      expect(isExtremeAllergyCandidate(def)).toBe(false);
+    }
+
+    expect(isChemicalAllergyTrigger(REAGENTS.mannitol)).toBe(false);
+    expect(isChemicalAllergyTrigger(REAGENTS.mutadone)).toBe(false);
+    expect(isChemicalAllergyTrigger(REAGENTS.sal_acid)).toBe(true);
+    expect(isChemicalAllergyTrigger(REAGENTS.granibitaluri)).toBe(true);
+
+    expect(EXTREME_ALLERGY_CANDIDATES.map((r) => r.id)).toEqual(
+      REAGENT_LIST.filter(isExtremeAllergyCandidate).map((r) => r.id),
+    );
+    expect(EXTREME_ALLERGY_CANDIDATES.length).toBeGreaterThan(20);
+
+    const rolled = rollRandomAllergies(6, createRng(42));
+    expect(rolled.length).toBe(6);
+    expect(new Set(rolled).size).toBe(6);
+    for (const id of rolled) {
+      expect(isExtremeAllergyCandidate(REAGENTS[id])).toBe(true);
+    }
+  });
+
   it('passes 5-condition numerical safety smoke matrix for every built-in reagent', () => {
+    const violations: string[] = [];
     const runOne = (def: ReagentDef, label: string, patient: ReturnType<typeof makeBasePatient>, d: DoseEvent) => {
       const resExpected = runSimulation(patient, [d], {
         durationSeconds: 20,
         rngMode: 'expected',
         seed: 42,
       });
-      assertFiniteResult(resExpected, `${def.id}/${label}/expected`);
+      collectFiniteViolations(resExpected, `${def.id}/${label}/expected`, violations);
 
       const resRandom = runSimulation(patient, [d], {
         durationSeconds: 20,
         rngMode: 'random',
         seed: 42,
       });
-      assertFiniteResult(resRandom, `${def.id}/${label}/random`);
+      collectFiniteViolations(resRandom, `${def.id}/${label}/random`, violations);
     };
 
     for (const def of REAGENT_LIST) {
@@ -154,8 +254,13 @@ describe('reagent registry contracts & invariants', () => {
         makeSmokeDose(def.id, 15, lowPurity),
       );
 
-      // 3. Overdose volume (or heavy dose 40u when no OD)
-      const odVol = def.overdoseThreshold > 0 ? def.overdoseThreshold + 10 : 40;
+      // 3. Overdose volume (syriniver converts 80% on inject in healthy liver, so scale 5x to reach OD)
+      const odVol =
+        def.overdoseThreshold > 0
+          ? def.id === 'syriniver'
+            ? def.overdoseThreshold * 5 + 10
+            : def.overdoseThreshold + 10
+          : 40;
       runOne(
         def,
         'od',
@@ -179,7 +284,48 @@ describe('reagent registry contracts & invariants', () => {
         makeSmokeDose(def.id, 15, def.defaultPurity),
       );
     }
-  }, 15_000);
+
+    expect(violations).toEqual([]);
+  });
+
+  it('passes TOUCH/VAPOR/INGEST route exposure safety checks for every reagent with exposeMob', () => {
+    const violations: string[] = [];
+    const routes: DoseEvent['method'][] = ['TOUCH', 'VAPOR', 'INGEST'];
+    const exposeReagents = REAGENT_LIST.filter((r) => typeof r.exposeMob === 'function');
+    expect(exposeReagents.length).toBeGreaterThan(20);
+
+    for (const def of exposeReagents) {
+      for (const method of routes) {
+        const living = makeBasePatient({
+          brute: 35,
+          burn: 35,
+          touchProtection: 0,
+          clothingProtection: {
+            mode: 'detailed',
+            zones: { head: 'none', chest: 'normal', arms: 'normal', legs: 'normal' },
+            integrity: 50,
+          },
+        });
+        const deadHusked = makeBasePatient({ brute: 110, burn: 100, husked: true, touchProtection: 0 });
+        const d = makeSmokeDose(def.id, 30, def.defaultPurity, method);
+
+        for (const rngMode of ['expected', 'random'] as const) {
+          collectFiniteViolations(
+            runSimulation(living, [d], { durationSeconds: 16, rngMode, seed: 42 }),
+            `${def.id}/${method}/living/${rngMode}`,
+            violations,
+          );
+          collectFiniteViolations(
+            runSimulation(deadHusked, [d], { durationSeconds: 16, rngMode, seed: 42 }),
+            `${def.id}/${method}/dead/${rngMode}`,
+            violations,
+          );
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
 });
 
 describe('dual-mode RNG contract', () => {
@@ -236,28 +382,40 @@ describe('dual-mode RNG contract', () => {
       tolerance: number;
     }[] = [
       {
-        name: 'coagulant OD embolism heart damage',
-        patient: makeBasePatient({ brute: 10 }),
-        doses: [makeSmokeDose('coagulant', 25, 1.0)],
+        name: 'strange_reagent living randRange brute damage',
+        patient: makeBasePatient(),
+        doses: [makeSmokeDose('strange_reagent', 15, 1.0)],
         durationSeconds: 40,
-        metric: (r) => r.snapshots[r.snapshots.length - 1].organs.heart.damage,
+        metric: (r) => r.snapshots[r.snapshots.length - 1].brute,
         tolerance: 1.5,
       },
       {
-        name: 'extreme drug allergy organ damage & tox',
+        name: 'extreme drug allergy stochastic organ damage (liver)',
+        // Non-zero initial liver damage prevents passive healing (-0.1/tick) from clamping at 0 (avoiding Jensen bias)
+        patient: makeBasePatient({
+          allergies: ['sal_acid'],
+          organs: { liver: 20, heart: 0, lungs: 0, stomach: 0, brain: 0, eyes: 0, ears: 0 },
+        }),
+        doses: [makeSmokeDose('sal_acid', 15, 1.0)],
+        durationSeconds: 30,
+        metric: (r) => r.snapshots[r.snapshots.length - 1].organs.liver.damage,
+        tolerance: 2.0,
+      },
+      {
+        name: 'extreme drug allergy tox with stochastic vomit relief',
         patient: makeBasePatient({ allergies: ['sal_acid'] }),
         doses: [makeSmokeDose('sal_acid', 15, 1.0)],
         durationSeconds: 30,
         metric: (r) => r.snapshots[r.snapshots.length - 1].tox,
-        tolerance: 6.0,
+        tolerance: 2.0,
       },
       {
-        name: 'chemical allergy mutation tox accumulation',
+        name: 'chemical allergy mutation multi-branch tox accumulation',
         patient: makeBasePatient({ chemicalAllergy: true }),
         doses: [makeSmokeDose('sal_acid', 15, 1.0)],
         durationSeconds: 40,
         metric: (r) => r.snapshots[r.snapshots.length - 1].tox,
-        tolerance: 6.0,
+        tolerance: 2.5,
       },
     ];
 
@@ -269,6 +427,7 @@ describe('dual-mode RNG contract', () => {
         seed: 1,
       });
       const expectedVal = c.metric(expRes);
+      expect(expectedVal, `${c.name}: expected value must be non-zero`).toBeGreaterThan(0);
 
       let sum = 0;
       for (let seed = 1; seed <= sampleCount; seed++) {
@@ -280,9 +439,10 @@ describe('dual-mode RNG contract', () => {
         sum += c.metric(randRes);
       }
       const meanVal = sum / sampleCount;
-      expect(Math.abs(meanVal - expectedVal), `${c.name}: mean=${meanVal.toFixed(2)} vs expected=${expectedVal.toFixed(2)}`).toBeLessThanOrEqual(
-        c.tolerance,
-      );
+      expect(
+        Math.abs(meanVal - expectedVal),
+        `${c.name}: mean=${meanVal.toFixed(2)} vs expected=${expectedVal.toFixed(2)}`,
+      ).toBeLessThanOrEqual(c.tolerance);
     }
   });
 });

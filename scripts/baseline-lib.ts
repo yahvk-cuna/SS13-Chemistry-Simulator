@@ -39,6 +39,8 @@ export interface InteractionFingerprint {
   endTime: number;
   finalHealth: number;
   finalStat: MobStat;
+  husked: boolean;
+  woundsRemaining: number;
   netBrute: number;
   netBurn: number;
   netTox: number;
@@ -48,6 +50,7 @@ export interface InteractionFingerprint {
   peakLungs: number;
   peakBrain: number;
   triggeredODs: string[];
+  triggeredAllergies: string[];
   triggeredDangerReactions: string[];
 }
 
@@ -138,7 +141,7 @@ function summarizeSmokeRun(def: ReagentDef, res: SimResult): SmokeConditionFinge
     last.stomachReagents.reduce((acc, r) => acc + r.volume, 0);
   const invId = def.inverseChemId;
   const invSeen = invId
-    ? res.summary.triggeredInverses.includes(invId) ||
+    ? res.reagentsSeen.includes(invId) ||
       res.snapshots.some((s) => s.bloodReagents.some((r) => r.id === invId))
     : false;
 
@@ -173,7 +176,13 @@ export function computeSmokeForReagent(def: ReagentDef): Record<SmokeConditionNa
 
   const lowPurity =
     def.inverseChemVal > 0 ? Math.max(0.05, Number((def.inverseChemVal - 0.1).toFixed(2))) : 0.2;
-  const odVol = def.overdoseThreshold > 0 ? def.overdoseThreshold + 10 : 40;
+  // Syriniver converts 80% into Musiver on injection in a healthy liver, so scale dose 5x to reach OD
+  const odVol =
+    def.overdoseThreshold > 0
+      ? def.id === 'syriniver'
+        ? def.overdoseThreshold * 5 + 10
+        : def.overdoseThreshold + 10
+      : 40;
 
   return {
     normal: run(makeBasePatient({ brute: 40, burn: 40, tox: 20, oxy: 20 }), 15, def.defaultPurity, 30),
@@ -251,12 +260,16 @@ export function getInteractionScenarios(): InteractionScenarioDef[] {
         brute: 80,
         burn: 70,
         tox: 25,
+        woundSeverity: 'severe',
+        woundCount: 1,
+        bleedFlow: 1.5,
         environment: 'cryo',
-        bodyTemp: 250,
+        bodyTemp: 220,
+        ambientTemp: 170,
+        unconscious: true,
       }),
       doses: [
-        makeDose('cryoxadone', 25, 1.0, { id: 'c1', method: 'VAPOR', groupId: 1 }),
-        makeDose('pyroxadone', 20, 1.0, { id: 'c2', method: 'VAPOR', groupId: 1 }),
+        makeDose('cryoxadone', 30, 1.0, { id: 'c1', method: 'VAPOR', groupId: 1 }),
       ],
       durationSeconds: 120,
       rngMode: 'expected',
@@ -265,15 +278,15 @@ export function getInteractionScenarios(): InteractionScenarioDef[] {
     {
       id: 'liver_failure_higadrite',
       patient: makeBasePatient({
+        brute: 30,
         tox: 40,
         organs: { liver: 100, heart: 0, lungs: 0, stomach: 0, brain: 0, eyes: 0, ears: 0 },
       }),
       doses: [
-        makeDose('toxin', 10, 1.0, { id: 'l1', method: 'INJECT', groupId: 1 }),
-        makeDose('higadrite', 20, 1.0, { id: 'l2', method: 'INJECT', groupId: 2 }),
-        makeDose('multiver', 15, 1.0, { id: 'l3', method: 'INJECT', groupId: 3 }),
+        makeDose('higadrite', 4, 1.0, { id: 'l1', method: 'INJECT', groupId: 1 }),
+        makeDose('libital', 10, 0.75, { id: 'l2', method: 'INJECT', groupId: 2 }),
       ],
-      durationSeconds: 120,
+      durationSeconds: 180,
       rngMode: 'expected',
       seed: 42,
     },
@@ -285,8 +298,9 @@ export function getInteractionScenarios(): InteractionScenarioDef[] {
         husked: true,
       }),
       doses: [
-        makeDose('synthflesh', 40, 1.0, { id: 'd1', method: 'TOUCH', groupId: 1 }),
-        makeDose('strange_reagent', 10, 1.0, { id: 'd2', method: 'INJECT', startTime: 4, groupId: 2 }),
+        makeDose('synthflesh', 60, 1.0, { id: 'd1', method: 'TOUCH', groupId: 1 }),
+        makeDose('strange_reagent', 5, 1.0, { id: 'd2', method: 'INGEST', startTime: 4, groupId: 2 }),
+        makeDose('multiver', 15, 1.0, { id: 'd3', method: 'INJECT', startTime: 16, groupId: 3 }),
       ],
       durationSeconds: 90,
       rngMode: 'expected',
@@ -303,11 +317,14 @@ export function computeInteractionSnapshot(): InteractionSnapshot {
       rngMode: sc.rngMode,
       seed: sc.seed,
     });
+    const last = res.snapshots[res.snapshots.length - 1];
     out[sc.id] = {
       stopReason: res.summary.stopReason,
       endTime: res.summary.actualDurationSeconds,
       finalHealth: r2(res.summary.finalHealth),
       finalStat: res.summary.finalStat,
+      husked: last.husked,
+      woundsRemaining: last.woundsRemaining,
       netBrute: r2(res.summary.healedBrute),
       netBurn: r2(res.summary.healedBurn),
       netTox: r2(res.summary.healedTox),
@@ -317,6 +334,7 @@ export function computeInteractionSnapshot(): InteractionSnapshot {
       peakLungs: peakOrgan(res, 'lungs'),
       peakBrain: peakOrgan(res, 'brain'),
       triggeredODs: [...res.summary.triggeredODs].sort(),
+      triggeredAllergies: [...res.summary.triggeredAllergies].sort(),
       triggeredDangerReactions: [...res.summary.triggeredDangerReactions].sort(),
     };
   }

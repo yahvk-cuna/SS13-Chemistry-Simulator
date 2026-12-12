@@ -3,11 +3,6 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-  formatLookupOutput,
-  lookupTerm,
-  type I18nCatalog,
-} from '../../../scripts/lookup-i18n-lib';
-import {
   parseReagentLineRanges,
   renderReagentIndexMarkdown,
 } from '../../../scripts/reagent-index-lib';
@@ -58,13 +53,13 @@ describe('agent docs & reagent index sync', () => {
     expect(new Set(listIds)).toEqual(new Set(shareIds));
   });
 
-  it('freezes historical REAGENT_SHARE_ORDER prefix slots (append-only)', () => {
+  it('freezes REAGENT_SHARE_ORDER slots in exact lock sync (append-only)', () => {
     const locked = JSON.parse(
       readRepoFile('src/engine/__tests__/fixtures/reagent-share-order.lock.json'),
     ) as string[];
     const current = [...REAGENT_SHARE_ORDER];
 
-    expect(current.length).toBeGreaterThanOrEqual(locked.length);
+    expect(current.length).toBe(locked.length);
     for (let i = 0; i < locked.length; i++) {
       expect(current[i], `slot #${i} must remain '${locked[i]}'`).toBe(locked[i]);
     }
@@ -111,9 +106,12 @@ describe('agent docs & reagent index sync', () => {
     expect(actual).toBe(expected);
   });
 
-  it('has only existing relative file links in agent docs', () => {
+  it('has only existing relative file links in committed project docs', () => {
     const docFiles = [
       'AGENTS.md',
+      'README.md',
+      'CHANGELOG.md',
+      '.agents/skills/upstream-sync/SKILL.md',
       'docs/ARCHITECTURE.md',
       'docs/REAGENT_INDEX.md',
       'docs/UPSTREAM_CACHE.md',
@@ -134,14 +132,17 @@ describe('agent docs & reagent index sync', () => {
     expect(broken).toEqual([]);
   });
 
-  it('forbids local absolute paths and file:// links in agent docs', () => {
+  it('forbids local absolute paths, file:// links, and #L line-number anchors in committed project docs', () => {
     const docFiles = [
       'AGENTS.md',
+      'README.md',
+      'CHANGELOG.md',
+      '.agents/skills/upstream-sync/SKILL.md',
       'docs/ARCHITECTURE.md',
       'docs/REAGENT_INDEX.md',
       'docs/UPSTREAM_CACHE.md',
     ];
-    const forbidden = /(?:\/home\/|\/Users\/|[A-Za-z]:\\|file:\/\/|~\/Tianguan13)/;
+    const forbidden = /(?:\/home\/|\/Users\/|(?<![a-zA-Z0-9_])[A-Za-z]:[\\/]|file:\/\/|~\/|#L\d+)/;
     const violations: string[] = [];
 
     for (const relDoc of docFiles) {
@@ -154,79 +155,27 @@ describe('agent docs & reagent index sync', () => {
     expect(violations).toEqual([]);
   });
 
-  it('validates upstream paths in docs/UPSTREAM_CACHE.md when Tianguan13 repo is accessible', () => {
-    const upstreamDir = resolveUpstreamDir();
-    if (!upstreamDir) {
-      return;
-    }
+  it.skipIf(!resolveUpstreamDir())(
+    'validates upstream paths in docs/UPSTREAM_CACHE.md when Tianguan13 repo is accessible',
+    () => {
+      const upstreamDir = resolveUpstreamDir()!;
+      const content = readRepoFile('docs/UPSTREAM_CACHE.md');
+      const pathRegex = /`((?:code|modular_[a-z0-9_]+|strings|tools)\/[^`\s]+\.(?:dm|json))`/g;
+      const checked = new Set<string>();
+      const missing: string[] = [];
 
-    const content = readRepoFile('docs/UPSTREAM_CACHE.md');
-    const pathRegex = /`((?:code|modular_[a-z0-9_]+|strings|tools)\/[^`\s]+\.(?:dm|json))`/g;
-    const checked = new Set<string>();
-    const missing: string[] = [];
-
-    let match: RegExpExecArray | null;
-    while ((match = pathRegex.exec(content)) !== null) {
-      const rel = match[1];
-      if (checked.has(rel)) continue;
-      checked.add(rel);
-      if (!existsSync(resolve(upstreamDir, rel))) {
-        missing.push(rel);
+      let match: RegExpExecArray | null;
+      while ((match = pathRegex.exec(content)) !== null) {
+        const rel = match[1];
+        if (checked.has(rel)) continue;
+        checked.add(rel);
+        if (!existsSync(resolve(upstreamDir, rel))) {
+          missing.push(rel);
+        }
       }
-    }
 
-    expect(checked.size).toBeGreaterThan(20);
-    expect(missing).toEqual([]);
-  });
-
-  it('resolves upstream i18n lookup priority, two-hop datum hashes, notes, and fuzzy fallback', () => {
-    const catalog: I18nCatalog = {
-      glossary: {
-        Syriniver: { zh: '木泰尔', note: '试剂名，勿另创音译' },
-        Stasis: '静滞',
-      },
-      tgui: {
-        Stasis: '静滞',
-      },
-      datum: {
-        en: { 'datum.318efdb9335406cd': 'Syriniver' },
-        zh: { 'datum.318efdb9335406cd': '木泰尔' },
-      },
-      healthScan: {
-        'Minor Damage': '轻微损伤',
-      },
-      obj: {
-        en: { 'obj.834f4e416479629a': 'syriniver bottle' },
-        zh: { 'obj.834f4e416479629a': '木泰尔瓶' },
-      },
-      typeVars: {
-        name: { '/obj/item/reagent_containers/cup/bottle/syriniver': 'obj.834f4e416479629a' },
-      },
-    };
-
-    const exact = lookupTerm(catalog, 'syriniver');
-    expect(exact.usedFuzzyFallback).toBe(false);
-    expect(exact.groups.map((g) => g.source)).toEqual([
-      'glossary.zh-Hans.json',
-      'en+zh-Hans/datum.json',
-    ]);
-    expect(exact.groups[0].hits[0]).toMatchObject({
-      en: 'Syriniver',
-      zh: '木泰尔',
-      note: '试剂名，勿另创音译',
-    });
-    expect(exact.groups[1].hits[0]).toMatchObject({
-      en: 'Syriniver',
-      zh: '木泰尔',
-      key: 'datum.318efdb9335406cd',
-    });
-
-    const fuzzyFallback = lookupTerm(catalog, 'bottle/syriniver');
-    expect(fuzzyFallback.usedFuzzyFallback).toBe(true);
-    expect(fuzzyFallback.groups.some((g) => g.source === 'type_vars.json')).toBe(true);
-
-    const rendered = formatLookupOutput([exact]);
-    expect(rendered).toContain('[P1] glossary.zh-Hans.json');
-    expect(rendered).toContain('note: 试剂名，勿另创音译');
-  });
+      expect(checked.size).toBeGreaterThan(20);
+      expect(missing).toEqual([]);
+    },
+  );
 });

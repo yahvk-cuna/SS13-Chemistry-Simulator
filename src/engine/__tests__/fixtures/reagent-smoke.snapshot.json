@@ -874,12 +874,15 @@
       "tox": 0,
       "oxy": 0,
       "blood": 560,
-      "peakLiver": 8.64,
+      "peakLiver": 57.15,
       "peakHeart": 0,
       "peakLungs": 0,
       "peakBrain": 0,
-      "remVol": 11.3,
-      "od": [],
+      "remVol": 37.38,
+      "od": [
+        "木泰尔",
+        "穆西弗"
+      ],
       "inv": false
     },
     "dead": {

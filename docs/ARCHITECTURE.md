@@ -38,13 +38,14 @@
 | [src/engine/scenarioStorage.ts](../src/engine/scenarioStorage.ts) | 当前场景 `localStorage` 自动持久化（`SCENARIO_STORAGE_KEY`，复用 `scenarioShare` 编解码与全量容错） |
 | [src/engine/regimenStorage.ts](../src/engine/regimenStorage.ts) / [src/engine/regimenRecipe.ts](../src/engine/regimenRecipe.ts) / [src/engine/regimenWarnings.ts](../src/engine/regimenWarnings.ts) | 给药方案存档（`SAVED_REGIMENS_STORAGE_KEY`）、JSON 导入导出、全分组/组号归一化与容器元数据；`regimenRecipe.ts` 负责 1:1 纯文本菜谱导出与禁忌判定；`regimenWarnings.ts` 负责容器汇总与起跑前配伍/过敏/容量预警 |
 | [src/engine/doseDnd.ts](../src/engine/doseDnd.ts) | 全分组拖拽排序、跨组移动、拆出新组、叠放合并与批量合并/拆分的纯状态变换 |
-| [src/engine/__tests__/simulator.test.ts](../src/engine/__tests__/simulator.test.ts) | 核心药理、反应、过敏、自动时长与共享静滴回归测试 |
-| [src/engine/__tests__/scenarioStorage.test.ts](../src/engine/__tests__/scenarioStorage.test.ts) | 场景持久化、URL Hash 同步与 v1/v2/v3 编解码测试 |
+| [src/engine/__tests__/simulator.test.ts](../src/engine/__tests__/simulator.test.ts) | 核心药理、体内反应、复活解焦尸、过敏、生理步长、自动时长与投递途径回归测试 |
+| [src/engine/__tests__/scenarioStorage.test.ts](../src/engine/__tests__/scenarioStorage.test.ts) | 场景持久化、URL Hash 同步与 v1/v2/v3 二进制编解码测试 |
+| [src/engine/__tests__/regimenStorage.test.ts](../src/engine/__tests__/regimenStorage.test.ts) | 给药方案存档、JSON 多形态导入导出、剂量归一化与纯文本菜谱导出测试 |
 | [src/engine/__tests__/doseDnd.test.ts](../src/engine/__tests__/doseDnd.test.ts) | 全分组拖拽与批量合并/拆分纯逻辑测试 |
-| [src/engine/__tests__/docsSync.test.ts](../src/engine/__tests__/docsSync.test.ts) | 文档路径有效性、`REAGENT_INDEX.md` 同步、`REAGENT_SHARE_ORDER` 前缀冻结锁、三处上游基线 commit 一致性与清单 1:1 校验 |
-| [src/engine/__tests__/reagentContracts.test.ts](../src/engine/__tests__/reagentContracts.test.ts) | 全量试剂元数据与集合引用闭环、5 工况数值安全烟雾矩阵及双模式 RNG 契约（禁裸 `Math.random()`、固定种子复现、定点期望收敛） |
+| [src/engine/__tests__/docsSync.test.ts](../src/engine/__tests__/docsSync.test.ts) | 文档路径与卫生校验（禁绝对路径/源码行号锚点）、`REAGENT_INDEX.md` 同步、`REAGENT_SHARE_ORDER` 精确冻结锁、三处上游基线 commit 一致性与清单 1:1 校验 |
+| [src/engine/__tests__/reagentContracts.test.ts](../src/engine/__tests__/reagentContracts.test.ts) | 全量试剂元数据/靶点/过敏分类与集合闭环、5 工况与 `exposeMob` 途径数值安全烟雾矩阵及双模式 RNG 契约（禁裸 `Math.random()`、固定种子复现、定点期望收敛） |
 | [src/engine/__tests__/baselineDiff.test.ts](../src/engine/__tests__/baselineDiff.test.ts) | 全量单药 5 工况烟雾基线与 6 交互黄金场景防回归守卫（`fixtures/reagent-smoke.snapshot.json`、`fixtures/golden-interactions.snapshot.json`） |
-| [src/engine/__tests__/upstreamTools.test.ts](../src/engine/__tests__/upstreamTools.test.ts) | 离线验证 `.dm` 解析、折叠 `LANG()` 的 `proc` 哈希、过敏黑名单解析、基线聚类/离群 Diff 与 `E vs A` 交叉校验 |
+| [src/engine/__tests__/upstreamTools.test.ts](../src/engine/__tests__/upstreamTools.test.ts) | 离线验证 `.dm` 解析、折叠 `LANG()` 的 `proc` 哈希、过敏黑名单解析、i18n 检索优先级、上游声明字段审计与报告格式化、基线聚类/离群 Diff 与 `E vs A` 交叉校验 |
 
 ### 1.3 前端界面组件（`src/components/`）
 

@@ -104,6 +104,7 @@ export interface SimContext {
     purity?: number,
     temp?: number,
     isLivingHolder?: boolean,
+    options?: { suppressInverseEvent?: boolean; inverseSourceLabel?: string },
   ) => number;
   removeBloodReagent: (reagentId: string, amount: number) => number;
   getBloodReagent: (reagentId: string) => ReagentInstance | undefined;
@@ -245,6 +246,7 @@ export interface ActiveTransferComponent {
   remaining: number;
   purity: number;
   temp: number;
+  inverseLogged?: boolean;
 }
 
 export interface ActiveTransferBuffer {

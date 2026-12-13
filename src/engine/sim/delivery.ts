@@ -226,7 +226,13 @@ export function stepActiveTransfers(ctx: SimContext): void {
         if (share <= 0) continue;
         c.remaining = Math.max(0, c.remaining - share);
         const def = REAGENTS[c.reagentId];
-        ctx.addBloodReagent(c.reagentId, share, c.purity, c.temp, true);
+        const added = ctx.addBloodReagent(c.reagentId, share, c.purity, c.temp, true, {
+          suppressInverseEvent: Boolean(c.inverseLogged),
+          inverseSourceLabel: tr.label,
+        });
+        if (added > 0) {
+          c.inverseLogged = true;
+        }
         def?.exposeMob?.(ctx, tr.method, share, c.purity, c.temp, state.touchProtection);
       }
       runInBodyReactions(ctx);

@@ -146,8 +146,8 @@ export function runSimulation(
       return min + rng() * (max - min);
     },
     state,
-    addBloodReagent: (reagentId, amount, purity, temp, isLivingHolder = true) =>
-      addToHolder(state.blood, reagentId, amount, purity, temp ?? state.chemTemp, isLivingHolder, true),
+    addBloodReagent: (reagentId, amount, purity, temp, isLivingHolder = true, options) =>
+      addToHolder(state.blood, reagentId, amount, purity, temp ?? state.chemTemp, isLivingHolder, true, options),
     removeBloodReagent: (reagentId, amount) => removeFromHolder(state.blood, reagentId, amount, true),
     getBloodReagent: (reagentId) => state.blood.find((r) => r.id === reagentId && r.volume > 0),
     getTotalReagentAmount: (reagentId) => {
@@ -214,10 +214,12 @@ export function runSimulation(
     temp: number,
     isLivingHolder: boolean,
     isBlood: boolean,
+    options?: { suppressInverseEvent?: boolean; inverseSourceLabel?: string },
   ): number {
     const def = REAGENTS[reagentId];
     if (!def || !Number.isFinite(rawAmount) || rawAmount <= 0) return 0;
-    let amount = rawAmount;
+    let amount = roundStep(rawAmount, CHEMICAL_QUANTISATION_LEVEL);
+    if (amount <= 0) return 0;
     const purity = rawPurity ?? def.defaultPurity;
 
     // Purity inversion check on REAGENT_HOLDER_ALIVE (mob_life.dm:182)
@@ -225,20 +227,24 @@ export function runSimulation(
       const invId = def.inverseChemId;
       const invDef = REAGENTS[invId];
       if (invDef) {
+        const canAddInv = amount >= CHEMICAL_VOLUME_ROUNDING || holder.some((r) => r.id === invId);
+        if (!canAddInv) return 0;
         const invPurity = Math.min(1 - def.inverseChemVal + purity + 0.01, 1);
         triggeredInverses.add(`${def.zhName} → ${invDef.zhName}`);
-        addEvent(
-          'warn',
-          'reaction',
-          `纯度过低逆转：${def.zhName} → ${invDef.zhName}`,
-          `${def.zhName} 纯度 ${(purity * 100).toFixed(0)}% 低于逆阈值 ${(def.inverseChemVal * 100).toFixed(0)}%，入体转化为 ${invDef.zhName} (纯度 ${(invPurity * 100).toFixed(0)}%)。`,
-        );
+        if (!options?.suppressInverseEvent) {
+          const detail = options?.inverseSourceLabel
+            ? `${def.zhName} 纯度 ${(purity * 100).toFixed(0)}% 低于逆阈值 ${(def.inverseChemVal * 100).toFixed(0)}%，${options.inverseSourceLabel} 缓释入血期间持续转化为 ${invDef.zhName} (纯度 ${(invPurity * 100).toFixed(0)}%)。`
+            : `${def.zhName} 纯度 ${(purity * 100).toFixed(0)}% 低于逆阈值 ${(def.inverseChemVal * 100).toFixed(0)}%，入体转化为 ${invDef.zhName} (纯度 ${(invPurity * 100).toFixed(0)}%)。`;
+          addEvent(
+            'warn',
+            'reaction',
+            `纯度过低逆转：${def.zhName} → ${invDef.zhName}`,
+            detail,
+          );
+        }
         return addToHolder(holder, invId, amount, invPurity, temp, false, isBlood);
       }
     }
-
-    amount = roundStep(amount, CHEMICAL_QUANTISATION_LEVEL);
-    if (amount <= 0) return 0;
 
     if (isBlood) {
       reagentsSeenSet.add(reagentId);

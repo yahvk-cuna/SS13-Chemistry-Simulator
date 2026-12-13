@@ -1245,4 +1245,57 @@ describe('Drugs, acids, clothing protection, and toxins', () => {
     expect(clf3.snapshots[1].onFire).toBe(true);
     expect(clf3.snapshots[clf3.snapshots.length - 1].burn).toBeGreaterThan(1);
   });
+
+  it('logs slow-release inverse conversion once per patch or IV drip component without per-tick spam', () => {
+    const patchRes = runSimulation(
+      makeBasePatient(),
+      [dose('libital', 30, { method: 'PATCH', purity: 0.2, groupId: 1 })],
+      { durationSeconds: 60, rngMode: 'expected', seed: 1 },
+    );
+    const patchInverseEvents = patchRes.events.filter((e) => e.title.startsWith('纯度过低逆转：'));
+    expect(patchInverseEvents).toHaveLength(1);
+    expect(patchInverseEvents[0].time).toBe(2);
+    expect(patchInverseEvents[0].detail).toContain('缓释入血期间持续转化为');
+    expect(patchRes.summary.triggeredInverses).toContain('利比特 → 力比多油');
+    expect(patchRes.reagentsSeen).toContain('libitoil');
+    expect(patchRes.snapshots.some((s) => s.bloodReagents.some((r) => r.id === 'libitoil' && r.volume > 1))).toBe(
+      true,
+    );
+
+    const ivRes = runSimulation(
+      makeBasePatient(),
+      [dose('libital', 30, { method: 'IV_DRIP', ivRate: 2, purity: 0.2, groupId: 1 })],
+      { durationSeconds: 40, rngMode: 'expected', seed: 1 },
+    );
+    expect(ivRes.events.filter((e) => e.title.startsWith('纯度过低逆转：'))).toHaveLength(1);
+
+    const twoPatches = runSimulation(
+      makeBasePatient(),
+      [
+        dose('libital', 10, { method: 'PATCH', purity: 0.2, startTime: 0, groupId: 1 }),
+        dose('libital', 10, { method: 'PATCH', purity: 0.2, startTime: 20, groupId: 2 }),
+      ],
+      { durationSeconds: 40, rngMode: 'expected', seed: 1 },
+    );
+    const twoPatchEvents = twoPatches.events.filter((e) => e.title.startsWith('纯度过低逆转：'));
+    expect(twoPatchEvents).toHaveLength(2);
+    expect(twoPatchEvents.map((e) => e.time)).toEqual([2, 20]);
+
+    const twoInjects = runSimulation(
+      makeBasePatient(),
+      [
+        dose('libital', 10, { method: 'INJECT', purity: 0.2, startTime: 0 }),
+        dose('libital', 10, { method: 'INJECT', purity: 0.2, startTime: 20 }),
+      ],
+      { durationSeconds: 40, rngMode: 'expected', seed: 1 },
+    );
+    expect(twoInjects.events.filter((e) => e.title.startsWith('纯度过低逆转：'))).toHaveLength(2);
+
+    const stasisPatch = runSimulation(
+      makeBasePatient({ inStasis: true }),
+      [dose('libital', 20, { method: 'PATCH', purity: 0.2, groupId: 1 })],
+      { durationSeconds: 20, rngMode: 'expected', seed: 1 },
+    );
+    expect(stasisPatch.events.filter((e) => e.title.startsWith('纯度过低逆转：'))).toHaveLength(0);
+  });
 });

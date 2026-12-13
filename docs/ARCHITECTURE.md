@@ -31,7 +31,7 @@
 | [src/engine/types.ts](../src/engine/types.ts) | 全部引擎数据结构与状态类型（`PatientConfig`、`DoseEvent`、`ReagentDef`、`SimContext`、`SimResult`、`SimScenario` 等） |
 | [src/engine/rng.ts](../src/engine/rng.ts) | `createRng`（Mulberry32 确定性伪随机）、`sptProbRate`（BYOND `SPT_PROB_RATE`：`1 - (1 - p)^dt`）与双模式器官随机分布 `damageRandomOrgan` |
 | [src/engine/reactions.ts](../src/engine/reactions.ts) | `runInBodyReactions`：彭斯莱特禁忌爆炸清血、代谢/抑制因子与营养物转肽、可卡因与游离碱可卡因合并等体内即时反应 |
-| [src/engine/reagents.ts](../src/engine/reagents.ts) / [src/engine/reagentMeta.ts](../src/engine/reagentMeta.ts) | 全部内置试剂定义、同族工厂与药理辅助（`REAGENT_LIST`、`REAGENTS`）；`reagentMeta.ts` 集中维护归类标签、纯度/过敏集合、特征派生（`getReagentTraits`）与有效 OD 计算（`computeEffectiveOD`）并由 `reagents.ts` 重导出 |
+| [src/engine/reagents.ts](../src/engine/reagents.ts) / [src/engine/reagentMeta.ts](../src/engine/reagentMeta.ts) | 全部内置试剂定义、同族工厂与药理辅助（`REAGENT_LIST`、`REAGENTS`）；`reagentMeta.ts` 集中维护归类标签、纯度/过敏集合、特征派生（`getReagentTraits`）、有效 OD、纯度状态倍率与缓释峰值估算（`computeEffectiveOD`、`computePurityEffectInfo`、`estimateSlowReleasePeak`）并由 `reagents.ts` 重导出 |
 | [src/engine/simulator.ts](../src/engine/simulator.ts) / [src/engine/sim/](../src/engine/sim/) | `runSimulation`（12 步 Tick 主循环与容器/代谢核心）与 `sim/` 内部步骤模块（`state`、`acidClothing`、`delivery`、`allergy`、`vitals`、`autoStop`） |
 | [src/engine/patientDefaults.ts](../src/engine/patientDefaults.ts) / [src/engine/reagentShareOrder.ts](../src/engine/reagentShareOrder.ts) | 患者/空白场景构造与深拷贝工具，以及仅追加冻结的 URL 共享试剂索引表 `REAGENT_SHARE_ORDER`（均由 `scenarioShare.ts` 重导出） |
 | [src/engine/scenarioShare.ts](../src/engine/scenarioShare.ts) | URL Hash（`#s=`）v3 紧凑二进制 Base64URL 编解码（向下兼容 v1/v2，字段表驱动患者掩码编解码） |

@@ -1,4 +1,11 @@
-import { REAGENTS, computeEffectiveOD, getDisplayColor } from '../../engine/reagents';
+import { SSMOBS_DT } from '../../engine/constants';
+import {
+  REAGENTS,
+  computeEffectiveOD,
+  computePurityEffectInfo,
+  estimateSlowReleasePeak,
+  getDisplayColor,
+} from '../../engine/reagents';
 import type { DoseEvent, ReagentDef } from '../../engine/types';
 import { NumericInput } from '../NumericInput';
 
@@ -95,6 +102,7 @@ interface DoseMemberControlsProps {
   dose: DoseEvent;
   def: ReagentDef;
   shareRateLabel?: string | null;
+  deliveryRatePerTick?: number | null;
   onUpdateDose: (id: string, patch: Partial<DoseEvent>) => void;
 }
 
@@ -102,106 +110,99 @@ export function DoseMemberControls({
   dose,
   def,
   shareRateLabel,
+  deliveryRatePerTick,
   onUpdateDose,
 }: DoseMemberControlsProps) {
   const effOD = computeEffectiveOD(def, dose.purity);
+  const invDef = def.inverseChemId ? REAGENTS[def.inverseChemId] : undefined;
+  const purityInfo = computePurityEffectInfo(def, dose.purity, invDef?.zhName);
+  const purityPct = Math.min(100, Math.max(0, Math.round(dose.purity * 100)));
   const purityPresets = def.defaultPurity === 0.5 ? [0.5, 0.75, 1] : [0.75, 1];
-  const odText = effOD > 0 ? `有效OD ${effOD.toFixed(1)}u` : '无OD';
-  const metabText = `${(def.metabolizationRate * 2).toFixed(2)}u/t`;
+  const isSlowRelease = dose.method === 'PATCH' || dose.method === 'IV_DRIP';
+  const effectivePeak = isSlowRelease
+    ? deliveryRatePerTick != null && deliveryRatePerTick > 0
+      ? estimateSlowReleasePeak(dose.volume, deliveryRatePerTick, def.metabolizationRate * SSMOBS_DT)
+      : 0
+    : dose.volume;
+  const isOverOD = effOD > 0 && effectivePeak >= effOD - 1e-9;
+  const odText = effOD > 0 ? (isOverOD ? `过量 · OD ${effOD.toFixed(1)}u` : `有效OD ${effOD.toFixed(1)}u`) : '无OD';
+  const metabText = `${(def.metabolizationRate * SSMOBS_DT).toFixed(2)}u/t`;
 
   return (
     <>
-      <div className="slider-row">
-        <span className="slider-label">剂量(u)</span>
-        <input
-          type="range"
-          min={0.5}
-          max={100}
-          step={0.5}
-          value={dose.volume}
-          onChange={(e) => onUpdateDose(dose.id, { volume: Number(e.target.value) })}
-        />
-        <NumericInput
-          className="num-input-sm"
-          min={0}
-          max={500}
-          step={0.5}
-          fallback={0}
-          value={dose.volume}
-          onCommit={(v) => onUpdateDose(dose.id, { volume: v })}
-        />
+      <div className="dose-param-row">
+        <span className="dose-param-label">剂量</span>
+        <div className="dose-input-group">
+          <NumericInput
+            className={`num-input-sm dose-param-input${isOverOD ? ' dose-input-over-od' : ''}`}
+            min={0}
+            max={500}
+            step={0.5}
+            fallback={0}
+            ariaLabel={`${def.zhName} 剂量 (u)`}
+            value={dose.volume}
+            onCommit={(v) => onUpdateDose(dose.id, { volume: v })}
+          />
+          <span className="dose-input-unit mono">u</span>
+        </div>
+        <span className={`dose-od-label mono${isOverOD ? ' is-over-od' : ''}`}>{odText}</span>
       </div>
 
-      <div>
-        <div className="dose-purity-head">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-            <span>
-              纯度 <strong className="mono">{Math.round(dose.purity * 100)}%</strong>
-            </span>
-            <span className="purity-presets">
-              {purityPresets.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  className={`purity-pill mono ${Math.abs(dose.purity - p) < 0.001 ? 'active' : ''}`}
-                  onClick={() => onUpdateDose(dose.id, { purity: p })}
-                >
-                  {Math.round(p * 100)}%
-                </button>
-              ))}
-            </span>
-          </span>
-          {def.inverseChemVal > 0 && (
-            <span className="mono" style={{ whiteSpace: 'nowrap' }}>
-              逆 &lt;{Math.round(def.inverseChemVal * 100)}%
-            </span>
-          )}
-        </div>
-
-        <div className="purity-slider-row">
-          <input
-            type="range"
-            min={0.05}
-            max={1}
-            step={0.05}
-            value={dose.purity}
-            onChange={(e) => onUpdateDose(dose.id, { purity: Number(e.target.value) })}
-          />
-          <div className="purity-input-wrap">
+      <div className="dose-purity-block">
+        <div className="dose-param-row">
+          <span className="dose-param-label">纯度</span>
+          <div className="dose-input-group">
             <NumericInput
-              className="num-input-sm purity-number-input"
+              className={`num-input-sm dose-param-input purity-input-${purityInfo.state}`}
               min={5}
               max={100}
               step={1}
               integer
-              fallback={Math.round(dose.purity * 100)}
+              fallback={purityPct}
               ariaLabel={`${def.zhName} 纯度百分比`}
-              value={Math.round(dose.purity * 100)}
+              value={purityPct}
               onCommit={(pct) => onUpdateDose(dose.id, { purity: Number((pct / 100).toFixed(2)) })}
             />
-            <span className="purity-input-unit mono">%</span>
+            <span className="dose-input-unit mono">%</span>
           </div>
+          <span className="purity-presets">
+            {purityPresets.map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={`purity-pill mono ${Math.abs(dose.purity - p) < 0.001 ? 'active' : ''}`}
+                onClick={() => onUpdateDose(dose.id, { purity: p })}
+              >
+                {Math.round(p * 100)}%
+              </button>
+            ))}
+          </span>
+          <span className={`purity-state-badge mono purity-state-${purityInfo.state}`}>
+            {purityInfo.badgeText}
+          </span>
         </div>
 
-        <div className="dose-meta-row">
-          {shareRateLabel ? (
+        <div className="purity-meter" aria-hidden="true">
+          <div
+            className={`purity-meter-fill purity-meter-${purityInfo.state}`}
+            style={{ width: `${purityPct}%` }}
+          />
+        </div>
+      </div>
+
+      <div className="dose-meta-row">
+        <span className="mono" style={{ whiteSpace: 'nowrap' }}>
+          代谢 {metabText}
+          {def.inverseChemVal > 0 && (
             <>
-              <span className="dose-group-rate-pill mono">分摊 {shareRateLabel}</span>
-              <span className="mono" style={{ whiteSpace: 'nowrap' }}>
-                {odText} · 代谢 {metabText}
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="mono" style={{ whiteSpace: 'nowrap' }}>
-                {odText}
-              </span>
-              <span className="mono" style={{ whiteSpace: 'nowrap' }}>
-                代谢 {metabText}
+              {' · '}
+              <span className={purityInfo.state === 'inverse' ? 'dose-inverse-warn' : undefined}>
+                逆 &lt;{Math.round(def.inverseChemVal * 100)}%
               </span>
             </>
           )}
-        </div>
+        </span>
+        {shareRateLabel && <span className="dose-group-rate-pill mono">分摊 {shareRateLabel}</span>}
       </div>
 
       {dose.reagentId === 'seiver' && (

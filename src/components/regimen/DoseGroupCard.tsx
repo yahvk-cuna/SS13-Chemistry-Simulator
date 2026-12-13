@@ -359,7 +359,12 @@ export function DoseGroupCard({
                             </button>
                           )}
                         </div>
-                        <DoseMemberControls dose={singleMember} def={singleDef} onUpdateDose={actions.onUpdateDose} />
+                        <DoseMemberControls
+                          dose={singleMember}
+                          def={singleDef}
+                          deliveryRatePerTick={sharedChannelRate}
+                          onUpdateDose={actions.onUpdateDose}
+                        />
                       </div>
                     );
                   })()
@@ -369,10 +374,12 @@ export function DoseGroupCard({
                     if (!def) return null;
                     const isMemberCollapsed = Boolean(collapsedMemberIds[member.id]);
                     const allergy = getAllergyFlags(member, def);
-                    const memberShareRate =
+                    const memberDeliveryRate =
                       sharedChannelRate !== null && member.enabled && member.volume > 0 && g.totalVol > 0
-                        ? `${(sharedChannelRate * (member.volume / g.totalVol)).toFixed(2)}u/t`
+                        ? sharedChannelRate * (member.volume / g.totalVol)
                         : null;
+                    const memberShareRate =
+                      memberDeliveryRate !== null ? `${memberDeliveryRate.toFixed(2)}u/t` : null;
                     const isMemberInsertBefore =
                       (dropIntent?.type === 'reorder-member' || dropIntent?.type === 'insert-in-group') &&
                       dropIntent.targetDoseId === member.id &&
@@ -481,6 +488,7 @@ export function DoseGroupCard({
                                 dose={member}
                                 def={def}
                                 shareRateLabel={memberShareRate}
+                                deliveryRatePerTick={memberDeliveryRate}
                                 onUpdateDose={actions.onUpdateDose}
                               />
                             )}

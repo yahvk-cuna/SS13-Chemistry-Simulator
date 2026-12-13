@@ -129,6 +129,126 @@ export function computeEffectiveOD(def: ReagentDef, purity: number): number {
 }
 
 /**
+ * Fast O(1) linear estimate of peak blood volume at the OD check step (after release, before
+ * metabolism) for a slow-release dose (`PATCH` / `IV_DRIP`) under baseline metabolism efficiency.
+ */
+export function estimateSlowReleasePeak(
+  volume: number,
+  releaseRatePerTick: number,
+  metabRatePerTick: number,
+): number {
+  if (!Number.isFinite(volume) || !Number.isFinite(releaseRatePerTick) || volume <= 0 || releaseRatePerTick <= 0) {
+    return 0;
+  }
+  const rOut = Number.isFinite(metabRatePerTick) && metabRatePerTick > 0 ? metabRatePerTick : 0;
+  if (releaseRatePerTick <= rOut) {
+    return Math.min(volume, releaseRatePerTick);
+  }
+  const k = Math.floor(volume / releaseRatePerTick + 1e-9);
+  if (k <= 0) return volume;
+  const rem = volume - k * releaseRatePerTick;
+  const bK = k * releaseRatePerTick - (k - 1) * rOut;
+  const bRem = rem > 1e-6 ? volume - k * rOut : 0;
+  return Math.max(0, bK, bRem);
+}
+
+export type PurityVisualState = 'inverse' | 'full' | 'partial' | 'independent';
+
+export interface PurityEffectInfo {
+  state: PurityVisualState;
+  multiplier: number | null;
+  badgeText: string;
+  inversePurity: number | null;
+}
+
+/**
+ * Derive visual purity state and effective scaling multiplier for a reagent dose.
+ * Keeps inverse-reaction detection active for all reagents, treats purity-independent
+ * reagents uniformly without distinguishing full vs partial purity, and matches engine formulas.
+ */
+export function computePurityEffectInfo(
+  def: ReagentDef,
+  purity: number,
+  inverseReagentZhName?: string,
+): PurityEffectInfo {
+  const p = Math.min(1, Math.max(0, Number.isFinite(purity) ? purity : def.defaultPurity));
+
+  if (p < 1 && def.inverseChemVal > 0 && p < def.inverseChemVal) {
+    const invPurity = Math.min(1 - def.inverseChemVal + p + 0.01, 1);
+    const invPurityPct = Math.round(invPurity * 100);
+    const invName = inverseReagentZhName ?? '逆产物';
+    return {
+      state: 'inverse',
+      multiplier: null,
+      badgeText: `逆→${invName} ${invPurityPct}%`,
+      inversePurity: invPurity,
+    };
+  }
+
+  if (isPurityIndependentEffect(def)) {
+    return {
+      state: 'independent',
+      multiplier: null,
+      badgeText: '纯度无关',
+      inversePurity: null,
+    };
+  }
+
+  const isFull = p >= 1 - 1e-4;
+  const state: PurityVisualState = isFull ? 'full' : 'partial';
+
+  if (def.id === 'synthflesh') {
+    const toxPct = Math.round((0.5 + 0.25 * (1 - p)) * 100);
+    return {
+      state,
+      multiplier: null,
+      badgeText: isFull ? `满纯 产毒${toxPct}%` : `产毒 ${toxPct}%`,
+      inversePurity: null,
+    };
+  }
+
+  if (def.id === 'morphine') {
+    const sideMult = 2 - p;
+    return {
+      state,
+      multiplier: sideMult,
+      badgeText: isFull ? `满纯 副${sideMult.toFixed(2)}×` : `副伤 ${sideMult.toFixed(2)}×`,
+      inversePurity: null,
+    };
+  }
+
+  if (def.id === 'nooartrium') {
+    const impPct = Math.round((1 - p) * 100);
+    return {
+      state,
+      multiplier: null,
+      badgeText: isFull ? '满纯 副伤0%' : `副伤 ${impPct}%`,
+      inversePurity: null,
+    };
+  }
+
+  if (def.id === 'krokodil') {
+    const necRisk = p <= 0.6 + 1e-4;
+    return {
+      state,
+      multiplier: null,
+      badgeText: isFull ? '满纯 常规' : necRisk ? '≤60% 坏死' : '常规',
+      inversePurity: null,
+    };
+  }
+
+  const base = def.defaultPurity || 1;
+  const mult = p / base;
+  const multStr = `${mult.toFixed(2)}×`;
+  return {
+    state,
+    multiplier: mult,
+    badgeText: isFull ? `满纯 ${multStr}` : multStr,
+    inversePurity: null,
+  };
+}
+
+/**
  * Upstream `GLOB.allergy_reagent_blacklist` (code/datums/quirks/negative_quirks/allergic.dm).
  * Includes `/medicine/c2/*` (except `granibitaluri`, which lives at `/medicine/granibitaluri`),
  * `/medicine/coagulant/*`, and explicit emergency/special medicines.

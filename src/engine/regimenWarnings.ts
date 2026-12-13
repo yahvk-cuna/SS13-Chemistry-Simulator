@@ -1,6 +1,12 @@
-import { PATCH_MAX_VOLUME, PILL_MAX_VOLUME, SYRINGE_MAX_VOLUME } from './constants';
+import {
+  PATCH_MAX_VOLUME,
+  PATCH_TRANSFER_PER_TICK,
+  PILL_MAX_VOLUME,
+  SSMOBS_DT,
+  SYRINGE_MAX_VOLUME,
+} from './constants';
 import type { GroupBlock } from './doseDnd';
-import { REAGENTS, computeEffectiveOD, isChemicalAllergyTrigger } from './reagents';
+import { REAGENTS, computeEffectiveOD, estimateSlowReleasePeak, isChemicalAllergyTrigger } from './reagents';
 import { areReagentsContainerIncompatible } from './regimenRecipe';
 import { type ContainerMeta, formatGroupTitle, getContainerMeta } from './regimenStorage';
 import type { DeliveryMethod, DoseEvent } from './types';
@@ -108,24 +114,31 @@ export function computePreflightWarnings(
     });
   }
 
+  const groupById = new Map(containerGroupSummaries.map((g) => [g.groupId, g]));
+
   for (const d of active) {
     const def = REAGENTS[d.reagentId];
     if (!def) continue;
-    if (d.method !== 'IV_DRIP' && d.method !== 'PATCH') {
-      const effOD = computeEffectiveOD(def, d.purity);
-      if (effOD > 0 && d.volume >= effOD) {
+    const effOD = computeEffectiveOD(def, d.purity);
+    if (effOD > 0) {
+      if (d.method === 'PATCH' || d.method === 'IV_DRIP') {
+        const group = d.groupId !== undefined ? groupById.get(d.groupId) : undefined;
+        const channelRate =
+          d.method === 'PATCH' ? PATCH_TRANSFER_PER_TICK : Math.max(0.5, group?.ivRate ?? d.ivRate);
+        const shareRate = group && group.totalVol > 0 ? channelRate * (d.volume / group.totalVol) : channelRate;
+        const estPeak = estimateSlowReleasePeak(d.volume, shareRate, def.metabolizationRate * SSMOBS_DT);
+        if (estPeak >= effOD - 1e-9) {
+          warnings.push({
+            level: 'warn',
+            text: `过量预警：${def.zhName} 缓释估算峰值 ${estPeak.toFixed(1)}u ≥ 有效过量阈值 ${effOD.toFixed(1)}u。`,
+          });
+        }
+      } else if (d.volume >= effOD) {
         warnings.push({
           level: 'warn',
           text: `过量预警：${def.zhName} 单次 ${d.volume}u ≥ 有效过量阈值 ${effOD.toFixed(1)}u。`,
         });
       }
-    }
-    if (def.inverseChemVal > 0 && d.purity < def.inverseChemVal) {
-      const invDef = def.inverseChemId ? REAGENTS[def.inverseChemId] : null;
-      warnings.push({
-        level: 'warn',
-        text: `逆反应预警：${def.zhName} 纯度 ${(d.purity * 100).toFixed(0)}% < ${(def.inverseChemVal * 100).toFixed(0)}%，入体将转化为 ${invDef?.zhName ?? '逆产物'}。`,
-      });
     }
     if (d.reagentId === 'synthflesh' && (d.method === 'INJECT' || d.method === 'INGEST')) {
       warnings.push({

@@ -12,6 +12,8 @@ import {
   REAGENT_LIST,
   STOMACH_FOOD_IDS,
   getReagentTraits,
+  computePurityEffectInfo,
+  estimateSlowReleasePeak,
   isChemicalAllergyTrigger,
   isExtremeAllergyCandidate,
   isNoAllergyReagent,
@@ -444,5 +446,151 @@ describe('dual-mode RNG contract', () => {
         `${c.name}: mean=${meanVal.toFixed(2)} vs expected=${expectedVal.toFixed(2)}`,
       ).toBeLessThanOrEqual(c.tolerance);
     }
+  });
+
+  it('computes purity visual states and multipliers consistently across all reagent categories', () => {
+    const libital = REAGENTS.libital;
+    const libFull = computePurityEffectInfo(libital, 1.0, REAGENTS[libital.inverseChemId!]?.zhName);
+    expect(libFull.state).toBe('full');
+    expect(libFull.multiplier).toBeCloseTo(1 / 0.75, 5);
+    expect(libFull.badgeText).toBe('满纯 1.33×');
+
+    const libStd = computePurityEffectInfo(libital, 0.75, REAGENTS[libital.inverseChemId!]?.zhName);
+    expect(libStd.state).toBe('partial');
+    expect(libStd.multiplier).toBeCloseTo(1, 5);
+    expect(libStd.badgeText).toBe('1.00×');
+
+    const libHalf = computePurityEffectInfo(libital, 0.5, REAGENTS[libital.inverseChemId!]?.zhName);
+    expect(libHalf.state).toBe('partial');
+    expect(libHalf.multiplier).toBeCloseTo(0.5 / 0.75, 5);
+    expect(libHalf.badgeText).toBe('0.67×');
+
+    const libInv = computePurityEffectInfo(libital, 0.2, REAGENTS[libital.inverseChemId!]?.zhName);
+    expect(libInv.state).toBe('inverse');
+    expect(libInv.multiplier).toBeNull();
+    expect(libInv.badgeText).toBe(`逆→${REAGENTS[libital.inverseChemId!]?.zhName} 91%`);
+    expect(libInv.inversePurity).toBeCloseTo(Math.min(1 - 0.3 + 0.2 + 0.01, 1), 5);
+
+    const salAcid = REAGENTS.sal_acid;
+    expect(computePurityEffectInfo(salAcid, 1.0)).toMatchObject({
+      state: 'full',
+      badgeText: '满纯 1.00×',
+    });
+    expect(computePurityEffectInfo(salAcid, 0.75)).toMatchObject({
+      state: 'partial',
+      badgeText: '0.75×',
+    });
+
+    const epi = REAGENTS.epinephrine;
+    const epiFull = computePurityEffectInfo(epi, 1.0);
+    const epiHalf = computePurityEffectInfo(epi, 0.5);
+    expect(epiFull).toEqual(epiHalf);
+    expect(epiFull.state).toBe('independent');
+    expect(epiFull.multiplier).toBeNull();
+    expect(epiFull.badgeText).toBe('纯度无关');
+
+    const salb = REAGENTS.salbutamol;
+    expect(computePurityEffectInfo(salb, 1.0)).toEqual(computePurityEffectInfo(salb, 0.5));
+    expect(computePurityEffectInfo(salb, 1.0).state).toBe('independent');
+    expect(computePurityEffectInfo(salb, 0.2, REAGENTS[salb.inverseChemId!]?.zhName)).toMatchObject({
+      state: 'inverse',
+      badgeText: `逆→${REAGENTS[salb.inverseChemId!]?.zhName} 96%`,
+    });
+
+    expect(computePurityEffectInfo(REAGENTS.synthflesh, 1.0)).toMatchObject({
+      state: 'full',
+      multiplier: null,
+      badgeText: '满纯 产毒50%',
+    });
+    expect(computePurityEffectInfo(REAGENTS.synthflesh, 0.75)).toMatchObject({
+      state: 'partial',
+      multiplier: null,
+      badgeText: '产毒 56%',
+    });
+
+    expect(computePurityEffectInfo(REAGENTS.morphine, 1.0)).toMatchObject({
+      state: 'full',
+      multiplier: 1,
+      badgeText: '满纯 副1.00×',
+    });
+    expect(computePurityEffectInfo(REAGENTS.morphine, 0.5)).toMatchObject({
+      state: 'partial',
+      multiplier: 1.5,
+      badgeText: '副伤 1.50×',
+    });
+
+    expect(computePurityEffectInfo(REAGENTS.nooartrium, 1.0)).toMatchObject({
+      state: 'full',
+      multiplier: null,
+      badgeText: '满纯 副伤0%',
+    });
+    expect(computePurityEffectInfo(REAGENTS.nooartrium, 0.75)).toMatchObject({
+      state: 'partial',
+      multiplier: null,
+      badgeText: '副伤 25%',
+    });
+
+    expect(computePurityEffectInfo(REAGENTS.krokodil, 1.0)).toMatchObject({
+      state: 'full',
+      multiplier: null,
+      badgeText: '满纯 常规',
+    });
+    expect(computePurityEffectInfo(REAGENTS.krokodil, 0.6)).toMatchObject({
+      state: 'partial',
+      multiplier: null,
+      badgeText: '≤60% 坏死',
+    });
+
+    for (const def of REAGENT_LIST) {
+      const invName = def.inverseChemId ? REAGENTS[def.inverseChemId]?.zhName : undefined;
+      for (const p of [def.defaultPurity, 1.0]) {
+        const info = computePurityEffectInfo(def, p, invName);
+        expect(info.badgeText.length, `${def.id}@${p}: non-empty badgeText`).toBeGreaterThan(0);
+        expect(info.badgeText).not.toMatch(/NaN|Infinity/);
+      }
+    }
+  });
+
+  it('estimates slow-release OD peak concentrations accurately in O(1) time', () => {
+    expect(estimateSlowReleasePeak(30, 0.375, 0.4)).toBeCloseTo(0.375, 6);
+    expect(estimateSlowReleasePeak(0.2, 0.375, 0.4)).toBeCloseTo(0.2, 6);
+    expect(estimateSlowReleasePeak(25, 0.75, 0)).toBeCloseTo(25, 6);
+    expect(estimateSlowReleasePeak(0.3, 0.1, 0.05)).toBeCloseTo(0.2, 6);
+
+    const salAcid = REAGENTS.sal_acid;
+    const salOut = salAcid.metabolizationRate * 2;
+    const salSafePeak = estimateSlowReleasePeak(33.5, 0.75, salOut);
+    expect(salSafePeak).toBeCloseTo(24.7, 5);
+    expect(salSafePeak).toBeLessThan(salAcid.overdoseThreshold);
+
+    const salSafeSim = runSimulation(
+      makeBasePatient(),
+      [makeSmokeDose('sal_acid', 33.5, salAcid.defaultPurity, 'PATCH')],
+      { durationSeconds: 0, rngMode: 'expected', seed: 1 },
+    );
+    expect(salSafeSim.summary.triggeredODs).toEqual([]);
+
+    const salOdPeak = estimateSlowReleasePeak(34, 0.75, salOut);
+    expect(salOdPeak).toBeCloseTo(25, 5);
+    expect(salOdPeak).toBeGreaterThanOrEqual(salAcid.overdoseThreshold);
+
+    const salOdSim = runSimulation(
+      makeBasePatient(),
+      [makeSmokeDose('sal_acid', 34, salAcid.defaultPurity, 'PATCH')],
+      { durationSeconds: 0, rngMode: 'expected', seed: 1 },
+    );
+    expect(salOdSim.summary.triggeredODs).toContain(salAcid.zhName);
+
+    const epi = REAGENTS.epinephrine;
+    const epiOdPeak = estimateSlowReleasePeak(40, 2, epi.metabolizationRate * 2);
+    expect(epiOdPeak).toBeCloseTo(38.1, 5);
+    expect(epiOdPeak).toBeGreaterThanOrEqual(epi.overdoseThreshold);
+
+    const epiOdSim = runSimulation(
+      makeBasePatient(),
+      [{ ...makeSmokeDose('epinephrine', 40, epi.defaultPurity, 'IV_DRIP'), ivRate: 2 }],
+      { durationSeconds: 0, rngMode: 'expected', seed: 1 },
+    );
+    expect(epiOdSim.summary.triggeredODs).toContain(epi.zhName);
   });
 });

@@ -1,0 +1,6 @@
+/* Metabolism simulator layout & domain panels */
+@import './metabolism/layout.css';
+@import './metabolism/patient.css';
+@import './metabolism/regimen.css';
+@import './metabolism/results.css';
+@import './metabolism/handbook.css';

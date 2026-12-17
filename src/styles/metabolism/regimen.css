@@ -1,0 +1,591 @@
+/* ==========================================================================
+ * Regimen Panel, Dose Cards, Purity Meter & Drag-and-Drop
+ * ========================================================================== */
+
+.saved-regimen-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+}
+
+.saved-regimen-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.regimen-group-bar {
+  gap: 6px;
+  padding: 7px 8px;
+}
+
+.regimen-group-bar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.regimen-active-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.regimen-active-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.active-group-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.8);
+  flex-shrink: 0;
+}
+
+.dose-group-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid rgba(148, 163, 184, 0.35);
+  border-radius: 8px;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+
+.dose-group-card.is-active {
+  border-color: rgba(56, 189, 248, 0.78);
+  border-left-color: var(--accent);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25), 0 4px 14px rgba(56, 189, 248, 0.12);
+}
+
+.dose-group-card.disabled {
+  opacity: 0.56;
+}
+
+.dose-group-card.has-danger {
+  border-color: rgba(239, 68, 68, 0.55);
+  border-left-color: var(--danger);
+}
+
+.dose-group-card.has-danger.is-active {
+  border-color: rgba(239, 68, 68, 0.78);
+  border-left-color: var(--accent);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.3), 0 4px 14px rgba(239, 68, 68, 0.14);
+}
+
+.dose-group-header {
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.02);
+  transition: background 0.14s;
+}
+
+.dose-group-card.is-active .dose-group-header {
+  background: rgba(56, 189, 248, 0.11);
+}
+
+.dose-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dose-group-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dose-group-action-btn {
+  padding: 2px 7px;
+  font-size: 11px;
+  gap: 3px;
+  border-radius: 5px;
+}
+
+.dose-group-collapsed-summary {
+  padding: 0 9px 8px 32px;
+}
+
+.dose-group-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dose-group-cap {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dose-group-active-pill {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dose-group-controls {
+  padding: 8px 9px;
+  border-top: 1px solid var(--border);
+  background: rgba(10, 16, 23, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dose-group-iv-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dose-group-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.dose-group-alert {
+  font-size: 11px;
+  line-height: 1.35;
+  padding: 4px 6px;
+  border-radius: 4px;
+}
+
+.dose-group-alert.danger {
+  background: var(--danger-dim);
+  color: var(--danger-text);
+}
+
+.dose-group-alert.warn {
+  background: var(--warn-dim);
+  color: var(--warn-text);
+}
+
+.dose-group-alert.info {
+  background: var(--accent-dim);
+  color: var(--accent-text);
+}
+
+.dose-group-members {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.dose-group-member {
+  background: var(--bg-panel);
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid rgba(36, 52, 71, 0.85);
+}
+
+.dose-group-member:first-child {
+  border-top: none;
+}
+
+.dose-group-member.disabled {
+  opacity: 0.55;
+}
+
+.dose-group-member.allergy-hit {
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.dose-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.dose-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.dose-name-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  text-align: left;
+  font-weight: 600;
+  transition: background 0.14s, color 0.14s;
+}
+
+.dose-name-btn:hover {
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.dose-name-btn[aria-expanded='true'] {
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.dose-param-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 5px;
+  min-width: 0;
+}
+
+.dose-param-label {
+  width: 26px;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.dose-input-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.dose-param-input {
+  width: 48px;
+  padding: 3px 4px;
+}
+
+.dose-input-unit {
+  width: 11px;
+  font-size: 11px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.dose-od-label {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.dose-input-over-od {
+  border-color: var(--danger-border);
+  background: var(--danger-dim);
+  color: var(--danger-text);
+}
+
+.dose-input-over-od:focus {
+  border-color: var(--danger);
+}
+
+.dose-od-label.is-over-od {
+  font-size: 10.5px;
+  line-height: 1.3;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--danger-dim);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
+.purity-input-full {
+  border-color: var(--good-border);
+  background: rgba(34, 197, 94, 0.08);
+}
+
+.purity-input-full:focus {
+  border-color: var(--good);
+}
+
+.purity-input-partial {
+  border-color: var(--accent-border);
+  background: rgba(56, 189, 248, 0.06);
+}
+
+.purity-input-partial:focus {
+  border-color: var(--accent);
+}
+
+.purity-input-inverse {
+  border-color: var(--danger-border);
+  background: var(--danger-dim);
+  color: var(--danger-text);
+}
+
+.purity-input-inverse:focus {
+  border-color: var(--danger);
+}
+
+.purity-state-badge {
+  margin-left: auto;
+  font-size: 10.5px;
+  line-height: 1.3;
+  padding: 1px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+}
+
+.purity-state-full {
+  background: var(--good-dim);
+  border-color: var(--good-border);
+  color: var(--good-text);
+}
+
+.purity-state-partial {
+  background: var(--accent-dim);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+
+.purity-state-inverse {
+  background: var(--danger-dim);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
+.purity-state-independent {
+  color: var(--text-dim);
+  padding-inline: 2px;
+}
+
+.dose-purity-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.purity-meter {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.3);
+  overflow: hidden;
+}
+
+.purity-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.15s ease, background-color 0.15s ease;
+}
+
+.purity-meter-full {
+  background: var(--good);
+}
+
+.purity-meter-partial {
+  background: var(--accent);
+}
+
+.purity-meter-inverse {
+  background: var(--danger);
+}
+
+.purity-meter-independent {
+  background: var(--text-muted);
+}
+
+.dose-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  padding-top: 1px;
+}
+
+.dose-inverse-warn {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
+.dose-group-rate-pill {
+  font-size: 10.5px;
+  color: var(--accent);
+  background: var(--accent-dim);
+  padding: 1px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.purity-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.purity-pill {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.purity-pill:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.purity-pill.active {
+  background: var(--accent-dim);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: var(--accent-text);
+}
+
+.dnd-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: grab;
+  touch-action: none;
+  flex-shrink: 0;
+  transition: color 0.14s, background 0.14s;
+}
+
+.dnd-handle:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.dnd-handle:active {
+  cursor: grabbing;
+  color: var(--accent);
+}
+
+.dnd-dragging-source {
+  opacity: 0.38;
+}
+
+.dnd-merge-target {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.55), inset 0 0 0 999px rgba(56, 189, 248, 0.08);
+}
+
+.dnd-insert-before,
+.dnd-insert-after {
+  position: relative;
+}
+
+.dnd-insert-before::before,
+.dnd-insert-after::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.85);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.dnd-insert-before::before {
+  top: -2px;
+}
+
+.dnd-insert-after::after {
+  bottom: -2px;
+}
+
+.dnd-eject-zone {
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--border-strong);
+  background: rgba(15, 23, 42, 0.45);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  text-align: center;
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+
+.dnd-eject-zone.active {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: var(--accent-text);
+}
+
+.dnd-overlay-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(17, 26, 36, 0.96);
+  border: 1px solid rgba(56, 189, 248, 0.65);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.dnd-overlay-action {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--accent-text);
+  background: rgba(56, 189, 248, 0.16);
+  border-radius: 4px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}

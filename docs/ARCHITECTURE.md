@@ -21,7 +21,7 @@
 | [scripts/upstream-dm-parser.ts](../scripts/upstream-dm-parser.ts) / [scripts/upstream-audit-lib.ts](../scripts/upstream-audit-lib.ts) / [scripts/upstream-audit.ts](../scripts/upstream-audit.ts) / [scripts/upstream-stamp.ts](../scripts/upstream-stamp.ts) / [scripts/upstream-manifest.json](../scripts/upstream-manifest.json) | 轻量上游 `.dm` 解析器（继承链、基础宏、`modular_*` 覆写、折叠 `LANG()` 的 `proc` 指纹）、P0–P4 AI 任务包审计与逐药/全局基线打标 |
 | [.agents/skills/upstream-sync/SKILL.md](../.agents/skills/upstream-sync/SKILL.md) | 面向 AI 的上游药品同步工作区 Skill：规定暂停确认时机、分批更新、模拟结果比对与收尾前确认清单 |
 | [src/App.tsx](../src/App.tsx) / [src/hooks/](../src/hooks/) / [src/utils/browser.ts](../src/utils/browser.ts) | 工作台总装配与状态 Hooks（`useScenarioSync`、`usePlayback`、`useToast`、`useActiveDoseGroup`、`useMediaQuery`）及剪贴板/下载/IME/focus-visible 浏览器辅助 |
-| [src/styles/index.css](../src/styles/index.css) | 暗色医疗 HUD 主题、CSS 变量与三栏/双栏独立列滚动及窄屏单列响应式布局 |
+| [src/styles/index.css](../src/styles/index.css) / [src/styles/tokens.css](../src/styles/tokens.css) / [src/styles/shared.css](../src/styles/shared.css) / [src/styles/metabolism.css](../src/styles/metabolism.css) | 暗色医疗 HUD 样式两层聚合入口：`tokens.css`（主题变量与基础重置）、`shared.css`（`shared/` 下通用控件、图表与浮层弹窗）、`metabolism.css`（`metabolism/` 下三栏/双栏/单列布局、患者、给药、结果与图鉴样式） |
 
 ### 1.2 核心仿真引擎（`src/engine/`）
 
@@ -137,4 +137,4 @@
 - **快捷键与弹窗隔离**：全局 `Space`/`←`/`→` 仅在模态弹窗（`[role="dialog"][aria-modal="true"]`）打开时暂停，固定药品详情悬浮窗允许正常操控回放；`Space` 排除交互控件聚焦态。
 - **子路径构建与 Nix 离线依赖同步**：[vite.config.ts](../vite.config.ts) 保持 `base: './'` 以兼容 Nginx 子路径托管；增删或升级 npm 依赖导致 [bun.lock](../bun.lock) 变化后，必须运行 `nix develop -c bun2nix -o bun.nix` 同步更新 [bun.nix](../bun.nix)，否则 `nix build` 会失败。
 - **纯同步数据流与双持久化隔离**：[App.tsx](../src/App.tsx) 通过 `useMemo(() => runSimulation(...))` 同步即时重算，引擎无异步副作用；`localStorage` 中当前场景自动恢复（`SCENARIO_STORAGE_KEY`）与方案库存档（`SAVED_REGIMENS_STORAGE_KEY`）使用独立 key 与生命周期，互不覆盖。
-- **测试边界与大文件检索**：Vitest 运行在纯 Node 环境（无 DOM 测试库），单测聚焦 `src/engine/` 纯逻辑与文档一致性，UI 交互与响应式断点（`1440×900`、`1280×800`、`≤900px`）需通过开发服务器实机核验；查阅或修改 [reagents.ts](../src/engine/reagents.ts) 优先使用 `bun run reagents` 定位起止行号，查阅 [RegimenPanel.tsx](../src/components/RegimenPanel.tsx)、[index.css](../src/styles/index.css)、[simulator.ts](../src/engine/simulator.ts) 与 [TimelineCharts.tsx](../src/components/TimelineCharts.tsx) 优先按符号搜索定位，避免整文件通读。
+- **测试边界与大文件检索**：Vitest 运行在纯 Node 环境（无 DOM 测试库），单测聚焦 `src/engine/` 纯逻辑与文档一致性，UI 交互与响应式断点（`1440×900`、`1280×800`、`≤900px`）需通过开发服务器实机核验；查阅或修改 [reagents.ts](../src/engine/reagents.ts) 优先使用 `bun run reagents` 定位起止行号，查阅 [RegimenPanel.tsx](../src/components/RegimenPanel.tsx)、[simulator.ts](../src/engine/simulator.ts) 与 [TimelineCharts.tsx](../src/components/TimelineCharts.tsx) 优先按符号搜索定位，避免整文件通读。

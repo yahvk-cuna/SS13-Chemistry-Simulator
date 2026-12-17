@@ -1,0 +1,107 @@
+/* ==========================================================================
+ * Handbook Table & Floating Reagent Card
+ * ========================================================================== */
+
+.handbook-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12px;
+}
+
+.handbook-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--bg-panel);
+  padding: 9px 10px;
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-strong);
+  white-space: nowrap;
+}
+
+.handbook-table tbody td {
+  padding: 10px 10px;
+  border-bottom: 1px solid rgba(36, 52, 71, 0.55);
+  vertical-align: top;
+  line-height: 1.48;
+}
+
+.handbook-table tbody tr:hover td {
+  background: rgba(30, 45, 63, 0.52);
+}
+
+.sort-th-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  font-weight: inherit;
+}
+
+.sort-th-btn:hover {
+  color: var(--text);
+}
+
+.sort-th-btn.active {
+  color: var(--accent);
+}
+
+.handbook-target-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.handbook-target-pill.is-new {
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--text-muted);
+  border-color: var(--border-strong);
+}
+
+.reagent-float {
+  position: fixed;
+  z-index: 55;
+  width: 312px;
+  max-width: calc(100vw - 24px);
+  max-height: 70vh;
+  overflow: auto;
+  background: rgba(10, 16, 23, 0.96);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  padding: 10px 11px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.reagent-float.interactive {
+  pointer-events: auto;
+  user-select: text;
+}
+
+.reagent-float.passive {
+  z-index: 56;
+  pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  .reagent-float {
+    width: min(360px, calc(100vw - 24px));
+  }
+}

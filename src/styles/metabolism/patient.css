@@ -1,0 +1,41 @@
+/* ==========================================================================
+ * Patient Panel (Allergy Picker)
+ * ========================================================================== */
+
+.allergy-picker-list {
+  max-height: 168px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+}
+
+.allergy-picker-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: transparent;
+  border: 1px solid transparent;
+  font-size: 11.5px;
+  text-align: left;
+  color: var(--text);
+}
+
+.allergy-picker-row:hover {
+  background: var(--bg-hover);
+  border-color: var(--border);
+}
+
+.allergy-picker-row.selected {
+  background: var(--danger-dim);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}

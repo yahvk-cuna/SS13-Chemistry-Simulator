@@ -10,13 +10,17 @@
 
 ## 1. 化学机制核心与宏定义
 
-- `code/__DEFINES/reagents.dm`、`code/__DEFINES/mobs.dm` & `code/__HELPERS/reagents.dm`：`REAGENTS_METABOLISM`、`REAGENTS_EFFECT_MULTIPLIER` / `REM`（`2.5`）、`METABOLIZE_FREE_CONSTANT`、`CHEMICAL_QUANTISATION_LEVEL`、`CHEMICAL_VOLUME_ROUNDING`、常见试剂性状/化学标记宏
+- `tgstation.dme`：全库 BYOND 编译入口与 `#include` 加载顺位清单（主线及全部 `modular_*` 覆写顺序的权威来源：主线 `code\` → `modular_skyrat\` → `modular_zh\` → `modular_zubbers\` → `modular_zzplurt\` → `modular_tianguan\`；覆写规范见 `modular_zzplurt/readme.md`、`modular_zubbers/readme.md`）
+- `code/__DEFINES/reagents.dm`、`code/__DEFINES/reagents_specific_heat.dm`、`code/__DEFINES/mobs.dm` & `code/__HELPERS/reagents.dm`：`REAGENTS_METABOLISM`、`REAGENTS_EFFECT_MULTIPLIER` / `REM`（`2.5`）、`METABOLIZE_FREE_CONSTANT`、`CHEMICAL_QUANTISATION_LEVEL`、`CHEMICAL_VOLUME_ROUNDING`、`SPECIFIC_HEAT_DEFAULT`、常见试剂性状/化学标记宏
+- `code/_globalvars/lists/reagents.dm`：全局试剂表、全局化学反应稀疏索引构建及 ChemMaster 可打印容器分类列表
 - `code/__DEFINES/atmospherics/atmos_mob_interaction.dm`：`T0C`、`BODYTEMP_NORMAL`、`BODYTEMP_HEAT_DAMAGE_LIMIT`、`BODYTEMP_COLD_DAMAGE_LIMIT` 及冷热损伤层级常量
 - `code/__DEFINES/blood.dm` & `code/datums/wounds/slash.dm`：`BLOOD_VOLUME_NORMAL`（560u）、各百分比警戒阈值及 `TRAIT_BLOOD_FOUNTAIN`（阻止凝血并在出血伤口每 tick 施加 `+0.25` 出血加速）
 - `code/modules/reagents/chemistry/holder/mob_life.dm`：`metabolize()`、肝脏毒素耐受跳过逻辑、毒素伤肝累加公式与上限、入体纯度反相（`process_mob_reagent_purity`）、静滞（Stasis）处理
-- `code/modules/reagents/chemistry/holder/holder.dm`：`add_reagent`、`remove_reagent`、`trans_to`（加权纯度/pH 混合与口服路由进胃）
-- `code/modules/reagents/chemistry/holder/reactions.dm`：`handle_reactions`、`instant_react`
-- `code/modules/reagents/chemistry/reagents.dm`：`/datum/reagent` 基类、纯度缩放过量阈值（`overdose_threshold` 随 `creation_purity - initial(purity)` 缩放）、`get_inverse_purity`
+- `code/modules/reagents/chemistry/holder/holder.dm` & `properties.dm`：试剂容器的加液、移除、传输与加权纯度/pH/热容/温度计算
+- `code/modules/reagents/chemistry/holder/reactions.dm`、`code/modules/reagents/chemistry/equilibrium.dm` & `code/modules/reagents/chemistry/recipes.dm`：反应触发调度、平衡动力学步进与 `/datum/chemical_reaction` 配方基类定义
+- `code/modules/reagents/chemistry/reagents.dm`：`/datum/reagent` 基类、纯度缩放过量阈值、逆产物纯度换算与分子量默认分配
+- `code/modules/reagents/chemistry/reagents/reaction_agents_reagents.dm` & `catalyst_reagents.dm`：酸碱缓冲剂/反应助剂的转移拦截机制与催化剂定义
+- `code/controllers/subsystem/processing/reagents.dm` & `code/controllers/subsystem/machines.dm`：化学反应子系统与机器子系统的周期配置
 
 ---
 
@@ -55,7 +59,7 @@
 - `code/modules/reagents/chemistry/recipes/pyrotechnics.dm`：`彭斯莱特 + 肾上腺素` 与 `彭斯莱特 + 阿托品` 体内爆炸及清血反应（另含 `smoke_powder` 烟雾粉等用到糖的配方）
 - `code/modules/food_and_drinks/recipes/food_mixtures.dm`（位于 `food_and_drinks/recipes/` 而非 `chemistry/recipes/`）：`有丝分裂素代谢因子 + 营养物 → 治疗肽`、`代谢抑制因子 + 营养物 → 朊病毒肽`、`/datum/chemical_reaction/food/caramel`（糖 `>= 413.15 K` 加热制焦糖）与 `/datum/chemical_reaction/food/caramel_burned`（焦糖 `>= 483.15 K` 烧焦变碳 `/datum/reagent/carbon`）
 - `code/modules/reagents/chemistry/recipes/others.dm`：`/datum/chemical_reaction/eigenstate`（`bluespace + stable_plasma + caramel` 合成 `eigenstate` 本征素，需 `>= 350 K`、最佳 `600 K` / pH `9–12`，`chemistrytips.txt` 亦提示先将糖转为焦糖）
-- 后续若扩展烧杯合成 / pH / 反应热，合成配方位于 `code/modules/reagents/chemistry/recipes/` 下的 `cat2_medicines.dm`、`medicine.dm`、`drugs.dm`、`toxins.dm`、`others.dm`、`special.dm`、`catalysts.dm`、`reaction_agents.dm`、`slime_extracts.dm`。
+- 后续若扩展烧杯合成 / pH / 反应热，主线合成配方位于 `code/modules/reagents/chemistry/recipes/` 下的 `cat2_medicines.dm`、`medicine.dm`、`drugs.dm`、`toxins.dm`、`others.dm`、`special.dm`、`catalysts.dm`、`reaction_agents.dm`、`slime_extracts.dm`；模组配方分布于 `modular_skyrat/modules/modular_reagents/code/recipes/medicine_recipes.dm`、`modular_skyrat/modules/morenarcotics/code/`、`modular_zubbers/code/modules/reagents/chemistry/reagents/Recipes/others.dm`（物种变身配方）与 `modular_zzplurt/code/modules/reagents/chemistry/recipes/drugs.dm`。
 
 ---
 
@@ -87,7 +91,14 @@
 - `code/modules/reagents/reagent_containers/patch.dm` & `code/datums/embedding.dm`：`/obj/item/reagent_containers/applicator/patch`（上限 `40u`）默认挂载 `/datum/embedding/med_patch`（`embed_into` 注册进 `SSprocessing`，每次 `process_effect` 调用 `trans_to(owner, 0.75, PATCH)` 按容器内各组分含量比例同时缓释总计 `0.75u`，静滞暂停）；全库唯一绑定 `/datum/embedding/med_patch/instant` 即时一次性释放全部药量的物品是预制 `patch/synthflesh`（`20u` 100% 纯度合成肉）。
 - `code/modules/reagents/reagent_containers/pill.dm`：`/obj/item/reagent_containers/applicator/pill` 单颗上限 `volume = 50`（`50u`），口服进入胃部消化。
 - `code/_globalvars/lists/reagents.dm`：`GLOB.reagent_containers[CAT_PATCHES]` 仅包含 `/obj/item/reagent_containers/applicator/patch/style`（全部继承缓释基类），ChemMaster 与压药机均不能打印任意药物的即时贴片。
-- `code/modules/reagents/chemistry/machinery/chem_master.dm`：`ChemMaster 3000` 可将缓冲区药液分装打印为 `CAT_PATCHES`（缓释贴片）以及药丸、药瓶、针管等容器。
+- `code/modules/reagents/reagent_containers/cups/_cup.dm`、`modular_zubbers/master_files/code/modules/reagents/reagent_containers/cups/_cup.dm` & `code/modules/reagents/reagent_containers/jerrycan.dm`：各规格烧杯（普通、大、塑料、超材料、蓝空与低温静滞烧杯 `beaker/noreact`）、天关13 烧杯容量覆写与 200u 塑料油桶定义
+- `code/modules/reagents/reagent_containers/cups/bottle.dm`、`modular_zubbers/code/modules/reagents/reagent_containers/cups/bottle.dm`、`modular_skyrat/modules/hyposprays/code/hypovials.dm`、`modular_zubbers/code/modules/pen_medipens/pen_medipens.dm` & `modular_skyrat/modules/medical/code/smartdarts.dm`：ChemMaster 3000 可打印药瓶、注射小瓶、自动注射笔与智能毒镖容量定义
+- `code/modules/reagents/chemistry/machinery/chem_dispenser.dm` & `modular_zubbers/code/modules/reagents/chemistry/machinery/chem_dispenser.dm`：化学分配器基础原料、天关13 四档/Emag 升级原料覆写与配方录制/出液逻辑
+- `code/modules/reagents/chemistry/machinery/chem_heater.dm` & `tgui/packages/tgui/interfaces/ChemHeater.tsx`：反应室控温、微激光升级系数、内置酸碱缓冲槽逻辑与 TGUI 交互步进
+- `code/modules/reagents/chemistry/machinery/chem_mass_spec.dm`：高效液相色谱仪（HPLC 光谱机）质量筛选提纯与逆产物分离逻辑
+- `code/modules/reagents/chemistry/machinery/reagentgrinder.dm`、`code/game/objects/items.dm`、`code/datums/materials/`、`code/modules/hydroponics/grown/` & `code/modules/research/xenobiology/xenobiology.dm`：全能磨粉机研磨与榨汁逻辑、物品默认材料研磨映射、矿石/材料试剂表、可研磨/榨汁植物与史莱姆核心研磨产出定义
+- `code/modules/reagents/chemistry/machinery/chem_master.dm` & `tgui/packages/tgui/interfaces/ChemMaster.tsx`：`ChemMaster 3000` 缓冲区转移、可打印容器类别（药丸、缓释贴片、药瓶、试管、注射药瓶、自动笔、毒镖）与分析面板纯度分档（`bad`/`average`/`good`）定义
+- `code/modules/reagents/chemistry/items.dm`：`/obj/item/reagent_scanner` 试剂扫描仪输出格式（纯度按 `round(reagent.purity, 0.000001) * 100`% 显示）
 - `code/modules/plumbing/plumbers/pill_press.dm`：`Chemical Press`（`/obj/machinery/plumbing/pill_press`）接入化学管道后，可设置单份容量并在 `CAT_PATCHES` 类别下自动批量压制缓释贴片。
 - `code/game/objects/items/storage/medkit.dm` & `code/modules/vending/medical.dm`：`/obj/item/storage/medkit/advanced`（高级急救箱，含 `3` 张预制合成肉即时贴片）可在 `NanoMed Plus` 的 `premium` 栏位购买。
 - `modular_zubbers/code/game/machinery/lizard_gas.dm` & `modular_zubbers/code/modules/research/designs/deforest_brand_bioregen_designs.dm`：`DeForest Brand Bio-Regenerator`（`/obj/machinery/biogenerator/lizard_gas_medvendor`）可消耗 `500 biomass` 打印预制 `patch/synthflesh`。
